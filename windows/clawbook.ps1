@@ -13,6 +13,9 @@
     - das Menü für Kurse und Technikpakete im Container öffnen
     - tmux-helper laden und starten (tmux-Sitzungen des Containers als
       Tabs im Windows Terminal)
+    - mehrere clawbooks ("Bücher") auf einem Rechner führen: je Buch ein
+      Ordner %USERPROFILE%\clawbook\<name> mit Austauschordner,
+      Sicherungen und Steckbrief buch.json; das erste Buch heißt standard
 
   Normalerweise startet man es über den Befehl von der Startseite des
   Repositorys; ohne Parameter erscheint ein Menü.
@@ -23,6 +26,8 @@
   Dateien geladen werden (Vorgabe main; für Tests).
   Umgebungsvariable CLAWBOOK_NEWWINDOW=1: setzt das Skript selbst im neuen
   Fenster nach einem WSL-Update; es öffnet dann kein weiteres.
+  Umgebungsvariable CLAWBOOK_HOSTNAME=0: Container ohne festen
+  Rechnernamen anlegen (falls wslc die Option --hostname ablehnt).
 
 .PARAMETER Action
   start, update, export, import, ssh, status, stop, reset, vscode,
@@ -37,7 +42,12 @@
   Image, Vorgabe ghcr.io/schlingensiepen/clawbook-lehre:latest
 
 .PARAMETER File
-  Sicherungsdatei für -Action import bzw. Zieldatei für -Action export.
+  Sicherungsdatei für -Action import bzw. Zieldatei oder Zielordner für
+  -Action export.
+
+.PARAMETER Buch
+  Name des Buchs, mit dem gearbeitet wird (z. B. standard). Ohne Angabe
+  fragt das Skript, sobald es mehr als ein Buch gibt.
 #>
 # Invoke-Wslc and Invoke-WslcWithDots forward wslc command lines verbatim,
 # so their arguments are positional by design.
@@ -49,32 +59,62 @@ param(
   [string]$Image = 'ghcr.io/schlingensiepen/clawbook-lehre:latest',
   [string]$File = '',
   [ValidatePattern('(?-i)^$|^[a-z0-9][a-z0-9-]{0,63}$')]
-  [string]$Kurs = ''
+  [string]$Kurs = '',
+  [ValidatePattern('(?-i)^$|^[a-z0-9]([a-z0-9-]{0,22}[a-z0-9])?$')]
+  [string]$Buch = ''
 )
 
 $ErrorActionPreference = 'Stop'
 
 # --- Settings -------------------------------------------------------------
-$Container = 'clawbook'
-$Volume = 'clawbook-home'
+# Several clawbooks ("Bücher", books) can live on one computer. A book is a
+# folder %USERPROFILE%\clawbook\<name>\ with its exchange folder, its
+# backups and its description buch.json (container, volume, ports, SSH
+# host). The first book "standard" keeps all names of an installation from
+# before there were books. The values marked "active book" are set by
+# Set-ActiveBook; here they hold those of the book "standard".
+$DefaultBook = 'standard'
+$BookNamePattern = '^[a-z0-9]([a-z0-9-]{0,22}[a-z0-9])?\z'
+$BookFileName = 'buch.json'
+$BookName = $DefaultBook          # active book
+$Container = 'clawbook'           # active book
+$Volume = 'clawbook-home'         # active book
 $VolumeBytes = '100000000000'
-$SshPort = 2222
-$RdpPort = 3390
+$DefaultSshPort = 2222
+$DefaultRdpPort = 3390
+$SshPort = $DefaultSshPort        # active book
+$RdpPort = $DefaultRdpPort        # active book
+$SshHost = 'clawbook'             # active book: Host in ~/.ssh/config
 $HelperImage = 'debian:trixie-slim'
+# The container gets its name as fixed host name (wslc run --hostname).
+# CLAWBOOK_HOSTNAME=0 switches that off, should a wslc version refuse it.
+$FixedHostName = ($env:CLAWBOOK_HOSTNAME -ne '0')
 $MinWslc = [version]'3.0.1'
 
 $AppDir = Join-Path $env:LOCALAPPDATA 'clawbook'
 $LogDir = Join-Path $AppDir 'logs'
 $UserDir = Join-Path $env:USERPROFILE 'clawbook'
-$ExchangeDir = Join-Path $UserDir 'austausch'
-$BackupDir = Join-Path $UserDir 'sicherungen'
+$BookDir = Join-Path $UserDir $DefaultBook            # active book
+$ExchangeDir = Join-Path $BookDir 'austausch'         # active book
+$BackupDir = Join-Path $BookDir 'sicherungen'         # active book
+# Where the two folders lay before there were books. The book "standard"
+# goes on using them until they have moved (Invoke-BookMigration).
+$LegacyExchangeDir = Join-Path $UserDir 'austausch'
+$LegacyBackupDir = Join-Path $UserDir 'sicherungen'
+# Exchange folder the container of the active book was created with (from
+# buch.json). The folder is a bind mount, so a container created with
+# another folder has to be created anew.
+$ExchangeRecorded = ''
+# Name of the book used last (default of the question at the start).
+$LastBookFile = Join-Path $AppDir 'buch.txt'
 $SshDir = Join-Path $env:USERPROFILE '.ssh'
-$KeyFile = Join-Path $SshDir 'clawbook'
 $SshConfig = Join-Path $SshDir 'config'
-$KnownHosts = Join-Path $SshDir 'known_hosts_clawbook'
+$KeyFile = Join-Path $SshDir 'clawbook'                 # active book
+$KnownHosts = Join-Path $SshDir 'known_hosts_clawbook'  # active book
 # The marker lines must stay byte-identical: they locate existing blocks.
-$MarkBegin = '# >>> clawbook (verwaltet von clawbook.ps1 - nicht von Hand aendern)'
-$MarkEnd = '# <<< clawbook'
+# Other books carry their SSH host in place of "clawbook".
+$MarkBegin = '# >>> clawbook (verwaltet von clawbook.ps1 - nicht von Hand aendern)'  # active book
+$MarkEnd = '# <<< clawbook'                                                         # active book
 
 # VSCodePack: one portable VS Code per installed course plus the base pack
 # "clawbook". The course description comes from the CLI
@@ -112,12 +152,15 @@ $LeaveMenu = $false
 
 # tmux-helper (Open-TmuxTabs): opens the tmux sessions of the container as
 # tabs in Windows Terminal. A separate project (Apache-2.0); menu [12]
-# fetches its exe from the GitHub releases on first use, checks it against
-# the published SHA-256 and keeps it with the tag it came from.
+# fetches its exe from the GitHub releases on first use. Version and
+# SHA-256 are fixed here, so the check does not rest on the place the
+# file comes from; a new release of tmux-helper arrives with a new
+# version of this script.
+$TmuxHelperVersion = 'v2.0.0'
+$TmuxHelperSha256 = '5913fbc6c5c969dcf8f4c6424b13e1aa5a7f42874a843afbdf312cc605881f34'
 $TmuxHelperDir = Join-Path $AppDir 'tmux-helper'
 $TmuxHelperExe = Join-Path $TmuxHelperDir 'open-tmux-tabs.exe'
 $TmuxHelperTagFile = Join-Path $TmuxHelperDir 'version.txt'
-$TmuxHelperApi = 'https://api.github.com/repos/schlingensiepen/tmux-helper/releases/latest'
 $TmuxHelperReleases = 'https://github.com/schlingensiepen/tmux-helper/releases'
 # Its host list: a JSON list of { ssh_target, display_name, last_used, use_count }.
 $TmuxHelperHosts = Join-Path $env:APPDATA 'Open-TmuxTabs\hosts.json'
@@ -132,15 +175,17 @@ $MinInterfaceCourses = 2
 $OldImageHinted = $false
 
 # Shown whenever the container does not come up in time.
-$TimeoutHint = "Der Container braucht länger als sonst. Warte eine Minute und wähle dann im Menü [1] ‚starten und verbinden‘."
+$TimeoutHint = "Der Container braucht länger als sonst. Warten Sie eine Minute und wählen Sie dann im Menü [1] ‚starten und verbinden‘."
 $LongWaitHint = 'Das kann einige Minuten dauern – bitte nicht abbrechen.'
 
-foreach ($d in @($AppDir, $LogDir, $UserDir, $ExchangeDir, $BackupDir, $SshDir)) {
+# The folders of the active book are created by Set-BookFolders.
+foreach ($d in @($AppDir, $LogDir, $UserDir, $SshDir)) {
   New-Item -ItemType Directory -Force -Path $d | Out-Null
 }
-# One log file per run (date and time in the name); together with the
-# file of this run the newest 30 remain.
-$LogFile = Join-Path $LogDir ("clawbook-{0}.log" -f (Get-Date -Format 'yyyyMMdd-HHmm'))
+# One log file per run (date and time to the second in the name, so two
+# runs within a minute do not mix); together with the file of this run the
+# newest 30 remain.
+$LogFile = Join-Path $LogDir ("clawbook-{0}.log" -f (Get-Date -Format 'yyyyMMdd-HHmmss'))
 Get-ChildItem -LiteralPath $LogDir -Filter 'clawbook-*.log' -ErrorAction SilentlyContinue |
   Sort-Object LastWriteTime -Descending | Select-Object -Skip 29 |
   Remove-Item -Force -ErrorAction SilentlyContinue
@@ -169,7 +214,7 @@ function Wait-BeforeExit {
   if (-not [Environment]::UserInteractive) { return }
   try { if ([Console]::IsInputRedirected -or [Console]::IsOutputRedirected) { return } }
   catch { return }
-  $null = Read-Host 'Drücke Enter, um zu beenden'
+  $null = Read-Host 'Zum Beenden Enter drücken'
 }
 function Exit-WithError { Log '=== exit 1'; Wait-BeforeExit; exit 1 }
 function Fail($Text) { Say "FEHLER: $Text" 'Red'; Say "Protokoll: $LogFile" 'Red'; Exit-WithError }
@@ -259,8 +304,8 @@ function Get-Wslc {
   if ($cmd) { return $cmd.Source }
   foreach ($root in @($env:ProgramW6432, $env:ProgramFiles)) {
     if ($root) {
-      $file = Join-Path $root 'WSL\wslc.exe'
-      if (Test-Path -LiteralPath $file) { return $file }
+      $candidate = Join-Path $root 'WSL\wslc.exe'
+      if (Test-Path -LiteralPath $candidate) { return $candidate }
     }
   }
   return $null
@@ -279,8 +324,17 @@ function Get-ContinueCmd {
   if ($Image -notmatch '^[A-Za-z0-9._/:@-]+\z' -or $Ref -notmatch '^[A-Za-z0-9._/-]+\z') { return $null }
   $call = '"%SystemRoot%\System32\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -NoExit -ExecutionPolicy Bypass -File "%LOCALAPPDATA%\clawbook\' + $ScriptName + '"'
   $call += " -Image $Image"
-  if ($Action -and -not $File) { $call += " -Action $Action" }
+  if ($Action) {
+    $call += " -Action $Action"
+    if ($File) {
+      # The path lands in a batch file: plain characters only (no %, ^, &
+      # or quotes, and ASCII). A trailing backslash would escape the quote.
+      if ($File -notmatch '^[A-Za-z0-9 ._:\\/()+~-]+\z') { return $null }
+      $call += ' -File "{0}"' -f ($File -replace '(\\+)$', '$1$1')
+    }
+  }
   if ($Kurs) { $call += " -Kurs $Kurs" }
+  if ($Buch -or $BookName -ne $DefaultBook) { $call += " -Buch $BookName" }
   $lines = @('@echo off', 'set CLAWBOOK_NEWWINDOW=1')
   if ($TestMode) { $lines += "set CLAWBOOK_REF=$Ref" }
   return (($lines + $call) -join "`r`n") + "`r`n"
@@ -347,8 +401,8 @@ function Test-Wslc {
   }
   if (-not (Get-Command ssh -ErrorAction SilentlyContinue)) {
     Say 'Hinweis: Der OpenSSH-Client (Befehl ssh) fehlt auf diesem Rechner. Ohne ihn klappen ssh clawbook und VS Code nicht.' 'Yellow'
-    Say 'Installiere ihn über Einstellungen → System → Optionale Features → OpenSSH-Client.' 'Yellow'
-    Say 'Geht das nicht (fehlende Rechte), frag die IT deiner Hochschule.' 'Yellow'
+    Say 'Installieren Sie ihn über Einstellungen → System → Optionale Features → OpenSSH-Client.' 'Yellow'
+    Say 'Geht das nicht (fehlende Rechte), fragen Sie die IT Ihrer Hochschule.' 'Yellow'
   }
 }
 
@@ -394,7 +448,7 @@ function Assert-PortsFree {
     }
     if ($busy) {
       $fmt = 'Port {0} ist schon von einem anderen Programm belegt. clawbook braucht die Ports {1} (SSH) und {2} (Remotedesktop). ' +
-        'Beende das andere Programm oder starte Windows neu und versuche es dann erneut.'
+        'Beenden Sie das andere Programm oder starten Sie Windows neu und versuchen Sie es dann erneut.'
       Fail ($fmt -f $port, $SshPort, $RdpPort)
     }
   }
@@ -425,6 +479,25 @@ function Wait-Ssh {
   Fail $TimeoutHint
 }
 
+function Test-ResolvConfBroken([string]$Text) {
+  # True if a resolv.conf names 0.0.0.0 as name server: the sign that the
+  # WSL VM lost its network after a VPN change.
+  return ("$Text" -match '(?m)^\s*nameserver\s+0\.0\.0\.0\s*$')
+}
+
+function Test-VmDnsBroken {
+  # Looks at /etc/resolv.conf of the WSL container VM after a failed pull:
+  # first in the session VM itself, then (if an image is there already) in
+  # a helper container. Never fails; unknown counts as not broken.
+  try {
+    $r = Invoke-Wslc system session run cat /etc/resolv.conf
+    if ($r.Out -notmatch 'nameserver' -and (Invoke-Wslc image inspect $HelperImage).Code -eq 0) {
+      $r = Invoke-Wslc run --rm $HelperImage cat /etc/resolv.conf
+    }
+    return (Test-ResolvConfBroken $r.Out)
+  } catch { Log ("resolv.conf prüfen: {0}" -f $_.Exception.Message); return $false }
+}
+
 function Invoke-Pull($Name) {
   # Registry connections from inside WSL sometimes time out on the first
   # attempt, so try a few times before giving up.
@@ -452,10 +525,14 @@ function Invoke-Pull($Name) {
     $tail = ($clean -split '[\r\n]+' | Where-Object { $_.Trim() } | Select-Object -Last 5) -join "`n"
     Write-Host ("Meldung von wslc:`n" + $tail) -ForegroundColor DarkGray
   }
+  if (Test-VmDnsBroken) {
+    Say 'Erkannt: Die WSL-Umgebung hat gerade keine Namensauflösung (nameserver 0.0.0.0). Das passiert nach einem VPN-Wechsel, zum Beispiel mit WireGuard.' 'Yellow'
+    Say 'Abhilfe: Trennen Sie das VPN und prüfen Sie seine Konfiguration (Sperre für Verkehr außerhalb des Tunnels). Hilft das nicht, starten Sie Windows neu und versuchen Sie es erneut.' 'Yellow'
+  }
   Say 'Mögliche Ursachen: keine Internetverbindung, ein aktives VPN, ein Proxy oder eine Firewall der Hochschule.' 'Yellow'
-  Say 'Prüfen kannst du die Verbindung mit:  curl.exe -sI https://ghcr.io/v2/   (kommt eine Antwort wie „HTTP/1.1 401“ oder „405“, ist ghcr.io erreichbar).' 'Yellow'
-  Say 'Für den ersten Download brauchst du eine stabile Verbindung – WLAN im Zug oder ein Handy-Hotspot reichen oft nicht.' 'Yellow'
-  Fail "Das Image $Name ließ sich nicht laden. Prüfe deine Internetverbindung und versuche es dann erneut."
+  Say 'Prüfen können Sie die Verbindung mit:  curl.exe -sI https://ghcr.io/v2/   (kommt eine Antwort wie „HTTP/1.1 401“ oder „405“, ist ghcr.io erreichbar).' 'Yellow'
+  Say 'Für den ersten Download brauchen Sie eine stabile Verbindung – WLAN im Zug oder ein Handy-Hotspot reichen oft nicht.' 'Yellow'
+  Fail "Das Image $Name ließ sich nicht laden. Prüfen Sie die Internetverbindung und versuchen Sie es dann erneut."
 }
 
 function Ensure-HelperImage {
@@ -484,19 +561,63 @@ function Ensure-Volume($FailHint = '') {
   }
 }
 
-function New-Container {
-  Ensure-Image
-  Ensure-Volume
-  $r = Invoke-Wslc run -d --name $Container `
-    -p "127.0.0.1:${SshPort}:22" -p "127.0.0.1:${RdpPort}:3389" `
-    -v "${Volume}:/home/student" -v "${ExchangeDir}:/home/student/austausch" `
-    -e "CLAWBOOK_SSH_PORT=$SshPort" -e "CLAWBOOK_RDP_PORT=$RdpPort" -e 'CLAWBOOK_SAMBA=0' -e 'CLAWBOOK_RUNTIME=wslc' `
-    $Image
-  if ($r.Code -ne 0) { Fail "Der Container ließ sich nicht anlegen:`n$($r.Out)" }
+function Get-RunArguments([string]$UseImage, [bool]$WithHostName) {
+  # Arguments of "wslc run" for the container. The fixed host name keeps
+  # lock files in the home (e.g. of Chromium) valid when the container is
+  # created anew: without it every new container gets another host name
+  # and such locks look like those of a foreign computer.
+  $list = @('run', '-d', '--name', $Container)
+  if ($WithHostName) { $list += @('--hostname', $Container) }
+  $list += @(
+    '-p', "127.0.0.1:${SshPort}:22", '-p', "127.0.0.1:${RdpPort}:3389",
+    '-v', "${Volume}:/home/student", '-v', "${ExchangeDir}:/home/student/austausch",
+    '-e', "CLAWBOOK_SSH_PORT=$SshPort", '-e', "CLAWBOOK_RDP_PORT=$RdpPort",
+    '-e', 'CLAWBOOK_SAMBA=0', '-e', 'CLAWBOOK_RUNTIME=wslc', '-e', "CLAWBOOK_BUCH=$BookName",
+    $UseImage)
+  return $list
 }
 
-function Start-Clawbook {
+function New-Container([string]$UseImage = '') {
+  # $UseImage: another image than the wanted one (a container that is only
+  # created anew keeps the image it had).
+  if (-not $UseImage -or $UseImage -eq $Image) { $UseImage = $Image; Ensure-Image }
+  else { Ensure-HelperImage }
+  Ensure-Volume
+  $runArgs = @(Get-RunArguments $UseImage $FixedHostName)
+  $r = Invoke-Wslc @runArgs
+  if ($r.Code -ne 0 -and $FixedHostName -and $r.Out -match '(?i)hostname') {
+    # A wslc that does not know --hostname: go on without it.
+    Log 'wslc run kennt --hostname nicht; neuer Versuch ohne festen Rechnernamen'
+    $null = Invoke-Wslc rm -f $Container
+    $runArgs = @(Get-RunArguments $UseImage $false)
+    $r = Invoke-Wslc @runArgs
+  }
+  if ($r.Code -ne 0) { Fail "Der Container ließ sich nicht anlegen:`n$($r.Out)" }
+  # Remember the exchange folder this container is bound to.
+  $script:ExchangeRecorded = $ExchangeDir
+  if (-not (Save-Book (Get-ActiveBook))) { Log 'buch.json ließ sich nicht schreiben' }
+}
+
+function Get-KeepImage($State) {
+  # Image for a container that is only created anew: the one it has, if
+  # its name is readable and the image still there; else the wanted image.
+  $used = Get-UsedImage $State.Inspect
+  if ((ConvertTo-ImageKey $used) -and (Invoke-Wslc image inspect $used).Code -eq 0) { return $used }
+  return $Image
+}
+
+function Start-Clawbook([switch]$NoBox, [string]$UseImage = '') {
+  # -NoBox: without the closing box (the caller goes on). $UseImage: image
+  # for a container that has to be created here (default: the wanted one).
   $s = Get-State
+  if ($s.Exists -and (Test-RecreateNeeded $ExchangeRecorded $ExchangeDir $s.Inspect (Get-LegacyExchange))) {
+    Say "Der Austauschordner liegt jetzt in $ExchangeDir. Der Container wird dafür einmal neu angelegt; Ihr Home bleibt erhalten." 'Cyan'
+    if (-not $UseImage) { $UseImage = Get-KeepImage $s }
+    if ($s.Running) { Save-Stand }
+    Stop-Clawbook
+    Remove-ClawbookContainer
+    $s = Get-State
+  }
   if ($s.Running) { Say 'Der Container läuft bereits.' }
   elseif ($s.Exists) {
     Assert-PortsFree
@@ -506,11 +627,11 @@ function Start-Clawbook {
   } else {
     Assert-PortsFree
     Say 'Lege den Container an ...'
-    New-Container
+    New-Container $UseImage
   }
   Wait-Ssh
   Set-Ssh
-  Show-Connect
+  if (-not $NoBox) { Show-Connect }
 }
 
 function Stop-Clawbook {
@@ -531,6 +652,609 @@ function Update-Ssh {
   } else {
     Set-Ssh
   }
+}
+
+# --- Books -------------------------------------------------------------------
+function Test-ReservedBookName([string]$Name) {
+  # Names no book other than "standard" may have: the folders of the layout
+  # before there were books (the exchange folder is writable from inside
+  # the container, so a buch.json there must never count), the home volume
+  # of "standard" (clawbook-home) and Windows device names.
+  return ((@('austausch', 'sicherungen', 'home', 'con', 'prn', 'aux', 'nul') -contains $Name) -or $Name -match '^(com|lpt)[0-9]\z')
+}
+
+function Test-BookName([string]$Name, [string[]]$Existing = @()) {
+  # '' if $Name can be the name of a new book, otherwise the reason (shown
+  # to the user). The name becomes part of a folder, a container, a volume
+  # and an SSH host.
+  if ($Name -cnotmatch $BookNamePattern) {
+    return 'Der Name darf nur Kleinbuchstaben, Ziffern und Bindestriche enthalten, höchstens 24 Zeichen, und muss mit Buchstabe oder Ziffer beginnen und enden.'
+  }
+  if ((Test-ReservedBookName $Name) -or $Name -eq $DefaultBook) { return ('Der Name „{0}“ ist vergeben oder reserviert.' -f $Name) }
+  if (@($Existing) -contains $Name) { return ('Ein Buch „{0}“ gibt es schon.' -f $Name) }
+  return ''
+}
+
+function Get-BookProfile([string]$Name, [int]$Ssh = 0, [int]$Rdp = 0) {
+  # Description of a book. "standard" has the names of an installation
+  # from before there were books; every other book carries its name in
+  # container, volume and SSH host.
+  if ($Name -eq $DefaultBook) {
+    return @{
+      Name = $Name; Container = 'clawbook'; Volume = 'clawbook-home'; SshHost = 'clawbook'
+      SshPort = $(if ($Ssh) { $Ssh } else { $DefaultSshPort }); RdpPort = $(if ($Rdp) { $Rdp } else { $DefaultRdpPort }); Exchange = ''
+    }
+  }
+  return @{
+    Name = $Name; Container = "clawbook-$Name"; Volume = "clawbook-home-$Name"; SshHost = "clawbook-$Name"
+    SshPort = $Ssh; RdpPort = $Rdp; Exchange = ''
+  }
+}
+
+function ConvertTo-BookJson($Book) {
+  # Text of buch.json. "austausch" is the exchange folder the container
+  # was created with ('' while there is none).
+  $o = [ordered]@{
+    format    = 1
+    name      = "$($Book.Name)"
+    container = "$($Book.Container)"
+    volume    = "$($Book.Volume)"
+    sshPort   = [int]$Book.SshPort
+    rdpPort   = [int]$Book.RdpPort
+    sshHost   = "$($Book.SshHost)"
+    austausch = "$($Book.Exchange)"
+  }
+  return (ConvertTo-Json -InputObject $o -Depth 3)
+}
+
+function ConvertFrom-BookJson([string]$Text, [string]$Folder) {
+  # Parses and checks a buch.json; $Folder is the name of the folder it
+  # lies in. Returns the book or $null. Container, volume and SSH host
+  # follow from the name and must say exactly that: they end up on command
+  # lines, in ~/.ssh/config and as a file name in ~/.ssh, so a file cannot
+  # point a book at something else. Only the ports are free.
+  try { $d = "$Text".TrimStart([char]0xFEFF) | ConvertFrom-Json } catch { return $null }
+  if (-not $d -or "$($d.format)" -ne '1') { return $null }
+  $name = "$($d.name)"
+  if ($name -cnotmatch $BookNamePattern -or $name -ne $Folder) { return $null }
+  if (Test-ReservedBookName $name) { return $null }
+  $must = Get-BookProfile $name
+  if ("$($d.container)" -cne $must.Container -or "$($d.volume)" -cne $must.Volume -or "$($d.sshHost)" -cne $must.SshHost) { return $null }
+  $ports = @()
+  foreach ($v in @($d.sshPort, $d.rdpPort)) {
+    if ("$v" -notmatch '^\d{1,5}\z' -or [int]"$v" -lt 1024 -or [int]"$v" -gt 65535) { return $null }
+    $ports += [int]"$v"
+  }
+  if ($ports[0] -eq $ports[1]) { return $null }
+  return @{
+    Name = $name; Container = "$($d.container)"; Volume = "$($d.volume)"; SshHost = "$($d.sshHost)"
+    SshPort = $ports[0]; RdpPort = $ports[1]; Exchange = "$($d.austausch)"
+  }
+}
+
+function Get-FreePort([int]$First, [int[]]$Taken, [scriptblock]$IsBusy) {
+  # First port from $First on that no book has and that is not in use
+  # ($IsBusy gets the port); 0 if none of the next 200 fits.
+  for ($p = $First; $p -lt $First + 200 -and $p -le 65535; $p++) {
+    if (@($Taken) -contains $p) { continue }
+    if (& $IsBusy $p) { continue }
+    return $p
+  }
+  return 0
+}
+
+function Get-BackupFileName([string]$Book, [string]$Stamp) {
+  # home-<time>.tar for the book "standard" (as before there were books),
+  # home-<book>-<time>.tar otherwise.
+  if ($Book -eq $DefaultBook -or -not $Book) { return "home-$Stamp.tar" }
+  return "home-$Book-$Stamp.tar"
+}
+
+function Resolve-BookFolder([bool]$NewExists, [bool]$LegacyExists) {
+  # Which folder the book "standard" uses: the one in the book folder as
+  # soon as it exists, the former one while only that exists.
+  if (-not $NewExists -and $LegacyExists) { return 'legacy' }
+  return 'new'
+}
+
+function Get-MigrationPlan([string]$Book, [bool]$LegacyExchange, [bool]$LegacyBackup, [string]$ForAction, [bool]$Interactive) {
+  # Whether the move of the former folders into the book "standard" is
+  # offered now: only for that book, only while a former folder exists,
+  # only where the user expects questions (menu, -Action start).
+  $due = ($Book -eq $DefaultBook) -and ($LegacyExchange -or $LegacyBackup)
+  $offer = $due -and $Interactive -and (@('', 'start') -contains $ForAction)
+  return @{ Offer = [bool]$offer; Exchange = [bool]($offer -and $LegacyExchange); Backup = [bool]($offer -and $LegacyBackup) }
+}
+
+function Test-SamePath([string]$A, [string]$B) {
+  return ("$A".TrimEnd('\', '/')).Equals("$B".TrimEnd('\', '/'), [StringComparison]::OrdinalIgnoreCase)
+}
+
+function Test-InspectHasPath([string]$Inspect, [string]$Path) {
+  # True if the output of "wslc inspect" names the Windows folder $Path
+  # itself (not a folder below it), plain or with JSON-escaped backslashes.
+  if (-not $Inspect -or -not $Path) { return $false }
+  $p = "$Path".TrimEnd('\', '/')
+  foreach ($v in @($p, $p.Replace('\', '\\'))) {
+    if ([regex]::IsMatch($Inspect, [regex]::Escape($v) + '(?![\w\\/.-])', 'IgnoreCase')) { return $true }
+  }
+  return $false
+}
+
+function Test-RecreateNeeded([string]$Recorded, [string]$Current, [string]$Inspect, [string]$Legacy) {
+  # True if an existing container is bound to another exchange folder than
+  # the current one: the recorded folder differs, or the container still
+  # names the former folder ($Legacy, '' for books that never had one).
+  if ($Recorded -and -not (Test-SamePath $Recorded $Current)) { return $true }
+  if ($Legacy -and -not (Test-SamePath $Legacy $Current) -and (Test-InspectHasPath $Inspect $Legacy)) { return $true }
+  return $false
+}
+
+function Get-SshMarks([string]$HostName) {
+  # Marker lines around the block of a book in ~/.ssh/config.
+  return @{
+    Begin = "# >>> $HostName (verwaltet von clawbook.ps1 - nicht von Hand aendern)"
+    End   = "# <<< $HostName"
+  }
+}
+
+function Get-SshBlock([string]$HostName, [int]$Port) {
+  # The block of a book for ~/.ssh/config, marker lines included.
+  $m = Get-SshMarks $HostName
+  return (@(
+      $m.Begin,
+      "Host $HostName",
+      '  HostName 127.0.0.1',
+      "  Port $Port",
+      '  User student',
+      "  IdentityFile ~/.ssh/$HostName",
+      '  IdentitiesOnly yes',
+      '  StrictHostKeyChecking accept-new',
+      "  UserKnownHostsFile ~/.ssh/known_hosts_$HostName",
+      $m.End
+    ) -join "`n")
+}
+
+function Get-ConfigBlockPattern([string]$Begin, [string]$End) {
+  # The end marker of "clawbook" is the start of that of "clawbook-x": it
+  # only counts where the name ends.
+  return '(?s)' + [regex]::Escape($Begin) + '.*?' + [regex]::Escape($End) + '(?![\w.-])'
+}
+
+function Set-ConfigBlock([string]$Text, [string]$Begin, [string]$End, [string]$Block) {
+  # Replaces the block between the marker lines, or appends it; the rest
+  # of the text stays as it is.
+  $rx = [regex]::new((Get-ConfigBlockPattern $Begin $End))
+  # In a replacement text "$" is special; doubled it stands for itself.
+  if ($rx.IsMatch("$Text")) { return $rx.Replace("$Text", $Block.Replace('$', '$$'), 1) }
+  return ("$Text".TrimEnd() + "`n`n" + $Block + "`n").TrimStart()
+}
+
+function Remove-ConfigBlock([string]$Text, [string]$Begin, [string]$End) {
+  # Removes the block between the marker lines with the blank lines before it.
+  $pattern = '(?:\r?\n)*' + (Get-ConfigBlockPattern $Begin $End) + '[ \t]*'
+  $new = ([regex]::new($pattern)).Replace("$Text", '', 1)
+  if ($new -eq "$Text") { return "$Text" }
+  $new = $new.TrimStart("`r", "`n")
+  if ($new.Trim() -eq '') { return '' }
+  return $new
+}
+
+function Get-BookFile([string]$Name) { return (Join-Path (Join-Path $UserDir $Name) $BookFileName) }
+
+function Read-Book([string]$Name) {
+  # The book from its buch.json; $null if there is none or it is unreadable.
+  $bookFile = Get-BookFile $Name
+  if (-not (Test-Path -LiteralPath $bookFile -PathType Leaf)) { return $null }
+  try { return (ConvertFrom-BookJson ([IO.File]::ReadAllText($bookFile)) $Name) }
+  catch { Log ("{0}: {1}" -f $bookFile, $_.Exception.Message); return $null }
+}
+
+function Save-Book($Book) {
+  # Writes buch.json of the book; never leaves a half-written file.
+  $bookFile = Get-BookFile $Book.Name
+  $tmp = "$bookFile.$PID.tmp"
+  try {
+    New-Item -ItemType Directory -Force -Path (Split-Path -Parent $bookFile) | Out-Null
+    [IO.File]::WriteAllText($tmp, (ConvertTo-BookJson $Book) + "`r`n", $Utf8NoBom)
+    Move-Item -Force -LiteralPath $tmp -Destination $bookFile
+    return $true
+  } catch {
+    Remove-Item -Force -LiteralPath $tmp -ErrorAction SilentlyContinue
+    Log ("{0} schreiben: {1}" -f $bookFile, $_.Exception.Message)
+    return $false
+  }
+}
+
+function Get-ActiveBook {
+  return @{
+    Name = $BookName; Container = $Container; Volume = $Volume; SshHost = $SshHost
+    SshPort = $SshPort; RdpPort = $RdpPort; Exchange = $ExchangeRecorded
+  }
+}
+
+function Get-Books {
+  # All books (folders with a readable buch.json), "standard" first.
+  $list = @()
+  foreach ($d in @(Get-ChildItem -LiteralPath $UserDir -Directory -ErrorAction SilentlyContinue)) {
+    if ($d.Name -cnotmatch $BookNamePattern -or (Test-ReservedBookName $d.Name)) { continue }
+    if (-not (Test-Path -LiteralPath (Get-BookFile $d.Name))) { continue }
+    $b = Read-Book $d.Name
+    if ($b) { $list += $b }
+    else { Log "Buch $($d.Name): $BookFileName nicht lesbar, übersprungen" }
+  }
+  return @($list | Sort-Object @{ Expression = { $_.Name -ne $DefaultBook } }, @{ Expression = { $_.Name } })
+}
+
+function Initialize-Books {
+  # Makes sure the book "standard" exists. An installation from before
+  # there were books becomes that book as it is: same container, volume,
+  # ports and SSH host.
+  if (Read-Book $DefaultBook) { return }
+  if (Test-Path -LiteralPath (Get-BookFile $DefaultBook)) {
+    Say ('Hinweis: Der Steckbrief des Buchs „{0}“ war nicht lesbar und wurde neu geschrieben.' -f $DefaultBook) 'Yellow'
+  }
+  if (-not (Save-Book (Get-BookProfile $DefaultBook))) {
+    Fail "Der Ordner $(Join-Path $UserDir $DefaultBook) ließ sich nicht anlegen."
+  }
+}
+
+function Get-LegacyExchange {
+  # The former exchange folder; only the book "standard" has one.
+  if ($BookName -eq $DefaultBook) { return $LegacyExchangeDir }
+  return ''
+}
+
+function Test-FolderInUse([string]$New, [string]$Legacy) {
+  # Whether the folder in the book counts as there: it exists, and it is
+  # not just an empty one next to a former folder that holds the content.
+  if (-not (Test-Path -LiteralPath $New -PathType Container)) { return $false }
+  if (@(Get-ChildItem -Force -LiteralPath $New).Count -gt 0) { return $true }
+  return (-not ((Test-Path -LiteralPath $Legacy -PathType Container) -and @(Get-ChildItem -Force -LiteralPath $Legacy).Count -gt 0))
+}
+
+function Set-BookFolders {
+  # Exchange and backup folder of the active book. The book "standard"
+  # uses its former folders until they have moved.
+  $newExchange = Join-Path $BookDir 'austausch'
+  $newBackup = Join-Path $BookDir 'sicherungen'
+  $script:ExchangeDir = $newExchange
+  $script:BackupDir = $newBackup
+  if ($BookName -eq $DefaultBook) {
+    if ((Resolve-BookFolder (Test-FolderInUse $newExchange $LegacyExchangeDir) (Test-Path -LiteralPath $LegacyExchangeDir)) -eq 'legacy') { $script:ExchangeDir = $LegacyExchangeDir }
+    if ((Resolve-BookFolder (Test-FolderInUse $newBackup $LegacyBackupDir) (Test-Path -LiteralPath $LegacyBackupDir)) -eq 'legacy') { $script:BackupDir = $LegacyBackupDir }
+  }
+  foreach ($d in @($script:ExchangeDir, $script:BackupDir)) { New-Item -ItemType Directory -Force -Path $d | Out-Null }
+}
+
+function Set-ActiveBook($Book) {
+  # Makes $Book the book all further steps work on.
+  $marks = Get-SshMarks $Book.SshHost
+  $script:BookName = "$($Book.Name)"
+  $script:Container = "$($Book.Container)"
+  $script:Volume = "$($Book.Volume)"
+  $script:SshPort = [int]$Book.SshPort
+  $script:RdpPort = [int]$Book.RdpPort
+  $script:SshHost = "$($Book.SshHost)"
+  $script:BookDir = Join-Path $UserDir $script:BookName
+  $script:KeyFile = Join-Path $SshDir $script:SshHost
+  $script:KnownHosts = Join-Path $SshDir "known_hosts_$($script:SshHost)"
+  $script:MarkBegin = $marks.Begin
+  $script:MarkEnd = $marks.End
+  $script:ExchangeRecorded = "$($Book.Exchange)"
+  # A container of the book "standard" without a record was created
+  # before there were books, so with the former folder.
+  if (-not $script:ExchangeRecorded -and $script:BookName -eq $DefaultBook) { $script:ExchangeRecorded = $LegacyExchangeDir }
+  Set-BookFolders
+  # What was found out about another book does not hold for this one.
+  $script:RestoreWaited = $false
+  $script:PacksSynced = $false
+  $script:OldImageHinted = $false
+  try { [IO.File]::WriteAllText($LastBookFile, "$($script:BookName)`r`n", $Utf8NoBom) } catch { Log ("buch.txt: {0}" -f $_.Exception.Message) }
+  Log ("Buch '{0}': Container {1}, Volume {2}, SSH {3} Port {4}, RDP {5}, Austausch {6}" -f $script:BookName, $script:Container, $script:Volume, $script:SshHost, $script:SshPort, $script:RdpPort, $script:ExchangeDir)
+}
+
+function Get-LastBook {
+  # Name of the book used last, '' if unknown.
+  try {
+    if (Test-Path -LiteralPath $LastBookFile) {
+      $n = ([IO.File]::ReadAllText($LastBookFile)).Trim()
+      if ($n -cmatch $BookNamePattern) { return $n }
+    }
+  } catch { $null = $_ }
+  return ''
+}
+
+function Test-SeveralBooks {
+  # True as soon as books show: more than one, or another than "standard".
+  return ($BookName -ne $DefaultBook -or @(Get-Books).Count -gt 1)
+}
+
+function Test-Interactive {
+  if ($env:CLAWBOOK_NOPAUSE -eq '1') { return $false }
+  try { return (-not [Console]::IsInputRedirected) } catch { return $true }
+}
+
+function New-Book {
+  # Asks for a name and creates the book (folder and buch.json; container
+  # and home follow with "neu einrichten" or an import). Returns the book,
+  # $null if the user gives up.
+  $books = @(Get-Books)
+  Say 'Ein Buch ist ein eigenständiges clawbook: eigener Container, eigenes Home, eigener Austauschordner, eigene Sicherungen. Die VSCodePacks gelten für alle Bücher.' 'Cyan'
+  $name = ''
+  while ($true) {
+    $a = Read-Host 'Name des neuen Buchs (Kleinbuchstaben, Ziffern, Bindestrich; leer = abbrechen)'
+    $name = "$a".Trim().ToLowerInvariant()
+    if ($name -eq '') { Say 'Abgebrochen.'; return $null }
+    $why = Test-BookName $name @($books | ForEach-Object { $_.Name })
+    if (-not $why -and (Test-Path -LiteralPath (Join-Path $UserDir $name))) { $why = "Den Ordner $(Join-Path $UserDir $name) gibt es schon. Wählen Sie einen anderen Namen oder löschen Sie den Ordner." }
+    if (-not $why) { break }
+    Say $why 'Yellow'
+  }
+  $taken = @($books | ForEach-Object { $_.SshPort; $_.RdpPort }) + @($DefaultSshPort, $DefaultRdpPort)
+  $ssh = Get-FreePort ($DefaultSshPort + 1) $taken { param($p) Test-Port $p }
+  $rdp = Get-FreePort ($DefaultRdpPort + 1) ($taken + $ssh) { param($p) Test-Port $p }
+  if (-not $ssh -or -not $rdp) { Say 'Es ließen sich keine freien Ports für das neue Buch finden.' 'Yellow'; return $null }
+  $new = Get-BookProfile $name $ssh $rdp
+  if (-not (Save-Book $new)) { Say "Der Ordner $(Join-Path $UserDir $name) ließ sich nicht anlegen. Einzelheiten stehen im Protokoll." 'Yellow'; return $null }
+  Say ('Buch „{0}“ angelegt: Ordner {1}, SSH-Host {2} (Port {3}), Remotedesktop-Port {4}.' -f $name, (Join-Path $UserDir $name), $new.SshHost, $ssh, $rdp) 'Green'
+  return $new
+}
+
+function Select-Book([switch]$AtStart) {
+  # The question for the book: at the start (as soon as there are several)
+  # and in menu [13]. Returns the chosen or newly created book, $null for
+  # "zurück" or a creation given up.
+  while ($true) {
+    $books = @(Get-Books)
+    $wanted = if ($AtStart) { Get-LastBook } else { $BookName }
+    $def = 1
+    Write-Host ''
+    Say $(if ($AtStart) { 'Welches Buch möchten Sie öffnen?' } else { 'Zu welchem Buch möchten Sie wechseln?' }) 'Cyan'
+    for ($i = 0; $i -lt $books.Count; $i++) {
+      $note = if (-not $AtStart -and $books[$i].Name -eq $BookName) { ' – aktiv' } else { '' }
+      Say ("  [{0}] {1} (ssh {2}, Port {3}){4}" -f ($i + 1), $books[$i].Name, $books[$i].SshHost, $books[$i].SshPort, $note)
+      if ($books[$i].Name -eq $wanted) { $def = $i + 1 }
+    }
+    $newNo = $books.Count + 1
+    Say "  [$newNo] neues Buch anlegen"
+    if (-not $AtStart) { Say '  [0] zurück' }
+    $a = "$(Read-Host "Auswahl [$def]")".Trim()
+    if ($a -eq '') { $a = "$def" }
+    if ($a -eq '0' -and -not $AtStart) { return $null }
+    if ($a -eq "$newNo") {
+      $new = New-Book
+      if ($new) { return $new }
+      if (-not $AtStart) { return $null }
+      continue
+    }
+    if ($a -match '^\d{1,3}\z' -and [int]$a -ge 1 -and [int]$a -le $books.Count) { return $books[[int]$a - 1] }
+    Say 'Bitte eine Zahl aus der Liste eingeben.' 'Yellow'
+  }
+}
+
+function Select-StartBook {
+  # The book this run works on: -Buch, else the only one, else the user's
+  # choice (without a console: the one used last).
+  $books = @(Get-Books)
+  if ($Buch) {
+    $hit = @($books | Where-Object { $_.Name -eq $Buch })
+    if ($hit.Count -eq 0) { Fail ('Das Buch „{0}“ gibt es nicht. Vorhanden: {1}' -f $Buch, (($books | ForEach-Object { $_.Name }) -join ', ')) }
+    return $hit[0]
+  }
+  if ($books.Count -le 1) { return $books[0] }
+  if (-not (Test-Interactive)) {
+    $last = Get-LastBook
+    $hit = @($books | Where-Object { $_.Name -eq $last })
+    if ($hit.Count -gt 0) { return $hit[0] }
+    return $books[0]
+  }
+  return (Select-Book -AtStart)
+}
+
+function Switch-Book {
+  # Menu [13]. Returns $true if another book is active afterwards.
+  $chosen = Select-Book
+  if (-not $chosen -or $chosen.Name -eq $BookName) { return $false }
+  Set-ActiveBook $chosen
+  Say "Aktives Buch: $BookName" 'Green'
+  return $true
+}
+
+function Move-BookFolder([string]$Source, [string]$Target) {
+  # Moves a folder to its place in the book. Returns @{ Done; Error }:
+  # Done if $Source is gone afterwards. A folder moves as a whole (one
+  # rename: complete or not at all). Only if the target already has
+  # content the entries move one by one; entries whose name is taken stay.
+  if (-not (Test-Path -LiteralPath $Source -PathType Container)) { return @{ Done = $true; Error = '' } }
+  try {
+    if ((Test-Path -LiteralPath $Target -PathType Container) -and @(Get-ChildItem -Force -LiteralPath $Target).Count -eq 0) {
+      Remove-Item -Force -LiteralPath $Target
+    }
+    if (-not (Test-Path -LiteralPath $Target)) {
+      New-Item -ItemType Directory -Force -Path (Split-Path -Parent $Target) | Out-Null
+      [IO.Directory]::Move($Source, $Target)
+      return @{ Done = $true; Error = '' }
+    }
+    foreach ($e in @(Get-ChildItem -Force -LiteralPath $Source)) {
+      $to = Join-Path $Target $e.Name
+      if (Test-Path -LiteralPath $to) { continue }
+      if ($e.PSIsContainer) { [IO.Directory]::Move($e.FullName, $to) } else { [IO.File]::Move($e.FullName, $to) }
+    }
+    if (@(Get-ChildItem -Force -LiteralPath $Source).Count -eq 0) {
+      Remove-Item -Force -LiteralPath $Source
+      return @{ Done = $true; Error = '' }
+    }
+    return @{ Done = $false; Error = 'clash' }
+  } catch {
+    return @{ Done = $false; Error = "$($_.Exception.Message)" }
+  }
+}
+
+function Remove-EmptyLegacyFolders {
+  # A former folder that is empty while its successor exists (an older
+  # version of this script creates it again) just goes.
+  foreach ($pair in @(@($LegacyExchangeDir, 'austausch'), @($LegacyBackupDir, 'sicherungen'))) {
+    $old = $pair[0]
+    $new = Join-Path (Join-Path $UserDir $DefaultBook) $pair[1]
+    try {
+      if ((Test-Path -LiteralPath $old -PathType Container) -and (Test-Path -LiteralPath $new -PathType Container) -and
+        @(Get-ChildItem -Force -LiteralPath $old).Count -eq 0) {
+        Remove-Item -Force -LiteralPath $old
+        Log "Leerer früherer Ordner entfernt: $old"
+      }
+    } catch { Log ("{0} entfernen: {1}" -f $old, $_.Exception.Message) }
+  }
+}
+
+function Show-MoveResult([string]$Label, [string]$Source, [string]$Target, $Result) {
+  if ($Result.Done) { Say ('Der Ordner „{0}“ liegt jetzt in {1}.' -f $Label, $Target) 'Green'; return }
+  Log ("Umzug {0}: {1}" -f $Source, $Result.Error)
+  if ($Result.Error -eq 'clash') {
+    Say ('Der Ordner „{0}“ ist nur zum Teil umgezogen: In {1} sind Einträge geblieben, die es in {2} schon gibt. Nichts ist verloren; räumen Sie {1} von Hand auf, dann endet auch diese Frage.' -f $Label, $Source, $Target) 'Yellow'
+  } elseif (Test-Path -LiteralPath $Target) {
+    Say ('Der Ordner „{0}“ ist nur zum Teil umgezogen: Ein Eintrag in {1} ließ sich nicht verschieben (ist eine Datei geöffnet?). Nichts ist verloren; beim nächsten Start fragt das Skript erneut.' -f $Label, $Source) 'Yellow'
+  } else {
+    Say "Der Ordner $Source ließ sich nicht verschieben (ist dort noch eine Datei geöffnet?). Er bleibt, wo er ist, und wird weiter benutzt; nichts ist verloren. Beim nächsten Start fragt das Skript erneut." 'Yellow'
+  }
+}
+
+function Invoke-BookMigration {
+  # An installation from before there were books keeps its exchange folder
+  # and its backups directly in %USERPROFILE%\clawbook. They move into the
+  # folder of the book "standard". The exchange folder is a bind mount of
+  # the container, so the container is created anew afterwards (the home
+  # volume stays). Every step can be repeated: a folder moves as a whole
+  # or stays, and until it has moved the script goes on using it.
+  if ($BookName -ne $DefaultBook) { return }
+  Remove-EmptyLegacyFolders
+  $plan = Get-MigrationPlan $BookName (Test-Path -LiteralPath $LegacyExchangeDir) (Test-Path -LiteralPath $LegacyBackupDir) $Action (Test-Interactive)
+  if (-not $plan.Offer) { Set-BookFolders; return }
+  Write-Host ''
+  Say 'Neu: clawbook kann mehrere Bücher (eigenständige clawbooks) auf einem Rechner führen. Ihr bisheriges clawbook ist das Buch „standard“ und behält alle Namen.' 'Cyan'
+  Say ('Dafür ziehen die Ordner „austausch“ und „sicherungen“ einmalig nach {0} um.' -f $BookDir) 'Cyan'
+  if ($plan.Exchange) { Say 'Der Container wird dabei einmal neu angelegt; Ihr Home bleibt erhalten. Laufende Programme im Container werden beendet.' 'Yellow' }
+  $question = 'Jetzt umziehen? [J/n]'
+  if ($script:TestMode) {
+    # The normal version on this computer may be older and not know books.
+    Say 'Testmodus: Der Umzug gilt auch für die normale Fassung. Ist sie älter, findet sie Austauschordner und Sicherungen danach nicht mehr, bis auch sie Bücher kennt.' 'Yellow'
+    $question = 'Jetzt umziehen? [j/N]'
+  }
+  if (-not (Read-YesNo $question (-not $script:TestMode))) {
+    Say 'Nicht umgezogen; alles bleibt am bisherigen Ort. Die Frage kommt beim nächsten Start wieder.'
+    return
+  }
+  if ($plan.Backup) {
+    $to = Join-Path $BookDir 'sicherungen'
+    Show-MoveResult 'sicherungen' $LegacyBackupDir $to (Move-BookFolder $LegacyBackupDir $to)
+  }
+  $s = Get-State
+  $keep = ''
+  if ($plan.Exchange) {
+    if ($s.Exists) {
+      $keep = Get-KeepImage $s
+      if ($s.Running) { Save-Stand }
+      Stop-Clawbook
+    }
+    $to = Join-Path $BookDir 'austausch'
+    $moved = Move-BookFolder $LegacyExchangeDir $to
+    if (-not $moved.Done -and $s.Exists -and -not (Test-Path -LiteralPath $to)) {
+      # The stopped container may still hold the folder: remove it (it is
+      # created anew below in any case) and try once more.
+      Log ("Umzug austausch, erster Versuch: {0}" -f $moved.Error)
+      Remove-ClawbookContainer
+      $moved = Move-BookFolder $LegacyExchangeDir $to
+    }
+    Show-MoveResult 'austausch' $LegacyExchangeDir $to $moved
+  }
+  Set-BookFolders
+  # Creates the container anew where its exchange folder changed (or it
+  # was removed above), and starts it again.
+  if ($plan.Exchange -and $s.Exists) { Start-Clawbook -NoBox -UseImage $keep }
+}
+
+function Remove-SshEntry {
+  # Removes what Set-Ssh created for the active book: the block in
+  # ~/.ssh/config, the key and the known-hosts file.
+  try {
+    if (Test-Path -LiteralPath $SshConfig) {
+      $text = [IO.File]::ReadAllText($SshConfig)
+      $new = Remove-ConfigBlock $text $MarkBegin $MarkEnd
+      if ($new -ne $text) { [IO.File]::WriteAllText($SshConfig, $new) }
+    }
+    if (Test-Path -LiteralPath $KeyFile) {
+      $null = Set-KeyFileAccess $KeyFile '(F)' $false
+      Remove-Item -Force -LiteralPath $KeyFile
+    }
+    if (Test-Path -LiteralPath $KnownHosts) { Remove-Item -Force -LiteralPath $KnownHosts }
+  } catch {
+    Log ("SSH-Eintrag entfernen: {0}" -f $_.Exception.Message)
+    Say ('Hinweis: Der SSH-Eintrag „{0}“ ließ sich nicht ganz entfernen ({1}, {2}).' -f $SshHost, $SshConfig, $KeyFile) 'Yellow'
+  }
+}
+
+function Get-StandardBackupDir {
+  # Backup folder of the book "standard" (its former one until it has moved).
+  $new = Join-Path (Join-Path $UserDir $DefaultBook) 'sicherungen'
+  if ((Resolve-BookFolder (Test-FolderInUse $new $LegacyBackupDir) (Test-Path -LiteralPath $LegacyBackupDir)) -eq 'legacy') { return $LegacyBackupDir }
+  return $new
+}
+
+function Remove-ActiveBook {
+  # Menu [14]: throws the active book away - container, home volume, SSH
+  # entry, entry in tmux-helper and its folder - after a confirmation and
+  # the offer of a backup. The book "standard" always stays. Returns $true
+  # if the book is gone ("standard" is active then).
+  if ($BookName -eq $DefaultBook) {
+    Say 'Das Buch „standard“ lässt sich nicht wegwerfen. Mit [8] setzen Sie es zurück.' 'Yellow'
+    return $false
+  }
+  $gone = $BookName
+  $s = Get-State
+  Say ('Wegwerfen löscht das Buch „{0}“ ganz: Container, Home, SSH-Eintrag und den Ordner {1} mit Austauschordner und Sicherungen.' -f $gone, $BookDir) 'Yellow'
+  $inExchange = @(Get-ChildItem -Force -LiteralPath $ExchangeDir -ErrorAction SilentlyContinue).Count
+  $inBackup = @(Get-ChildItem -Force -LiteralPath $BackupDir -ErrorAction SilentlyContinue).Count
+  if ($inExchange -gt 0) { Say "Im Austauschordner liegen $inExchange Einträge; sie werden mit gelöscht." 'Yellow' }
+  if ($inBackup -gt 0) { Say "Im Ordner der Sicherungen liegen $inBackup Dateien; sie werden mit gelöscht." 'Yellow' }
+  $a = Read-Host "Wirklich wegwerfen? Zum Bestätigen den Namen des Buchs eingeben ($gone)"
+  if ("$a".Trim() -cne $gone) { Say 'Abgebrochen. Das Buch ist unverändert.'; return $false }
+  if ($s.Volume) {
+    $keepDir = Get-StandardBackupDir
+    if (Read-YesNo "Vorher das Home sichern? Die Sicherung kommt nach $keepDir. [J/n]" $true) {
+      $null = Export-Home (Join-Path $keepDir (Get-BackupFileName $gone (Get-Date -Format 'yyyy-MM-dd-HHmmss'))) -NoRestart
+    }
+  }
+  Stop-Clawbook
+  Remove-ClawbookContainer
+  if ($s.Volume) {
+    $r = Invoke-Wslc volume rm $Volume
+    if ($r.Code -ne 0) {
+      Say "Das Home-Volume $Volume ließ sich nicht entfernen; das Buch bleibt deshalb bestehen. Einzelheiten stehen im Protokoll." 'Yellow'
+      return $false
+    }
+  }
+  Remove-SshEntry
+  Remove-TmuxHelperHost
+  $folder = $BookDir
+  # The description goes first: what may remain of the folder is no book.
+  Remove-Item -Force -LiteralPath (Get-BookFile $gone) -ErrorAction SilentlyContinue
+  try {
+    # "rd" does not follow links (junctions) in the folder; Remove-Item of
+    # Windows PowerShell 5.1 can empty their targets.
+    if ($env:ComSpec -and (Test-Path -LiteralPath $env:ComSpec)) {
+      $null = & $env:ComSpec /c rd /s /q "`"$folder`"" 2>$null
+      if (Test-Path -LiteralPath $folder) { throw 'rd: Ordner noch vorhanden' }
+    } else { Remove-Item -Recurse -Force -LiteralPath $folder }
+  } catch {
+    Log ("Ordner {0} löschen: {1}" -f $folder, $_.Exception.Message)
+    Say "Der Ordner $folder ließ sich nicht ganz löschen (ist dort noch eine Datei geöffnet?). Löschen Sie ihn von Hand." 'Yellow'
+  }
+  Say ('Das Buch „{0}“ ist weggeworfen.' -f $gone) 'Green'
+  $std = Read-Book $DefaultBook
+  if (-not $std) { $std = Get-BookProfile $DefaultBook }
+  Set-ActiveBook $std
+  Say "Aktives Buch: $BookName"
+  return $true
 }
 
 # --- CLI clawbook in the container -------------------------------------------
@@ -572,7 +1296,7 @@ function Get-CliStatus {
 function Show-OldImageHint {
   if ($script:OldImageHinted) { return }
   $script:OldImageHinted = $true
-  Say 'Hinweis: Das Image im Container ist älter als dieses Skript. Aktualisiere es mit Menüpunkt [2].' 'Yellow'
+  Say 'Hinweis: Das Image im Container ist älter als dieses Skript. Aktualisieren Sie es mit Menüpunkt [2].' 'Yellow'
 }
 
 function Test-WslcAvailable {
@@ -730,6 +1454,36 @@ function Save-Stand {
   else { Say 'Hinweis: Der Stand (~/.clawbook/stand.json) ließ sich nicht speichern. Es geht trotzdem weiter.' 'Yellow' }
 }
 
+function Get-AccessPrincipals([string]$Sid, [string]$Domain, [string]$User) {
+  # Names for "icacls /grant", best first: the SID (unambiguous also for a
+  # domain account), then DOMAIN\user, then the bare user name.
+  $list = @()
+  if ($Sid -match '^S-1-[0-9-]+$') { $list += "*$Sid" }
+  if ($Domain -and $User) { $list += "$Domain\$User" }
+  if ($User) { $list += $User }
+  return $list
+}
+
+function Set-KeyFileAccess([string]$Path, [string]$Right, [bool]$Exclusive) {
+  # Grants the current user $Right on the file; with $Exclusive nobody
+  # else keeps access (inheritance removed). Tries the principals in turn
+  # and checks the result of icacls. Returns $true on success.
+  $sid = ''
+  try { $sid = [Security.Principal.WindowsIdentity]::GetCurrent().User.Value } catch { $sid = '' }
+  foreach ($who in @(Get-AccessPrincipals $sid $env:USERDOMAIN $env:USERNAME)) {
+    $list = @($Path)
+    if ($Exclusive) { $list += '/inheritance:r' }
+    $list += @('/grant:r', "${who}:$Right")
+    $prev = $ErrorActionPreference; $ErrorActionPreference = 'Continue'
+    try { $out = & icacls @list 2>&1 | ForEach-Object { "$_" } | Out-String; $code = $LASTEXITCODE }
+    catch { $out = $_.Exception.Message; $code = -1 }
+    $ErrorActionPreference = $prev
+    Log ("icacls {0} -> {1}`n{2}" -f ($list -join ' '), $code, "$out".Trim())
+    if ($code -eq 0) { return $true }
+  }
+  return $false
+}
+
 function Set-Ssh {
   # Private key via the CLI; older images: read the file directly.
   $privateKey = $null
@@ -748,47 +1502,44 @@ function Set-Ssh {
   }
   # Readable only by the current user (OpenSSH for Windows refuses keys
   # that others can read).
-  if (Test-Path $KeyFile) {
-    & icacls $KeyFile /grant:r "$($env:USERNAME):(F)" | Out-Null
-    Remove-Item -Force $KeyFile
+  if (Test-Path -LiteralPath $KeyFile) {
+    $null = Set-KeyFileAccess $KeyFile '(F)' $false
+    Remove-Item -Force -LiteralPath $KeyFile
   }
   [IO.File]::WriteAllText($KeyFile, (($privateKey -replace "`r`n", "`n").Trim() + "`n"))
-  & icacls $KeyFile /inheritance:r /grant:r "$($env:USERNAME):(R)" | Out-Null
+  $keyProtected = Set-KeyFileAccess $KeyFile '(R)' $true
 
-  $block = @(
-    $MarkBegin,
-    'Host clawbook',
-    '  HostName 127.0.0.1',
-    "  Port $SshPort",
-    '  User student',
-    '  IdentityFile ~/.ssh/clawbook',
-    '  IdentitiesOnly yes',
-    '  StrictHostKeyChecking accept-new',
-    '  UserKnownHostsFile ~/.ssh/known_hosts_clawbook',
-    $MarkEnd
-  ) -join "`n"
-  $text = if (Test-Path $SshConfig) { [IO.File]::ReadAllText($SshConfig) } else { '' }
-  $pattern = '(?s)' + [regex]::Escape($MarkBegin) + '.*?' + [regex]::Escape($MarkEnd)
-  if ($text -match $pattern) { $text = [regex]::Replace($text, $pattern, $block) }
-  else { $text = ($text.TrimEnd() + "`n`n" + $block + "`n").TrimStart() }
+  $text = if (Test-Path -LiteralPath $SshConfig) { [IO.File]::ReadAllText($SshConfig) } else { '' }
+  $text = Set-ConfigBlock $text $MarkBegin $MarkEnd (Get-SshBlock $SshHost $SshPort)
   [IO.File]::WriteAllText($SshConfig, $text)
-  Say "SSH eingerichtet: Schlüssel $KeyFile, Host 'clawbook' in $SshConfig" 'Green'
+  if ($keyProtected) {
+    Say "SSH eingerichtet: Schlüssel $KeyFile, Host '$SshHost' in $SshConfig" 'Green'
+  } else {
+    Say "SSH eingerichtet (Schlüssel $KeyFile, Host '$SshHost' in $SshConfig), aber die Zugriffsrechte der Schlüsseldatei ließen sich nicht setzen." 'Yellow'
+    Say 'Lehnt ssh den Schlüssel ab („UNPROTECTED PRIVATE KEY FILE“ oder „bad permissions“), wenden Sie sich mit dem Protokoll an die Kursbetreuung.' 'Yellow'
+  }
 }
 
 function Show-Connect {
   Write-Host ''
   Say '================================================================' 'Green'
-  Say ' clawbook läuft. So geht es weiter:' 'Green'
+  if (Test-SeveralBooks) { Say (' clawbook läuft (Buch „{0}“). So geht es weiter:' -f $BookName) 'Green' }
+  else { Say ' clawbook läuft. So geht es weiter:' 'Green' }
   Say '================================================================' 'Green'
   Say ' Dieses Skript ist jetzt beendet. Wählen Sie, womit Sie arbeiten:'
   Say ''
   Say ' 1. Terminal: neues PowerShell-Fenster öffnen, dann eingeben:'
-  Say '       ssh clawbook'
+  Say "       ssh $SshHost"
   Say ' 2. VS Code: Skript noch einmal starten (hier Pfeiltaste nach oben,'
   Say '    dann Enter) und Menüpunkt [9] wählen. Beim ersten Mal richtet das'
-  Say '    ein eigenes VS Code ein. Später geht es auch über das Startmenü:'
-  Say '    „clawbook VS Code“.'
-  Say '    Mit eigenem VS Code: Remote-SSH → clawbook → /home/student/source'
+  # A test version leaves the start menu alone, so it does not name it.
+  if ($script:TestMode) {
+    Say '    ein eigenes VS Code ein.'
+  } else {
+    Say '    ein eigenes VS Code ein. Später geht es auch über das Startmenü:'
+    Say '    „clawbook VS Code“.'
+  }
+  Say "    Mit eigenem VS Code: Remote-SSH → $SshHost → /home/student/source"
   Say " 3. Remotedesktop: mstsc /v:localhost:$RdpPort"
   Say '    Ohne Passwort. Fragt Windows nach dem Zertifikat: „Ja“ wählen.'
   Say ''
@@ -825,9 +1576,10 @@ function Test-ImageSwitch([string]$Wanted, $State) {
 
 function Show-Status {
   $s = Get-State
+  if (Test-SeveralBooks) { Say ("Buch:               {0} (Container {1}, SSH-Host {2}, Ordner {3})" -f $BookName, $Container, $SshHost, $BookDir) }
   Say ("Home-Volume:        {0}" -f $(if ($s.Volume) { 'vorhanden' } else { 'noch nicht angelegt' }))
   Say ("Container:          {0}" -f $(if ($s.Running) { 'läuft' } elseif ($s.Exists) { 'angehalten' } else { 'noch nicht angelegt' }))
-  Say ("SSH-Port:           {0}" -f $(if (Test-Port $SshPort) { "offen ($SshPort)" } else { 'zu' }))
+  Say ("SSH-Port:           {0}" -f $(if (Test-Port $SshPort) { "offen ($SshPort)" } else { "zu ($SshPort)" }))
   Say ("Gewünschtes Image:  {0}" -f $Image)
   Say ("Benutztes Image:    {0}" -f $(if ($s.Exists) { Get-UsedImage $s.Inspect } else { 'noch nicht angelegt' }))
   if ($s.Running) {
@@ -843,6 +1595,10 @@ function Show-Status {
       Say ("Build:              {0}" -f (($b.Out -split "`n") -join ', '))
     }
   }
+  if ($s.Running) {
+    $df = ConvertFrom-DfOutput (Invoke-Wslc exec $Container df -B1 --output=used,size /home/student).Out
+    if ($df) { Say ("Home belegt:        {0:N1} von {1:N1} GB" -f ($df.Used / 1GB), ($df.Size / 1GB)) }
+  }
   $files = @(Get-ChildItem -Path $BackupDir -Filter 'home-*.tar' -ErrorAction SilentlyContinue)
   if ($files.Count -eq 0) { Say ("Sicherungen:        keine (Ordner {0})" -f $BackupDir) }
   else {
@@ -850,6 +1606,12 @@ function Show-Status {
     Say ("Sicherungen:        {0} Datei(en), zusammen {1:N1} GB (Ordner {2})" -f $files.Count, ($sum / 1GB), $BackupDir)
   }
   Show-PackStatus
+}
+
+function ConvertFrom-DfOutput([string]$Text) {
+  # "df -B1 --output=used,size": @{ Used; Size } in bytes, $null if unreadable.
+  if ("$Text" -match '(?m)^\s*(\d+)\s+(\d+)\s*$') { return @{ Used = [int64]$Matches[1]; Size = [int64]$Matches[2] } }
+  return $null
 }
 
 function Get-FreeBytes($Path) {
@@ -867,20 +1629,110 @@ function Restart-AfterFailure([bool]$WasRunning) {
   Say 'Starte den Container wieder ...'
   $r = Invoke-Wslc start $Container
   if ($r.Code -eq 0) { Say 'Der Container läuft wieder.' 'Green' }
-  else { Say "Der Container ließ sich nicht wieder starten. Wähle im Menü [1] ‚starten und verbinden‘." 'Yellow' }
+  else { Say "Der Container ließ sich nicht wieder starten. Wählen Sie im Menü [1] ‚starten und verbinden‘." 'Yellow' }
+}
+
+function Resolve-BackupTarget([string]$Target, [bool]$IsFolder, [string]$DefaultDir, [string]$FileName) {
+  # Full path of the backup file. No target: the default folder. A folder
+  # (existing, or written with a trailing slash): a new file in it.
+  # (Join-Path would fail on a drive that does not exist.)
+  if (-not $Target) { return [IO.Path]::Combine($DefaultDir, $FileName) }
+  if ($IsFolder -or $Target -match '[\\/]$') { return [IO.Path]::Combine($Target, $FileName) }
+  return $Target
+}
+
+function Test-PathInside([string]$Path, [string]$Root) {
+  # True if $Path is $Root or lies below it (compared as text, any case).
+  $r = "$Root".TrimEnd('\', '/')
+  if (-not $r -or -not $Path) { return $false }
+  $p = "$Path".TrimEnd('\', '/')
+  return ($p.Equals($r, [StringComparison]::OrdinalIgnoreCase) -or
+    $p.StartsWith($r + '\', [StringComparison]::OrdinalIgnoreCase) -or
+    $p.StartsWith($r + '/', [StringComparison]::OrdinalIgnoreCase))
+}
+
+function Get-DriveFormat([string]$Path) {
+  # File system of the drive ('NTFS', 'exFAT', 'FAT32' ...); '' if unknown.
+  try {
+    $root = [IO.Path]::GetPathRoot($Path)
+    if ($root -match '^[A-Za-z]:') { return "$((New-Object IO.DriveInfo $root).DriveFormat)" }
+  } catch { $null = $_ }
+  return ''
+}
+
+function Get-RemovableDrives {
+  # Removable drives that are ready (USB sticks): @{ Root; Label; Free }.
+  $list = @()
+  try {
+    foreach ($d in [IO.DriveInfo]::GetDrives()) {
+      if ("$($d.DriveType)" -ne 'Removable' -or -not $d.IsReady) { continue }
+      $list += @{ Root = $d.RootDirectory.FullName; Label = "$($d.VolumeLabel)"; Free = [int64]$d.AvailableFreeSpace }
+    }
+  } catch { Log ("Laufwerke: {0}" -f $_.Exception.Message) }
+  return $list
+}
+
+function Read-BackupTarget {
+  # Menu [3]: asks where the backup goes. Enter keeps the backup folder; a
+  # number picks a removable drive; anything else is a folder or file path.
+  # Returns '' for the default.
+  $drives = @(Get-RemovableDrives)
+  Say 'Wohin soll die Sicherung?' 'Cyan'
+  Say "  [Enter] $BackupDir"
+  for ($i = 0; $i -lt $drives.Count; $i++) {
+    $label = if ($drives[$i].Label) { " $($drives[$i].Label)" } else { '' }
+    Say ("  [{0}] {1}{2} (Wechsellaufwerk, {3:N1} GB frei)" -f ($i + 1), $drives[$i].Root, $label, ($drives[$i].Free / 1GB))
+  }
+  while ($true) {
+    $a = Read-Host 'Enter, Nummer oder Ordner (z. B. E:\clawbook)'
+    $a = "$a".Trim().Trim('"')
+    if ($a -eq '') { return '' }
+    if ($a -match '^\d{1,3}\z' -and [int]$a -ge 1 -and [int]$a -le $drives.Count) { $a = $drives[[int]$a - 1].Root }
+    elseif ($a -notmatch '^([A-Za-z]:([\\/]|\z)|\\\\)') { Say 'Bitte Enter, eine Nummer aus der Liste oder einen vollständigen Pfad eingeben (z. B. E:\clawbook).' 'Yellow'; continue }
+    # On a bare drive the backup goes into a folder "clawbook".
+    if ($a -match '^[A-Za-z]:[\\/]?\z') { return ($a.Substring(0, 2) + '\clawbook\') }
+    # Asked for a folder: everything but a file name ending in .tar is one.
+    if ($a -notmatch '(?i)\.tar\z' -and $a -notmatch '[\\/]\z') { $a += '\' }
+    return $a
+  }
+}
+
+function Select-OldBackups($Files, [int]$Keep) {
+  # The backups beyond the newest $Keep (by time of the last change).
+  return @($Files | Sort-Object LastWriteTime -Descending | Select-Object -Skip $Keep)
+}
+
+function Remove-OldBackups([int]$Keep = 3) {
+  # Menu [3]: offers to delete older backups in the backup folder.
+  $all = @(Get-ChildItem -LiteralPath $BackupDir -Filter 'home-*.tar' -ErrorAction SilentlyContinue)
+  $old = @(Select-OldBackups $all $Keep)
+  if ($old.Count -eq 0) { return }
+  $sum = ($old | Measure-Object -Property Length -Sum).Sum
+  Say ("In {0} liegen {1} Sicherungen. Die {2} ältesten belegen {3:N1} GB." -f $BackupDir, $all.Count, $old.Count, ($sum / 1GB)) 'Yellow'
+  if (-not (Read-YesNo ("Die {0} ältesten löschen (die neuesten {1} bleiben)? [j/N]" -f $old.Count, $Keep) $false)) { return }
+  foreach ($f in $old) {
+    try { Remove-Item -Force -LiteralPath $f.FullName; Say "Gelöscht: $($f.Name)" }
+    catch { Log ("Sicherung löschen {0}: {1}" -f $f.FullName, $_.Exception.Message); Say "Nicht gelöscht: $($f.Name)" 'Yellow' }
+  }
 }
 
 function Export-Home($Target, [switch]$NoRestart) {
   $s = Get-State
   if (-not $s.Volume) { Fail 'Es gibt noch kein Home-Volume, das sich sichern ließe.' }
   Ensure-HelperImage
+  $fileName = Get-BackupFileName $BookName (Get-Date -Format 'yyyy-MM-dd-HHmmss')
+  $Target = "$Target".Trim().Trim('"')
   if ($Target) {
-    $Target = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath("$Target".Trim().Trim('"'))
+    $asFolder = $Target -match '[\\/]$'
+    try { $Target = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($Target) }
+    catch { Fail "Das Ziel $Target ist nicht erreichbar (gibt es das Laufwerk?). Ihr Home ist unverändert." }
+    $Target = Resolve-BackupTarget $Target ($asFolder -or (Test-Path -LiteralPath $Target -PathType Container)) $BackupDir $fileName
   } else {
-    $Target = Join-Path $BackupDir ("home-{0}.tar" -f (Get-Date -Format 'yyyy-MM-dd-HHmmss'))
+    $Target = Resolve-BackupTarget '' $false $BackupDir $fileName
   }
   $dir = Split-Path -Parent $Target
-  New-Item -ItemType Directory -Force -Path $dir | Out-Null
+  try { New-Item -ItemType Directory -Force -Path $dir -ErrorAction Stop | Out-Null }
+  catch { Fail "Der Zielordner $dir ließ sich nicht anlegen. Ihr Home ist unverändert." }
   # tar writes to "<name>.part" next to the target; an existing backup of
   # that name is only replaced once the new one is complete.
   $name = (Split-Path -Leaf $Target) + '.part'
@@ -889,17 +1741,24 @@ function Export-Home($Target, [switch]$NoRestart) {
   if ($wasRunning) { Save-Stand }
   Stop-Clawbook
   # Size check: home size (approx.) against free space.
-  Say 'Prüfe, wie groß dein Home ist und ob genug Platz frei ist ...'
+  Say 'Prüfe, wie groß Ihr Home ist und ob genug Platz frei ist ...'
   $du = Invoke-WslcWithDots run --rm -v "${Volume}:/h" $HelperImage du -sb /h
   $need = if ($du.Out -match '^(\d+)') { [int64]$Matches[1] } else { 0 }
   $free = Get-FreeBytes $dir
   if ($need -gt 0 -and $free -ge 0 -and $need * 1.1 -gt $free) {
     Restart-AfterFailure $wasRunning
-    Fail ("Zu wenig Platz in {0}: nötig sind etwa {1:N1} GB, frei sind {2:N1} GB. Schaffe Platz und versuche es dann erneut." -f $dir, ($need / 1GB), ($free / 1GB))
+    Fail ("Zu wenig Platz in {0}: nötig sind etwa {1:N1} GB, frei sind {2:N1} GB. Schaffen Sie Platz und versuchen Sie es dann erneut." -f $dir, ($need / 1GB), ($free / 1GB))
+  }
+  if ($need -ge 4GB -and (Get-DriveFormat $dir) -eq 'FAT32') {
+    Restart-AfterFailure $wasRunning
+    Fail ("Das Laufwerk von {0} ist mit FAT32 formatiert und fasst keine Datei über 4 GB; die Sicherung braucht etwa {1:N1} GB. Nehmen Sie ein Laufwerk mit exFAT oder NTFS." -f $dir, ($need / 1GB))
   }
   Say ("Sichere das Home (etwa {0:N1} GB) nach {1}." -f ($need / 1GB), $Target) 'Cyan'
   Say $LongWaitHint 'Cyan'
-  $r = Invoke-WslcWithDots run --rm -v "${Volume}:/h" -v "${dir}:/out" $HelperImage tar -C /h -cpf "/out/$name" .
+  # The state file goes in first (and once more at its normal place), so an
+  # import finds it at the start of the archive instead of reading through it.
+  $sh = 'first=""; [ -f /h/.clawbook/stand.json ] && first=./.clawbook/stand.json; exec tar -C /h -cpf "/out/$1" $first .'
+  $r = Invoke-WslcWithDots run --rm -v "${Volume}:/h" -v "${dir}:/out" $HelperImage sh -c $sh sh $name
   $done = ($r.Code -eq 0 -and (Test-Path -LiteralPath $part))
   if ($done) {
     try { Move-Item -Force -LiteralPath $part -Destination $Target }
@@ -916,16 +1775,27 @@ function Export-Home($Target, [switch]$NoRestart) {
     Fail 'Die Sicherung ist fehlgeschlagen. Einzelheiten stehen im Protokoll.'
   }
   Say "Sicherung geschrieben: $Target" 'Green'
+  if (Test-PathInside $Target $env:USERPROFILE) {
+    Say 'Achtung: Die Sicherung liegt in Ihrem Windows-Profil. Viele Poolrechner löschen das Profil beim Abmelden – kopieren Sie die Datei dort vorher auf einen USB-Stick oder ein anderes Laufwerk.' 'Yellow'
+  }
   if ($wasRunning -and -not $NoRestart) { Start-Clawbook }
   return $Target
 }
 
 function Select-Backup {
-  $files = @(Get-ChildItem -Path $BackupDir -Filter 'home-*.tar' -ErrorAction SilentlyContinue | Sort-Object LastWriteTime -Descending)
+  # Lists the backups of the active book; another book than "standard"
+  # also sees those of "standard" (where the backup of a discarded book
+  # goes), so a home can move from book to book.
+  $dirs = @($BackupDir)
+  if ($BookName -ne $DefaultBook) { $dirs += (Get-StandardBackupDir) }
+  $files = @(foreach ($d in $dirs) { Get-ChildItem -LiteralPath $d -Filter 'home-*.tar' -ErrorAction SilentlyContinue } ) |
+    Sort-Object LastWriteTime -Descending
+  $files = @($files)
   if ($files.Count -gt 0) {
     Say 'Vorhandene Sicherungen:'
     for ($i = 0; $i -lt $files.Count; $i++) {
-      Say ("  [{0}] {1}  ({2:N1} GB, {3})" -f ($i + 1), $files[$i].Name, ($files[$i].Length / 1GB), $files[$i].LastWriteTime)
+      $where = if (Test-SamePath $files[$i].DirectoryName $BackupDir) { '' } else { ", in $($files[$i].DirectoryName)" }
+      Say ("  [{0}] {1}  ({2:N1} GB, {3}{4})" -f ($i + 1), $files[$i].Name, ($files[$i].Length / 1GB), $files[$i].LastWriteTime, $where)
     }
   } else {
     Say "Im Ordner $BackupDir liegt noch keine Sicherung."
@@ -941,8 +1811,10 @@ function Select-Backup {
 function Test-Archive($Dir, $Name) {
   # Readable tar with a clawbook home inside (./.ssh or ./source at top level)?
   # Returns @{ Result = 'ok', 'unreadable' or 'foreign'; Stand = contents of
-  # ./.clawbook/stand.json or $null (older backups have none) }. Only that
-  # one file is read from the archive.
+  # ./.clawbook/stand.json or $null (older backups have none) }. One pass
+  # lists the archive (tar skips over the file contents); the state file is
+  # then read up to its first occurrence, which backups of this version put
+  # at the very start.
   $sh = 'if ! tar -tf "/in/$1" > /tmp/list 2> /tmp/err; then echo CLAWBOOK_UNREADABLE; head -n 5 /tmp/err; ' +
     'elif grep -qE "^(\./)?(\.ssh|source)(/|$)" /tmp/list; then echo CLAWBOOK_OK; ' +
     'm=$(grep -m 1 -E "^(\./)?\.clawbook/stand\.json$" /tmp/list); ' +
@@ -990,14 +1862,14 @@ function Import-Home($Source) {
   Say '[1/5] Prüfe die Sicherung ...' 'Cyan'
   Say $LongWaitHint 'Cyan'
   $check = Test-Archive $dir $name
-  if ($check.Result -eq 'unreadable') { Fail "Die Datei ist keine lesbare Sicherung: $Source`nDein Home ist unverändert." }
-  if ($check.Result -eq 'foreign') { Fail "Die Datei sieht nicht wie eine clawbook-Sicherung aus (kein .ssh oder source darin): $Source`nDein Home ist unverändert." }
+  if ($check.Result -eq 'unreadable') { Fail "Die Datei ist keine lesbare Sicherung: $Source`nIhr Home ist unverändert." }
+  if ($check.Result -eq 'foreign') { Fail "Die Datei sieht nicht wie eine clawbook-Sicherung aus (kein .ssh oder source darin): $Source`nIhr Home ist unverändert." }
   Show-BackupStand $check.Stand
 
   $s = Get-State
   if ($s.Volume) {
-    if (-not (Read-YesNo 'Dein jetziges Home wird durch die Sicherung ersetzt. Es wird vorher automatisch gesichert. Weiter? [j/N]' $false)) {
-      Say 'Abgebrochen. Dein Home ist unverändert.'
+    if (-not (Read-YesNo 'Ihr jetziges Home wird durch die Sicherung ersetzt. Es wird vorher automatisch gesichert. Weiter? [j/N]' $false)) {
+      Say 'Abgebrochen. Ihr Home ist unverändert.'
       return
     }
   }
@@ -1006,14 +1878,14 @@ function Import-Home($Source) {
 
   $backup = $null
   if ($s.Volume) {
-    Say '[2/5] Sichere zuerst dein jetziges Home, damit nichts verloren geht ...' 'Cyan'
+    Say '[2/5] Sichere zuerst Ihr jetziges Home, damit nichts verloren geht ...' 'Cyan'
     $backup = Export-Home '' -NoRestart
   } else {
     Say '[2/5] Kein Home vorhanden, es gibt nichts zu sichern.' 'Cyan'
   }
   $hint = ''
   if ($backup) {
-    $hint = "`nDein vorheriges Home wurde vorher automatisch gesichert: $backup`nMit Menüpunkt [4] und dieser Datei holst du den alten Stand zurück."
+    $hint = "`nIhr vorheriges Home wurde vorher automatisch gesichert: $backup`nMit Menüpunkt [4] und dieser Datei holen Sie den alten Stand zurück."
   }
 
   Say '[3/5] Entferne den Container und das alte Home ...' 'Cyan'
@@ -1039,14 +1911,14 @@ function Import-Home($Source) {
 }
 
 function Update-Clawbook {
-  Say 'Laufende Programme im Container werden beendet. Speichere offene Dateien und beende Agenten.' 'Yellow'
-  Say 'Dein Home bleibt erhalten.' 'Yellow'
+  Say 'Laufende Programme im Container werden beendet. Speichern Sie offene Dateien und beenden Sie Agenten.' 'Yellow'
+  Say 'Ihr Home bleibt erhalten.' 'Yellow'
   if (-not (Read-YesNo 'Jetzt aktualisieren? [J/n]' $true)) { Say 'Abgebrochen.'; return }
   Say "[1/4] Lade die neueste Fassung von $Image." 'Cyan'
   Say 'Das kann einige Minuten dauern – bitte nicht abbrechen und das Fenster offen lassen.' 'Cyan'
   Invoke-Pull $Image
   Ensure-HelperImage
-  Say '[2/4] Halte den Container an und entferne ihn (dein Home bleibt erhalten) ...' 'Cyan'
+  Say '[2/4] Halte den Container an und entferne ihn (Ihr Home bleibt erhalten) ...' 'Cyan'
   if ((Get-State).Running) { Save-Stand }
   Stop-Clawbook
   Remove-ClawbookContainer
@@ -1060,16 +1932,16 @@ function Update-Clawbook {
 }
 
 function Reset-Clawbook {
-  Say 'Zurücksetzen löscht dein Home im Container. Vorher wird es automatisch gesichert.' 'Yellow'
-  Say 'Laufende Programme im Container werden beendet. Speichere offene Dateien und beende Agenten.' 'Yellow'
+  Say 'Zurücksetzen löscht Ihr Home im Container. Vorher wird es automatisch gesichert.' 'Yellow'
+  Say 'Laufende Programme im Container werden beendet. Speichern Sie offene Dateien und beenden Sie Agenten.' 'Yellow'
   $a = Read-Host 'Wirklich zurücksetzen? Zum Bestätigen „ja“ eingeben'
   if ("$a".Trim() -ne 'ja') { Say 'Abgebrochen.'; return }
   $s = Get-State
   $hint = ''
   if ($s.Volume) {
-    Say '[1/4] Sichere dein Home ...' 'Cyan'
+    Say '[1/4] Sichere Ihr Home ...' 'Cyan'
     $backup = Export-Home '' -NoRestart
-    $hint = "`nDein Home wurde vorher gesichert: $backup`nMit Menüpunkt [4] und dieser Datei holst du den alten Stand zurück."
+    $hint = "`nIhr Home wurde vorher gesichert: $backup`nMit Menüpunkt [4] und dieser Datei holen Sie den alten Stand zurück."
   } else {
     Say '[1/4] Kein Home vorhanden, es gibt nichts zu sichern.' 'Cyan'
   }
@@ -1132,7 +2004,7 @@ function ConvertFrom-CourseJson([string]$Text, [string]$Id) {
   try { $d = $Text.TrimStart([char]0xFEFF) | ConvertFrom-Json }
   catch { Skip-Course $Id ('Die Kursbeschreibung für „{0}“ ist fehlerhaft (kein gültiges JSON).' -f $Id); return $null }
   if ("$($d.format)" -ne '1') {
-    Skip-Course $Id ('Die Kursbeschreibung für „{0}“ hat das Format {1}; dieses Skript kennt nur Format 1. Hole dir das neueste Skript mit dem Befehl von der Startseite.' -f $Id, $d.format)
+    Skip-Course $Id ('Die Kursbeschreibung für „{0}“ hat das Format {1}; dieses Skript kennt nur Format 1. Holen Sie das neueste Skript mit dem Befehl von der Startseite.' -f $Id, $d.format)
     return $null
   }
   if ("$($d.kennung)" -ne $Id) {
@@ -1270,15 +2142,15 @@ function Save-Download($Url, $Target) {
   finally { $ProgressPreference = $prev }
 }
 
-function Test-MicrosoftSignature($File) {
+function Test-MicrosoftSignature($FilePath) {
   # Valid Authenticode signature issued to Microsoft Corporation?
   if (-not (Get-Command Get-AuthenticodeSignature -ErrorAction SilentlyContinue)) {
     Log 'Get-AuthenticodeSignature fehlt'
     return $false
   }
-  $sig = Get-AuthenticodeSignature -LiteralPath $File
+  $sig = Get-AuthenticodeSignature -LiteralPath $FilePath
   $subject = if ($sig.SignerCertificate) { $sig.SignerCertificate.Subject } else { '' }
-  Log ("Signatur {0}: {1} / {2}" -f $File, $sig.Status, $subject)
+  Log ("Signatur {0}: {1} / {2}" -f $FilePath, $sig.Status, $subject)
   return ("$($sig.Status)" -eq 'Valid' -and $subject -match '(^|,\s*)O=Microsoft Corporation(,|$)')
 }
 
@@ -1322,6 +2194,7 @@ function Remove-OldPacks([string]$Id) {
   # may hold the only copy of the settings and extensions.
   $dir = Get-CourseDir $Id
   foreach ($t in @(Get-ChildItem -LiteralPath $dir -Directory | Where-Object { $_.Name -like 'vscode-*.tmp' })) {
+    if (Test-Path -LiteralPath (Join-Path $t.FullName 'data')) { continue }
     Remove-Item -Recurse -Force -LiteralPath $t.FullName -ErrorAction SilentlyContinue
   }
   $all = @(Get-ChildItem -LiteralPath $dir -Directory | Where-Object { $_.Name -match '^vscode-\d+\.\d+\.\d+$' } |
@@ -1503,12 +2376,18 @@ function Set-JsoncValues([string]$Text, $Values) {
     }
   }
   if ($missing.Count -gt 0) {
-    if ($doc.NeedComma) { [void]$edits.Add(@{ Pos = $doc.Members[-1].End; Len = 0; Text = ',' }) }
     $pos = $doc.Close
     $j = $pos - 1
     while ($j -ge 0 -and ($Text[$j] -eq ' ' -or $Text[$j] -eq "`t")) { $j-- }
     $body = ($missing -join (',' + $nl)) + $nl
     if ($j -ge 0 -and $Text[$j] -eq "`n") { $pos = $j + 1 } else { $body = $nl + $body }
+    if ($doc.NeedComma) {
+      # In a one-line object both insertions meet at the same place: the
+      # comma has to come first, so it goes into the same edit.
+      $commaAt = $doc.Members[-1].End
+      if ($commaAt -eq $pos) { $body = ',' + $body }
+      else { [void]$edits.Add(@{ Pos = $commaAt; Len = 0; Text = ',' }) }
+    }
     [void]$edits.Add(@{ Pos = $pos; Len = 0; Text = $body })
   }
   foreach ($e in @($edits | Sort-Object { $_.Pos } -Descending)) {
@@ -1517,24 +2396,70 @@ function Set-JsoncValues([string]$Text, $Values) {
   return $Text
 }
 
+function Add-RemotePlatform([string]$Text, [string[]]$Hosts) {
+  # Adds "<host>": "linux" to remote.SSH.remotePlatform in a settings.json
+  # text for every host that has no entry there; all other content stays.
+  # Returns the new text (the same if nothing is missing), $null if the
+  # text cannot be read as an object.
+  $key = 'remote.SSH.remotePlatform'
+  if ("$Text".Trim() -eq '') { $Text = '{}' }
+  $doc = Get-JsoncMembers $Text
+  if ($null -eq $doc) { return $null }
+  $all = [ordered]@{}
+  foreach ($h in @($Hosts)) { if ($h) { $all[$h] = 'linux' } }
+  if ($all.Count -eq 0) { return $Text }
+  $hit = @($doc.Members | Where-Object { $_.Key -ceq $key }) | Select-Object -Last 1
+  $inner = if ($hit) { $Text.Substring($hit.Start, $hit.End - $hit.Start) } else { '' }
+  $innerDoc = if ($inner) { Get-JsoncMembers $inner } else { $null }
+  if ($null -eq $innerDoc) {
+    $whole = [ordered]@{}
+    $whole[$key] = $all
+    return (Set-JsoncValues $Text $whole)
+  }
+  $missing = [ordered]@{}
+  foreach ($h in @($all.Keys)) {
+    if (@($innerDoc.Members | Where-Object { $_.Key -ceq $h }).Count -eq 0) { $missing[$h] = 'linux' }
+  }
+  if ($missing.Count -eq 0) { return $Text }
+  $newInner = Set-JsoncValues $inner $missing
+  if ($null -eq $newInner) { return $null }
+  return $Text.Remove($hit.Start, $hit.End - $hit.Start).Insert($hit.Start, $newInner)
+}
+
+function Set-PackRemoteHost($Pack) {
+  # Before VS Code starts: the pack knows the platform of the active
+  # book's host (a book created after the pack was set up).
+  $settingsFile = Join-Path $Pack 'data\user-data\User\settings.json'
+  if (-not (Test-Path -LiteralPath $settingsFile)) { return }
+  try {
+    $text = [IO.File]::ReadAllText($settingsFile)
+    $new = Add-RemotePlatform $text @($SshHost)
+    if ($null -ne $new -and $new -ne $text) { [IO.File]::WriteAllText($settingsFile, $new, $Utf8NoBom) }
+  } catch { Log ("settings.json (Host {0}): {1}" -f $SshHost, $_.Exception.Message) }
+}
+
 function Set-PackSettings($Pack, $Course) {
   # Writes the course settings and remote.SSH.defaultExtensions into the
   # pack's settings.json; the student's own settings stay untouched.
-  $userDir = Join-Path $Pack 'data\user-data\User'
-  New-Item -ItemType Directory -Force -Path $userDir | Out-Null
-  $file = Join-Path $userDir 'settings.json'
+  $settingsDir = Join-Path $Pack 'data\user-data\User'
+  New-Item -ItemType Directory -Force -Path $settingsDir | Out-Null
+  $settingsFile = Join-Path $settingsDir 'settings.json'
   $values = [ordered]@{}
   foreach ($k in @($Course.Settings.Keys)) { $values[$k] = $Course.Settings[$k] }
   $values['remote.SSH.defaultExtensions'] = [object[]]@($Course.Container)
-  $text = if (Test-Path -LiteralPath $file) { [IO.File]::ReadAllText($file) } else { '' }
+  $text = if (Test-Path -LiteralPath $settingsFile) { [IO.File]::ReadAllText($settingsFile) } else { '' }
   $new = Set-JsoncValues $text $values
   if ($null -eq $new) {
-    $bak = '{0}.{1}.bak' -f $file, (Get-Date -Format 'yyyyMMdd-HHmmss')
-    Copy-Item -LiteralPath $file -Destination $bak
-    Say "Deine settings.json ließ sich nicht lesen. Ich habe sie nach $bak gesichert und neu angelegt." 'Yellow'
+    $bak = '{0}.{1}.bak' -f $settingsFile, (Get-Date -Format 'yyyyMMdd-HHmmss')
+    Copy-Item -LiteralPath $settingsFile -Destination $bak
+    Say "Ihre settings.json ließ sich nicht lesen. Sie wurde nach $bak gesichert und neu angelegt." 'Yellow'
     $new = Set-JsoncValues '' $values
   }
-  if ($new -ne $text) { [IO.File]::WriteAllText($file, $new, $Utf8NoBom) }
+  # The course names the platform of the host "clawbook"; the hosts of
+  # the other books get theirs here, or VS Code would ask on connecting.
+  $withHosts = Add-RemotePlatform $new @(Get-Books | ForEach-Object { $_.SshHost })
+  if ($null -ne $withHosts) { $new = $withHosts }
+  if ($new -ne $text) { [IO.File]::WriteAllText($settingsFile, $new, $Utf8NoBom) }
   Log "settings.json gesetzt: $(@($values.Keys) -join ', ')"
 }
 
@@ -1643,7 +2568,7 @@ function Set-PackShortcut($Pack, $Course) {
     Say ('Verknüpfung „{0}“ im Startmenü angelegt. Sie startet zuerst den Container und dann VS Code.' -f ($name -replace '\.lnk$', '')) 'Green'
   } catch {
     Log ("Verknüpfung: {0}" -f $_.Exception.Message)
-    Say 'Die Verknüpfung im Startmenü ließ sich nicht anlegen. Starte VS Code dann über Menüpunkt [9].' 'Yellow'
+    Say 'Die Verknüpfung im Startmenü ließ sich nicht anlegen. Starten Sie VS Code dann über Menüpunkt [9].' 'Yellow'
   }
 }
 
@@ -1668,7 +2593,7 @@ function Get-VsCodeZip($Latest) {
     $part = "$zip.part"
     if (-not (Save-Download $Latest.Url $part) -or -not (Test-Path -LiteralPath $part)) {
       Remove-Item -Force -LiteralPath $part -ErrorAction SilentlyContinue
-      Fail 'Der Download von VS Code ist fehlgeschlagen. Prüfe deine Internetverbindung und versuche es dann erneut.'
+      Fail 'Der Download von VS Code ist fehlgeschlagen. Prüfen Sie die Internetverbindung und versuchen Sie es dann erneut.'
     }
     Move-Item -LiteralPath $part -Destination $zip
   }
@@ -1678,7 +2603,7 @@ function Get-VsCodeZip($Latest) {
     if ($hash -ne $Latest.Sha256) {
       Log "SHA-256 erwartet $($Latest.Sha256), erhalten $hash"
       Remove-Item -Force -LiteralPath $zip -ErrorAction SilentlyContinue
-      Fail 'Die heruntergeladene Datei ist beschädigt (die Prüfsumme stimmt nicht). Ich habe sie gelöscht. Versuche es erneut.'
+      Fail 'Die heruntergeladene Datei ist beschädigt (die Prüfsumme stimmt nicht). Sie wurde gelöscht. Versuchen Sie es erneut.'
     }
   } else {
     Log 'Keine Prüfsumme verfügbar (Rückfall-Weg); es bleibt die Signaturprüfung.'
@@ -1694,7 +2619,7 @@ function Install-VsCodePack([string]$Id, $Latest = $null, [switch]$StartFollows)
   $course = Read-CourseDescription $Id
   if (-not $course) {
     if ($Id -eq $DefaultCourse) {
-      Fail ('Die Kursbeschreibung für „{0}“ ließ sich nicht laden. Prüfe deine Internetverbindung und versuche es dann erneut.' -f $Id)
+      Fail ('Die Kursbeschreibung für „{0}“ ließ sich nicht laden. Prüfen Sie die Internetverbindung und versuchen Sie es dann erneut.' -f $Id)
     }
     Say ('Für den Kurs „{0}“ gibt es keine brauchbare Beschreibung aus dem Container. Dieses VSCodePack wird übersprungen. Ist der Kurs im Container installiert (Menüpunkt [11])?' -f $Id) 'Yellow'
     return $false
@@ -1707,7 +2632,7 @@ function Install-VsCodePack([string]$Id, $Latest = $null, [switch]$StartFollows)
   if ($ownLatest) {
     Say 'Prüfe bei Microsoft, welche VS-Code-Version die neueste ist ...'
     $Latest = Get-LatestVsCode
-    if (-not $Latest) { Fail 'Ich konnte bei Microsoft nicht nachsehen, welche VS-Code-Version die neueste ist. Prüfe deine Internetverbindung und versuche es dann erneut.' }
+    if (-not $Latest) { Fail 'Ich konnte bei Microsoft nicht nachsehen, welche VS-Code-Version die neueste ist. Prüfen Sie die Internetverbindung und versuchen Sie es dann erneut.' }
   }
   $installed = @(Get-PackVersions $Id)
   $target = Join-Path $dir ("vscode-{0}" -f $Latest.Version)
@@ -1727,7 +2652,7 @@ function Install-VsCodePack([string]$Id, $Latest = $null, [switch]$StartFollows)
     Remove-OldPacks $Id
     $free = Get-FreeBytes $dir
     if ($free -ge 0 -and $free -lt 1GB) {
-      Fail ("Zu wenig Platz in {0}: VS Code braucht etwa 1 GB, frei sind {1:N1} GB. Schaffe Platz und versuche es dann erneut." -f $dir, ($free / 1GB))
+      Fail ("Zu wenig Platz in {0}: VS Code braucht etwa 1 GB, frei sind {1:N1} GB. Schaffen Sie Platz und versuchen Sie es dann erneut." -f $dir, ($free / 1GB))
     }
     $tmp = "$target.tmp"
     if ($prevPath) { Say ("Installiert ist VS Code {0}; neu ist {1}." -f $previous[0].Version, $Latest.Version) }
@@ -1748,7 +2673,24 @@ function Install-VsCodePack([string]$Id, $Latest = $null, [switch]$StartFollows)
     if (-not (Test-Path -LiteralPath $exe) -or -not (Test-MicrosoftSignature $exe)) {
       Remove-Item -Recurse -Force -LiteralPath $tmp -ErrorAction SilentlyContinue
       Remove-Item -Force -LiteralPath $zip -ErrorAction SilentlyContinue
-      Fail 'Code.exe trägt keine gültige Signatur von Microsoft. Ich habe die entpackten Dateien wieder gelöscht. Versuche es später erneut.'
+      Fail 'Code.exe trägt keine gültige Signatur von Microsoft. Die entpackten Dateien wurden wieder gelöscht. Versuchen Sie es später erneut.'
+    }
+    if (Test-Path -LiteralPath $target) {
+      # Left over from an interrupted run: a folder of this version without
+      # Code.exe. Its data\ (settings, extensions) moves into the fresh copy.
+      $leftData = Join-Path $target 'data'
+      try {
+        if (Test-Path -LiteralPath $leftData) { [IO.Directory]::Move($leftData, (Join-Path $tmp 'data')) }
+        Remove-Item -Recurse -Force -LiteralPath $target
+      } catch {
+        Log ("Rest von {0}: {1}" -f $target, $_.Exception.Message)
+        $tmpData = Join-Path $tmp 'data'
+        if ((Test-Path -LiteralPath $tmpData) -and -not (Test-Path -LiteralPath $leftData)) {
+          try { [IO.Directory]::Move($tmpData, $leftData) } catch { Log ("data zurück: {0}" -f $_.Exception.Message) }
+        }
+        if (-not (Test-Path -LiteralPath (Join-Path $tmp 'data'))) { Remove-Item -Recurse -Force -LiteralPath $tmp -ErrorAction SilentlyContinue }
+        Fail "Der unvollständige Ordner $target aus einem früheren Lauf ließ sich nicht ersetzen. Schließen Sie alle VS-Code- und Explorer-Fenster in diesem Ordner und versuchen Sie es dann erneut."
+      }
     }
     Rename-Item -LiteralPath $tmp -NewName (Split-Path -Leaf $target)
     Say '[4/4] Richte VS Code ein ...' 'Cyan'
@@ -1771,7 +2713,7 @@ function Install-VsCodePack([string]$Id, $Latest = $null, [switch]$StartFollows)
   Set-PackShortcut $target $course
   if ($ownLatest) { Clear-VsCodeDownload }
   if ($failed -gt 0) {
-    Say 'Nicht alle Erweiterungen ließen sich installieren. Wähle später noch einmal Menüpunkt [10].' 'Yellow'
+    Say 'Nicht alle Erweiterungen ließen sich installieren. Wählen Sie später noch einmal Menüpunkt [10].' 'Yellow'
   }
   Say ("VSCodePack bereit: VS Code {0} in {1}" -f $Latest.Version, $target) 'Green'
   if (-not $StartFollows) {
@@ -1802,6 +2744,9 @@ function Remove-Pack([string]$Id) {
 function Remove-OrphanPacks($Courses) {
   # Offers to remove packs whose course is no longer in the container;
   # the base pack always stays.
+  # The packs are shared by all books: with several books a pack without a
+  # course here may belong to a course in another book.
+  if (Test-SeveralBooks) { return }
   $known = @($Courses | ForEach-Object { $_.Id })
   foreach ($p in @(Get-InstalledPacks)) {
     if ($p.Id -eq $DefaultCourse -or $known -contains $p.Id) { continue }
@@ -1817,7 +2762,7 @@ function Install-MissingPacks([string[]]$Ids, [switch]$StartFollows) {
   if ($Ids.Count -eq 0) { return 0 }
   Say 'Prüfe bei Microsoft, welche VS-Code-Version die neueste ist ...'
   $latest = Get-LatestVsCode
-  if (-not $latest) { Fail 'Ich konnte bei Microsoft nicht nachsehen, welche VS-Code-Version die neueste ist. Prüfe deine Internetverbindung und versuche es dann erneut.' }
+  if (-not $latest) { Fail 'Ich konnte bei Microsoft nicht nachsehen, welche VS-Code-Version die neueste ist. Prüfen Sie die Internetverbindung und versuchen Sie es dann erneut.' }
   $ready = 0
   foreach ($id in $Ids) {
     Write-Host ''
@@ -2055,8 +3000,9 @@ function Start-VsCodePack([string]$Id = '') {
   $folder = if ($course) { $course.Folder } else { $DefaultFolder }
   $title = if ($course) { $course.Title } else { $Id }
   $exe = Join-Path $versions[0].Path 'Code.exe'
-  $argLine = ConvertTo-ArgumentString @('--remote', 'ssh-remote+clawbook', $folder)
-  Say ("Starte VS Code {0} ({1}) und verbinde es mit clawbook (Ordner {2}) ..." -f $versions[0].Version, $title, $folder) 'Cyan'
+  Set-PackRemoteHost $versions[0].Path
+  $argLine = ConvertTo-ArgumentString @('--remote', "ssh-remote+$SshHost", $folder)
+  Say ("Starte VS Code {0} ({1}) und verbinde es mit {2} (Ordner {3}) ..." -f $versions[0].Version, $title, $SshHost, $folder) 'Cyan'
   Log "$exe $argLine"
   Start-Process -FilePath $exe -ArgumentList $argLine -WorkingDirectory $versions[0].Path | Out-Null
   try { [IO.File]::WriteAllText($LastPackFile, "$Id`r`n", $Utf8NoBom) } catch { Log ("zuletzt.txt: {0}" -f $_.Exception.Message) }
@@ -2083,119 +3029,57 @@ function Show-PackStatus {
 }
 
 # --- tmux-helper -----------------------------------------------------------
-function ConvertTo-TagVersion([string]$Tag) {
-  # 'v2.0.0' -> [version]2.0.0; $null if the tag is no plain version.
-  if ($Tag -match '^v?(\d+\.\d+(\.\d+){0,2})$') { return [version]$Matches[1] }
-  return $null
-}
-
-function Test-TagNewer([string]$Have, [string]$Latest) {
-  # True if $Latest names a newer release than the stored $Have.
-  if (-not $Latest) { return $false }
-  if (-not $Have) { return $true }
-  $a = ConvertTo-TagVersion $Have
-  $b = ConvertTo-TagVersion $Latest
-  if ($a -and $b) { return ($b -gt $a) }
-  return ($Have -ne $Latest)
-}
-
-function Get-TmuxHelperLatestTag([int]$TimeoutSec = 10) {
-  # Tag of the newest release on GitHub, '' if unreachable. The release
-  # page redirects ".../releases/latest" to ".../releases/tag/<tag>"; that
-  # needs no API call, which matters where many machines share one address
-  # (the unauthenticated API allows few requests per hour and address).
-  Enable-Tls12
-  $loc = ''
-  try {
-    $req = [Net.HttpWebRequest]::Create("$TmuxHelperReleases/latest")
-    $req.Method = 'HEAD'
-    $req.AllowAutoRedirect = $false
-    $req.Timeout = $TimeoutSec * 1000
-    $resp = $req.GetResponse()
-    try { $loc = "$($resp.Headers['Location'])" } finally { $resp.Close() }
-  } catch [Net.WebException] {
-    if ($_.Exception.Response) { $loc = "$($_.Exception.Response.Headers['Location'])" }
-    else { Log ("tmux-helper: Release-Seite nicht erreichbar: {0}" -f $_.Exception.Message) }
-  } catch { Log ("tmux-helper: Release-Seite nicht erreichbar: {0}" -f $_.Exception.Message) }
-  if ($loc -match '/releases/tag/([A-Za-z0-9][A-Za-z0-9._-]*)$') {
-    Log "tmux-helper neueste Version: $($Matches[1]) (Weiterleitung)"
-    return $Matches[1]
-  }
-  Log "tmux-helper: keine Weiterleitung auf ein Release ('$loc'); frage die API"
-  # Fallback: the API.
-  try {
-    $j = Invoke-RestMethod -UseBasicParsing -TimeoutSec $TimeoutSec -Uri $TmuxHelperApi
-    if ("$($j.tag_name)" -match '^[A-Za-z0-9][A-Za-z0-9._-]*$') {
-      Log "tmux-helper neueste Version: $($j.tag_name)"
-      return "$($j.tag_name)"
-    }
-    Log 'tmux-helper: unerwartete Antwort von GitHub'
-  } catch { Log ("tmux-helper: GitHub nicht erreichbar: {0}" -f $_.Exception.Message) }
-  return ''
-}
-
-function Test-Sha256File([string]$File, [string]$ShaFile, [string]$Name) {
-  # Compares the file with a sha256sum-style file: "<sha256>  <name>",
-  # "<sha256> *<name>" or a bare "<sha256>" line. Guards against a broken
-  # or truncated download.
-  $text = ''
-  try { $text = [IO.File]::ReadAllText($ShaFile) } catch { $text = '' }
-  if ($text -notmatch ('(?im)^\s*([0-9a-f]{64})(\s+\*?' + [regex]::Escape($Name) + ')?\s*$')) {
-    Log "tmux-helper: Prüfsummendatei nicht lesbar: $text"
-    return $false
-  }
-  $expected = $Matches[1]
-  $hash = (Get-FileHash -Algorithm SHA256 -LiteralPath $File).Hash
-  if ($hash -ne $expected) { Log "SHA-256 erwartet $expected, erhalten $hash"; return $false }
+function Test-FileSha256([string]$FilePath, [string]$Expected) {
+  # True if the file has the expected SHA-256.
+  try { $hash = (Get-FileHash -Algorithm SHA256 -LiteralPath $FilePath).Hash }
+  catch { Log ("SHA-256 von {0}: {1}" -f $FilePath, $_.Exception.Message); return $false }
+  if ($hash -ne $Expected) { Log "SHA-256 von $FilePath erwartet $Expected, erhalten $hash"; return $false }
   return $true
 }
 
+function Get-TmuxHelperStep([bool]$Exists, [bool]$Current, [bool]$Running) {
+  # What Install-TmuxHelper does: 'ready' (the stored exe is the version
+  # this script names), 'keep' (another version is running and cannot be
+  # replaced now) or 'download'.
+  if ($Exists -and $Current) { return 'ready' }
+  if ($Exists -and $Running) { return 'keep' }
+  return 'download'
+}
+
 function Install-TmuxHelper {
-  # Fetches the exe on first use and when GitHub has a newer release;
-  # offline, the stored copy is used. Returns $true if the exe is ready.
-  # An exe without a readable version.txt still counts as a stored copy:
-  # it is replaced when possible and used when not.
+  # Fetches the exe in the version named above, on first use and when the
+  # stored copy is another version; checks it against the SHA-256 named
+  # above. Offline, a stored copy is used as it is. Returns $true if an
+  # exe is ready.
   $exists = Test-Path -LiteralPath $TmuxHelperExe
-  $have = ''
-  if ($exists -and (Test-Path -LiteralPath $TmuxHelperTagFile)) {
-    try { $have = ([IO.File]::ReadAllText($TmuxHelperTagFile)).Trim() } catch { $have = '' }
+  $current = $exists -and (Test-FileSha256 $TmuxHelperExe $TmuxHelperSha256)
+  $step = Get-TmuxHelperStep $exists $current ($exists -and (Test-TmuxHelperRunning))
+  if ($step -eq 'ready') { Log "tmux-helper $TmuxHelperVersion ist vorhanden"; return $true }
+  if ($step -eq 'keep') {
+    # A running exe cannot be replaced: keep it and update on a later start.
+    Say "tmux-helper läuft gerade; es bleibt deshalb bei der vorhandenen Fassung. Die Fassung $TmuxHelperVersion kommt beim nächsten Start über Menüpunkt [12], nachdem Sie tmux-helper geschlossen haben." 'Yellow'
+    return $true
   }
-  $stored = if ($have) { "die vorhandene Fassung $have" } else { 'die vorhandene Fassung' }
-  $latest = Get-TmuxHelperLatestTag
-  if ($have -and -not (Test-TagNewer $have $latest)) { Log "tmux-helper $have ist aktuell"; return $true }
-  if (-not $latest) {
-    if ($have) { Say "GitHub ist gerade nicht erreichbar; ich nehme den gespeicherten tmux-helper $have." 'Yellow'; return $true }
-    # The download link may answer although the tag could not be read.
-    $latest = 'latest'
-  }
-  # A running exe cannot be replaced: keep it and update on a later start.
-  $newer = if ($latest -eq 'latest') { 'Die neueste Fassung' } else { "Die neue Fassung $latest" }
-  $runningHint = "tmux-helper läuft gerade; ich nehme deshalb weiter $stored. $newer kommt beim nächsten Start über Menüpunkt [12], nachdem Sie tmux-helper geschlossen haben."
-  if ($exists -and (Test-TmuxHelperRunning)) { Say $runningHint 'Yellow'; return $true }
-  $base = if ($latest -eq 'latest') { "$TmuxHelperReleases/latest/download" } else { "$TmuxHelperReleases/download/$latest" }
   New-Item -ItemType Directory -Force -Path $TmuxHelperDir | Out-Null
   $name = Split-Path -Leaf $TmuxHelperExe
   $part = "$TmuxHelperExe.part"
-  $sha = "$TmuxHelperExe.sha256"
-  $label = if ($latest -eq 'latest') { '' } else { " $latest" }
-  if ($have) { Say ("Lade tmux-helper{0} von GitHub (bisher {1}, etwa 15 MB) ..." -f $label, $have) 'Cyan' }
-  else { Say ("Lade tmux-helper{0} von GitHub (etwa 15 MB, nur beim ersten Mal) ..." -f $label) 'Cyan' }
-  $ok = (Save-Download "$base/$name.sha256" $sha) -and (Save-Download "$base/$name" $part) -and (Test-Path -LiteralPath $part)
+  if ($exists) { Say "Lade tmux-helper $TmuxHelperVersion von GitHub (ersetzt die vorhandene Fassung, etwa 15 MB) ..." 'Cyan' }
+  else { Say "Lade tmux-helper $TmuxHelperVersion von GitHub (etwa 15 MB, nur beim ersten Mal) ..." 'Cyan' }
+  $ok = (Save-Download "$TmuxHelperReleases/download/$TmuxHelperVersion/$name" $part) -and (Test-Path -LiteralPath $part)
   if (-not $ok) {
-    Remove-Item -Force -LiteralPath $part, $sha -ErrorAction SilentlyContinue
-    if ($exists) { Say "Der Download hat nicht geklappt; ich nehme $stored von tmux-helper." 'Yellow'; return $true }
+    Remove-Item -Force -LiteralPath $part -ErrorAction SilentlyContinue
+    if ($exists) { Say 'Der Download hat nicht geklappt; es startet die vorhandene Fassung von tmux-helper.' 'Yellow'; return $true }
     Say 'Der Download von tmux-helper ist fehlgeschlagen. Prüfen Sie die Internetverbindung und versuchen Sie es dann erneut.' 'Yellow'
     return $false
   }
   Say 'Prüfe die heruntergeladene Datei ...'
-  if (-not (Test-Sha256File $part $sha $name)) {
+  if (-not (Test-FileSha256 $part $TmuxHelperSha256)) {
     # Only the fresh download goes; a copy that worked before stays.
-    Remove-Item -Force -LiteralPath $part, $sha -ErrorAction SilentlyContinue
-    Say 'Die heruntergeladene Datei von tmux-helper ist unvollständig oder beschädigt (die Prüfsumme stimmt nicht). Ich habe sie gelöscht; versuchen Sie es später noch einmal mit Menüpunkt [12].' 'Yellow'
-    if ($exists) { Say "Die gespeicherte Fassung bleibt erhalten." 'Yellow' }
+    Remove-Item -Force -LiteralPath $part -ErrorAction SilentlyContinue
+    Say 'Die heruntergeladene Datei von tmux-helper ist unvollständig oder verändert (die Prüfsumme stimmt nicht). Sie wurde gelöscht; versuchen Sie es später noch einmal mit Menüpunkt [12].' 'Yellow'
+    if ($exists) { Say 'Die gespeicherte Fassung bleibt erhalten.' 'Yellow' }
     return $false
   }
-  Remove-Item -Force -LiteralPath $sha -ErrorAction SilentlyContinue
   # Started during the download, or still locked: the stored copy stays.
   $replaced = $false
   if (-not ($exists -and (Test-TmuxHelperRunning))) {
@@ -2205,15 +3089,15 @@ function Install-TmuxHelper {
   if (-not $replaced) {
     Remove-Item -Force -LiteralPath $part -ErrorAction SilentlyContinue
     if ($exists) {
-      Say "Die Datei von tmux-helper ließ sich nicht ersetzen (sie ist vermutlich noch in Benutzung); ich nehme weiter $stored. $newer kommt beim nächsten Start über Menüpunkt [12]." 'Yellow'
+      Say "Die Datei von tmux-helper ließ sich nicht ersetzen (sie ist vermutlich noch in Benutzung); es bleibt bei der vorhandenen Fassung. Die Fassung $TmuxHelperVersion kommt beim nächsten Start über Menüpunkt [12]." 'Yellow'
       return $true
     }
     Say "tmux-helper ließ sich nicht in $TmuxHelperDir ablegen. Einzelheiten stehen im Protokoll." 'Yellow'
     return $false
   }
-  [IO.File]::WriteAllText($TmuxHelperTagFile, "$latest`r`n", $Utf8NoBom)
-  $label = if ($latest -eq 'latest') { '(neueste Fassung)' } else { $latest }
-  Say "tmux-helper $label liegt in $TmuxHelperDir" 'Green'
+  # For information only; what counts is the SHA-256 of the exe.
+  try { [IO.File]::WriteAllText($TmuxHelperTagFile, "$TmuxHelperVersion`r`n", $Utf8NoBom) } catch { $null = $_ }
+  Say "tmux-helper $TmuxHelperVersion liegt in $TmuxHelperDir" 'Green'
   return $true
 }
 
@@ -2221,17 +3105,11 @@ function Test-TmuxHelperRunning {
   return (@(Get-Process -Name 'open-tmux-tabs' -ErrorAction SilentlyContinue).Count -gt 0)
 }
 
-function Add-TmuxHelperHost {
-  # Enters the SSH alias "clawbook" into tmux-helper's host list the way
-  # its own "new host" does (display name user@alias, last_used "",
-  # use_count 0); other entries stay as they are. Not while tmux-helper
-  # runs (it writes the file itself), and never a half-written file: the
-  # new text lands in a temp file that replaces the old one. The first
-  # change keeps a copy hosts.json.bak. If the list is unreadable, the user
-  # adds the host in tmux-helper with the key n.
-  $hint = 'Fügen Sie den Host dann in tmux-helper selbst hinzu: Taste n, Eingabe clawbook.'
-  $list = @()
+function Read-TmuxHelperHosts {
+  # tmux-helper's host list: @{ Ok; List; HasFile }. Ok is $false if the
+  # file is there but not readable as a list.
   $hasFile = Test-Path -LiteralPath $TmuxHelperHosts
+  $list = @()
   if ($hasFile) {
     try {
       $text = ([IO.File]::ReadAllText($TmuxHelperHosts)).TrimStart([char]0xFEFF).Trim()
@@ -2241,36 +3119,78 @@ function Add-TmuxHelperHost {
       }
     } catch {
       Log ("tmux-helper hosts.json nicht lesbar: {0}" -f $_.Exception.Message)
-      Say "Hinweis: Die Host-Liste von tmux-helper ($TmuxHelperHosts) ist nicht lesbar. $hint" 'Yellow'
-      return
+      return @{ Ok = $false; List = @(); HasFile = $true }
     }
   }
-  if (@($list | Where-Object { "$($_.ssh_target)" -eq $Container }).Count -gt 0) { return }
-  if (Test-TmuxHelperRunning) {
-    Say "Hinweis: tmux-helper läuft schon; solange ändere ich seine Host-Liste nicht. Beenden Sie es vorher, oder: $hint" 'Yellow'
-    return
-  }
-  $list += [pscustomobject]@{ ssh_target = $Container; display_name = "student@$Container"; last_used = ''; use_count = 0 }
+  return @{ Ok = $true; List = $list; HasFile = $hasFile }
+}
+
+function Write-TmuxHelperHosts($List, [bool]$HasFile) {
+  # Never a half-written file: the new text lands in a temp file that
+  # replaces the old one. The first change keeps a copy hosts.json.bak.
   $dir = Split-Path -Parent $TmuxHelperHosts
   $tmp = Join-Path $dir ('hosts.json.{0}.tmp' -f $PID)
   try {
     New-Item -ItemType Directory -Force -Path $dir | Out-Null
     $bak = "$TmuxHelperHosts.bak"
-    if ($hasFile -and -not (Test-Path -LiteralPath $bak)) { Copy-Item -LiteralPath $TmuxHelperHosts -Destination $bak }
-    [IO.File]::WriteAllText($tmp, (ConvertTo-Json -InputObject @($list) -Depth 5), $Utf8NoBom)
+    if ($HasFile -and -not (Test-Path -LiteralPath $bak)) { Copy-Item -LiteralPath $TmuxHelperHosts -Destination $bak }
+    # An empty list must stay a list ("[]"), which ConvertTo-Json does not write.
+    $json = if (@($List).Count -eq 0) { '[]' } else { ConvertTo-Json -InputObject @($List) -Depth 5 }
+    [IO.File]::WriteAllText($tmp, $json, $Utf8NoBom)
     Move-Item -Force -LiteralPath $tmp -Destination $TmuxHelperHosts
-    Say "Host 'clawbook' in die Host-Liste von tmux-helper eingetragen."
+    return $true
   } catch {
     Remove-Item -Force -LiteralPath $tmp -ErrorAction SilentlyContinue
     Log ("tmux-helper hosts.json schreiben: {0}" -f $_.Exception.Message)
-    Say "Hinweis: Die Host-Liste von tmux-helper ließ sich nicht schreiben. $hint" 'Yellow'
+    return $false
+  }
+}
+
+function Test-TmuxHostListed($List, [string]$Target) {
+  return (@($List | Where-Object { "$($_.ssh_target)" -eq $Target }).Count -gt 0)
+}
+
+function Add-TmuxHelperHost {
+  # Enters the SSH host of the active book into tmux-helper's host list
+  # the way its own "new host" does (display name user@alias, last_used "",
+  # use_count 0); other entries stay as they are. Not while tmux-helper
+  # runs (it writes the file itself). If the list is unreadable, the user
+  # adds the host in tmux-helper with the key n.
+  $hint = "Fügen Sie den Host dann in tmux-helper selbst hinzu: Taste n, Eingabe $SshHost."
+  $hosts = Read-TmuxHelperHosts
+  if (-not $hosts.Ok) {
+    Say "Hinweis: Die Host-Liste von tmux-helper ($TmuxHelperHosts) ist nicht lesbar. $hint" 'Yellow'
+    return
+  }
+  if (Test-TmuxHostListed $hosts.List $SshHost) { return }
+  if (Test-TmuxHelperRunning) {
+    Say "Hinweis: tmux-helper läuft schon; solange bleibt seine Host-Liste unverändert. Beenden Sie es vorher, oder: $hint" 'Yellow'
+    return
+  }
+  $list = @($hosts.List) + [pscustomobject]@{ ssh_target = $SshHost; display_name = "student@$SshHost"; last_used = ''; use_count = 0 }
+  if (Write-TmuxHelperHosts $list $hosts.HasFile) { Say "Host '$SshHost' in die Host-Liste von tmux-helper eingetragen." }
+  else { Say "Hinweis: Die Host-Liste von tmux-helper ließ sich nicht schreiben. $hint" 'Yellow' }
+}
+
+function Remove-TmuxHelperHost {
+  # Takes the SSH host of the active book out of tmux-helper's host list
+  # (a book is thrown away). Silent if there is nothing to do.
+  $hosts = Read-TmuxHelperHosts
+  if (-not $hosts.Ok -or -not (Test-TmuxHostListed $hosts.List $SshHost)) { return }
+  if (Test-TmuxHelperRunning) {
+    Say "Hinweis: tmux-helper läuft; der Host '$SshHost' bleibt deshalb in seiner Liste. Entfernen Sie ihn dort selbst." 'Yellow'
+    return
+  }
+  $list = @($hosts.List | Where-Object { "$($_.ssh_target)" -ne $SshHost })
+  if (-not (Write-TmuxHelperHosts $list $hosts.HasFile)) {
+    Say "Hinweis: Der Host '$SshHost' ließ sich nicht aus der Host-Liste von tmux-helper entfernen." 'Yellow'
   }
 }
 
 function Test-SshAlias {
-  # True if the key and the host entry "clawbook" of this script are there.
+  # True if the key and the host entry of the active book are there.
   if (-not (Test-Path -LiteralPath $KeyFile) -or -not (Test-Path -LiteralPath $SshConfig)) { return $false }
-  return ([IO.File]::ReadAllText($SshConfig) -match ('(?m)^Host ' + $Container + '\s*$'))
+  return ([IO.File]::ReadAllText($SshConfig) -match ('(?m)^Host ' + [regex]::Escape($SshHost) + '\s*$'))
 }
 
 function Start-TmuxHelper {
@@ -2295,25 +3215,34 @@ function Start-TmuxHelper {
   Log "Starte $TmuxHelperExe"
   try { Start-Process -FilePath $TmuxHelperExe -WorkingDirectory $TmuxHelperDir | Out-Null }
   catch { Log ("tmux-helper starten: {0}" -f $_.Exception.Message); Fail 'tmux-helper ließ sich nicht starten. Einzelheiten stehen im Protokoll.' }
-  Say "tmux-helper öffnet sich in einem eigenen Fenster. Wählen Sie dort den Host 'clawbook'; Enter öffnet seine tmux-Sitzungen als Tabs im Windows Terminal." 'Green'
+  Say "tmux-helper öffnet sich in einem eigenen Fenster. Wählen Sie dort den Host '$SshHost'; Enter öffnet seine tmux-Sitzungen als Tabs im Windows Terminal." 'Green'
 }
 
 function Show-Menu {
   while ($true) {
     $s = Get-State
+    # Who has only the book "standard" sees the menu as it always was,
+    # plus [13]; the name of the book shows as soon as there are several.
+    $several = Test-SeveralBooks
+    $disposable = ($BookName -ne $DefaultBook)
     Write-Host ''
-    Say 'clawbook – was möchtest du tun?' 'Cyan'
+    if ($several) { Say ('clawbook – Buch „{0}“ – was möchten Sie tun?' -f $BookName) 'Cyan' }
+    else { Say 'clawbook – was möchten Sie tun?' 'Cyan' }
     if (-not $s.Volume) {
       Say '  [1] neu einrichten (Vorgabe)'
       Say '  [2] aus einer Sicherung importieren'
+      if ($several) { Say ' [13] Buch wechseln oder neues Buch anlegen' }
+      if ($disposable) { Say ' [14] dieses Buch wegwerfen' }
       Say '  [0] beenden'
-      $a = Read-Host 'Auswahl [1]'
+      $a = "$(Read-Host 'Auswahl [1]')".Trim()
       switch ($a) {
         '' { Start-Clawbook; return }
         '1' { Start-Clawbook; return }
         '2' { Import-Home ''; return }
+        '13' { if ($several) { $null = Switch-Book } else { Say 'Bitte 1, 2 oder 0 eingeben.' 'Yellow' } }
+        '14' { if ($disposable) { $null = Remove-ActiveBook } else { Say 'Bitte eine Zahl aus dem Menü eingeben.' 'Yellow' } }
         '0' { return }
-        default { Say 'Bitte 1, 2 oder 0 eingeben.' 'Yellow' }
+        default { Say 'Bitte eine Zahl aus dem Menü eingeben.' 'Yellow' }
       }
     } else {
       $state = if ($s.Running) { 'läuft' } elseif ($s.Exists) { 'angehalten' } else { 'noch nicht angelegt' }
@@ -2343,13 +3272,15 @@ function Show-Menu {
       Say ' [10] VSCodePacks einrichten'
       Say ' [11] Kurse und Technikpakete'
       Say ' [12] tmux-helper starten (tmux-Sitzungen als Tabs)'
+      Say ' [13] Buch wechseln oder neues Buch anlegen'
+      if ($disposable) { Say ' [14] dieses Buch wegwerfen' }
       Say '  [0] beenden'
-      $a = Read-Host "Auswahl [$default]"
-      if ("$a".Trim() -eq '') { $a = $default }
+      $a = "$(Read-Host "Auswahl [$default]")".Trim()
+      if ($a -eq '') { $a = $default }
       switch ($a) {
         '1' { Start-Clawbook; Sync-Packs; return }
         '2' { Update-Clawbook; return }
-        '3' { $null = Export-Home ''; return }
+        '3' { $null = Export-Home (Read-BackupTarget); Remove-OldBackups; return }
         '4' { Import-Home ''; return }
         '5' { Update-Ssh; return }
         '6' { Show-Status }
@@ -2363,6 +3294,8 @@ function Show-Menu {
         }
         '11' { Invoke-ContainerMenu; return }
         '12' { Start-TmuxHelper; return }
+        '13' { $null = Switch-Book }
+        '14' { if ($disposable) { $null = Remove-ActiveBook } else { Say 'Bitte eine Zahl aus dem Menü eingeben.' 'Yellow' } }
         '0' { return }
         default { Say 'Bitte eine Zahl aus dem Menü eingeben.' 'Yellow' }
       }
@@ -2371,8 +3304,9 @@ function Show-Menu {
 }
 
 # --- Main --------------------------------------------------------------
-Log "=== clawbook.ps1 Action='$Action' Image='$Image' Ref='$Ref'"
-if ($Ref -notmatch '^[A-Za-z0-9._/-]+$') { Fail "CLAWBOOK_REF enthält unzulässige Zeichen: $Ref" }
+Log "=== clawbook.ps1 Action='$Action' Image='$Image' Ref='$Ref' Buch='$Buch'"
+if ($Ref -notmatch '^[A-Za-z0-9._/-]+\z') { Fail "CLAWBOOK_REF enthält unzulässige Zeichen: $Ref" }
+if ($Image -notmatch '^[A-Za-z0-9][A-Za-z0-9._/:@-]*\z') { Fail "Der Image-Name enthält unzulässige Zeichen: $Image" }
 Say "Protokoll: $LogFile" 'DarkGray'
 # The former single course id is replaced by one pack per course.
 if (Test-Path -LiteralPath $CourseFile) {
@@ -2380,8 +3314,11 @@ if (Test-Path -LiteralPath $CourseFile) {
   Remove-Item -Force -LiteralPath $CourseFile -ErrorAction SilentlyContinue
 }
 try {
+  # The book comes first: everything else works on the active book.
+  Initialize-Books
+  Set-ActiveBook (Select-StartBook)
   # Installing a VSCodePack works without WSL (then only the base pack).
-  if ($Action -ne 'vscode-install') { Test-Wslc }
+  if ($Action -ne 'vscode-install') { Test-Wslc; Invoke-BookMigration }
   else { $found = Get-Wslc; if ($found) { $script:WslcPath = $found } }
   switch ($Action) {
     'start' { Start-Clawbook }
