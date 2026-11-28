@@ -787,6 +787,12 @@ Describe 'Invoke-BookMigration' {
     Mock -ModuleName ClawbookUnderTest Read-YesNo { $true }
     Mock -ModuleName ClawbookUnderTest Get-State { @{ Volume = $true; Exists = $true; Running = $true; Inspect = '' } }
     # A file in the folder is open: the rename fails, both times.
+    # Everything else (the backups) really moves.
+    Mock -ModuleName ClawbookUnderTest Move-BookFolder {
+      New-Item -ItemType Directory -Force -Path (Split-Path -Parent $Target) | Out-Null
+      [IO.Directory]::Move($Source, $Target)
+      @{ Done = $true; Error = '' }
+    }
     Mock -ModuleName ClawbookUnderTest Move-BookFolder { @{ Done = $false; Error = 'in Benutzung' } } -ParameterFilter { $Source -like '*austausch' }
     Invoke-BookMigration
     Test-Path (Join-Path $script:OldEx 'a.txt') | Should -BeTrue
