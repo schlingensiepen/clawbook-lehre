@@ -74,7 +74,7 @@ $ErrorActionPreference = 'Stop'
 # before there were books. The values marked "active book" are set by
 # Set-ActiveBook; here they hold those of the book "standard".
 $DefaultBook = 'standard'
-$BookNamePattern = '^[a-z0-9]([a-z0-9-]{0,22}[a-z0-9])?$'
+$BookNamePattern = '^[a-z0-9]([a-z0-9-]{0,22}[a-z0-9])?\z'
 $BookFileName = 'buch.json'
 $BookName = $DefaultBook          # active book
 $Container = 'clawbook'           # active book
@@ -595,7 +595,7 @@ function New-Container([string]$UseImage = '') {
   if ($r.Code -ne 0) { Fail "Der Container ließ sich nicht anlegen:`n$($r.Out)" }
   # Remember the exchange folder this container is bound to.
   $script:ExchangeRecorded = $ExchangeDir
-  Save-Book (Get-ActiveBook)
+  if (-not (Save-Book (Get-ActiveBook))) { Log 'buch.json ließ sich nicht schreiben' }
 }
 
 function Get-KeepImage($State) {
@@ -655,6 +655,14 @@ function Update-Ssh {
 }
 
 # --- Books -------------------------------------------------------------------
+function Test-ReservedBookName([string]$Name) {
+  # Names no book other than "standard" may have: the folders of the layout
+  # before there were books (the exchange folder is writable from inside
+  # the container, so a buch.json there must never count), the home volume
+  # of "standard" (clawbook-home) and Windows device names.
+  return ((@('austausch', 'sicherungen', 'home', 'con', 'prn', 'aux', 'nul') -contains $Name) -or $Name -match '^(com|lpt)[0-9]\z')
+}
+
 function Test-BookName([string]$Name, [string[]]$Existing = @()) {
   # '' if $Name can be the name of a new book, otherwise the reason (shown
   # to the user). The name becomes part of a folder, a container, a volume
@@ -662,10 +670,7 @@ function Test-BookName([string]$Name, [string[]]$Existing = @()) {
   if ($Name -cnotmatch $BookNamePattern) {
     return 'Der Name darf nur Kleinbuchstaben, Ziffern und Bindestriche enthalten, höchstens 24 Zeichen, und muss mit Buchstabe oder Ziffer beginnen und enden.'
   }
-  # Folders of the layout before there were books, the home volume of the
-  # book "standard" (clawbook-home) and Windows device names.
-  $reserved = @($DefaultBook, 'austausch', 'sicherungen', 'home', 'con', 'prn', 'aux', 'nul')
-  if ($reserved -contains $Name -or $Name -match '^(com|lpt)[0-9]$') { return ('Der Name „{0}“ ist vergeben oder reserviert.' -f $Name) }
+  if ((Test-ReservedBookName $Name) -or $Name -eq $DefaultBook) { return ('Der Name „{0}“ ist vergeben oder reserviert.' -f $Name) }
   if (@($Existing) -contains $Name) { return ('Ein Buch „{0}“ gibt es schon.' -f $Name) }
   return ''
 }
@@ -704,17 +709,20 @@ function ConvertTo-BookJson($Book) {
 
 function ConvertFrom-BookJson([string]$Text, [string]$Folder) {
   # Parses and checks a buch.json; $Folder is the name of the folder it
-  # lies in. Returns the book or $null. The names end up on command lines
-  # and in ~/.ssh/config, so only plain ones pass.
+  # lies in. Returns the book or $null. Container, volume and SSH host
+  # follow from the name and must say exactly that: they end up on command
+  # lines, in ~/.ssh/config and as a file name in ~/.ssh, so a file cannot
+  # point a book at something else. Only the ports are free.
   try { $d = "$Text".TrimStart([char]0xFEFF) | ConvertFrom-Json } catch { return $null }
   if (-not $d -or "$($d.format)" -ne '1') { return $null }
   $name = "$($d.name)"
   if ($name -cnotmatch $BookNamePattern -or $name -ne $Folder) { return $null }
-  $plain = '^[a-z0-9][a-z0-9_.-]{0,62}$'
-  foreach ($v in @("$($d.container)", "$($d.volume)", "$($d.sshHost)")) { if ($v -cnotmatch $plain) { return $null } }
+  if (Test-ReservedBookName $name) { return $null }
+  $must = Get-BookProfile $name
+  if ("$($d.container)" -cne $must.Container -or "$($d.volume)" -cne $must.Volume -or "$($d.sshHost)" -cne $must.SshHost) { return $null }
   $ports = @()
   foreach ($v in @($d.sshPort, $d.rdpPort)) {
-    if ("$v" -notmatch '^\d{1,5}$' -or [int]"$v" -lt 1024 -or [int]"$v" -gt 65535) { return $null }
+    if ("$v" -notmatch '^\d{1,5}\z' -or [int]"$v" -lt 1024 -or [int]"$v" -gt 65535) { return $null }
     $ports += [int]"$v"
   }
   if ($ports[0] -eq $ports[1]) { return $null }
@@ -869,7 +877,7 @@ function Get-Books {
   # All books (folders with a readable buch.json), "standard" first.
   $list = @()
   foreach ($d in @(Get-ChildItem -LiteralPath $UserDir -Directory -ErrorAction SilentlyContinue)) {
-    if ($d.Name -cnotmatch $BookNamePattern) { continue }
+    if ($d.Name -cnotmatch $BookNamePattern -or (Test-ReservedBookName $d.Name)) { continue }
     if (-not (Test-Path -LiteralPath (Get-BookFile $d.Name))) { continue }
     $b = Read-Book $d.Name
     if ($b) { $list += $b }
@@ -897,6 +905,14 @@ function Get-LegacyExchange {
   return ''
 }
 
+function Test-FolderInUse([string]$New, [string]$Legacy) {
+  # Whether the folder in the book counts as there: it exists, and it is
+  # not just an empty one next to a former folder that holds the content.
+  if (-not (Test-Path -LiteralPath $New -PathType Container)) { return $false }
+  if (@(Get-ChildItem -Force -LiteralPath $New).Count -gt 0) { return $true }
+  return (-not ((Test-Path -LiteralPath $Legacy -PathType Container) -and @(Get-ChildItem -Force -LiteralPath $Legacy).Count -gt 0))
+}
+
 function Set-BookFolders {
   # Exchange and backup folder of the active book. The book "standard"
   # uses its former folders until they have moved.
@@ -905,8 +921,8 @@ function Set-BookFolders {
   $script:ExchangeDir = $newExchange
   $script:BackupDir = $newBackup
   if ($BookName -eq $DefaultBook) {
-    if ((Resolve-BookFolder (Test-Path -LiteralPath $newExchange) (Test-Path -LiteralPath $LegacyExchangeDir)) -eq 'legacy') { $script:ExchangeDir = $LegacyExchangeDir }
-    if ((Resolve-BookFolder (Test-Path -LiteralPath $newBackup) (Test-Path -LiteralPath $LegacyBackupDir)) -eq 'legacy') { $script:BackupDir = $LegacyBackupDir }
+    if ((Resolve-BookFolder (Test-FolderInUse $newExchange $LegacyExchangeDir) (Test-Path -LiteralPath $LegacyExchangeDir)) -eq 'legacy') { $script:ExchangeDir = $LegacyExchangeDir }
+    if ((Resolve-BookFolder (Test-FolderInUse $newBackup $LegacyBackupDir) (Test-Path -LiteralPath $LegacyBackupDir)) -eq 'legacy') { $script:BackupDir = $LegacyBackupDir }
   }
   foreach ($d in @($script:ExchangeDir, $script:BackupDir)) { New-Item -ItemType Directory -Force -Path $d | Out-Null }
 }
@@ -1012,7 +1028,7 @@ function Select-Book([switch]$AtStart) {
       if (-not $AtStart) { return $null }
       continue
     }
-    if ($a -match '^\d+$' -and [int]$a -ge 1 -and [int]$a -le $books.Count) { return $books[[int]$a - 1] }
+    if ($a -match '^\d{1,3}\z' -and [int]$a -ge 1 -and [int]$a -le $books.Count) { return $books[[int]$a - 1] }
     Say 'Bitte eine Zahl aus der Liste eingeben.' 'Yellow'
   }
 }
@@ -1069,7 +1085,7 @@ function Move-BookFolder([string]$Source, [string]$Target) {
       Remove-Item -Force -LiteralPath $Source
       return @{ Done = $true; Error = '' }
     }
-    return @{ Done = $false; Error = 'gleichnamige Einträge am Ziel' }
+    return @{ Done = $false; Error = 'clash' }
   } catch {
     return @{ Done = $false; Error = "$($_.Exception.Message)" }
   }
@@ -1094,8 +1110,10 @@ function Remove-EmptyLegacyFolders {
 function Show-MoveResult([string]$Label, [string]$Source, [string]$Target, $Result) {
   if ($Result.Done) { Say ('Der Ordner „{0}“ liegt jetzt in {1}.' -f $Label, $Target) 'Green'; return }
   Log ("Umzug {0}: {1}" -f $Source, $Result.Error)
-  if (Test-Path -LiteralPath $Target) {
-    Say ('Der Ordner „{0}“ ist nur zum Teil umgezogen: In {1} sind Einträge geblieben, die es in {2} schon gibt. Nichts ist verloren; räumen Sie {1} von Hand auf.' -f $Label, $Source, $Target) 'Yellow'
+  if ($Result.Error -eq 'clash') {
+    Say ('Der Ordner „{0}“ ist nur zum Teil umgezogen: In {1} sind Einträge geblieben, die es in {2} schon gibt. Nichts ist verloren; räumen Sie {1} von Hand auf, dann endet auch diese Frage.' -f $Label, $Source, $Target) 'Yellow'
+  } elseif (Test-Path -LiteralPath $Target) {
+    Say ('Der Ordner „{0}“ ist nur zum Teil umgezogen: Ein Eintrag in {1} ließ sich nicht verschieben (ist eine Datei geöffnet?). Nichts ist verloren; beim nächsten Start fragt das Skript erneut.' -f $Label, $Source) 'Yellow'
   } else {
     Say "Der Ordner $Source ließ sich nicht verschieben (ist dort noch eine Datei geöffnet?). Er bleibt, wo er ist, und wird weiter benutzt; nichts ist verloren. Beim nächsten Start fragt das Skript erneut." 'Yellow'
   }
@@ -1116,7 +1134,13 @@ function Invoke-BookMigration {
   Say 'Neu: clawbook kann mehrere Bücher (eigenständige clawbooks) auf einem Rechner führen. Ihr bisheriges clawbook ist das Buch „standard“ und behält alle Namen.' 'Cyan'
   Say ('Dafür ziehen die Ordner „austausch“ und „sicherungen“ einmalig nach {0} um.' -f $BookDir) 'Cyan'
   if ($plan.Exchange) { Say 'Der Container wird dabei einmal neu angelegt; Ihr Home bleibt erhalten. Laufende Programme im Container werden beendet.' 'Yellow' }
-  if (-not (Read-YesNo 'Jetzt umziehen? [J/n]' $true)) {
+  $question = 'Jetzt umziehen? [J/n]'
+  if ($script:TestMode) {
+    # The normal version on this computer may be older and not know books.
+    Say 'Testmodus: Der Umzug gilt auch für die normale Fassung. Ist sie älter, findet sie Austauschordner und Sicherungen danach nicht mehr, bis auch sie Bücher kennt.' 'Yellow'
+    $question = 'Jetzt umziehen? [j/N]'
+  }
+  if (-not (Read-YesNo $question (-not $script:TestMode))) {
     Say 'Nicht umgezogen; alles bleibt am bisherigen Ort. Die Frage kommt beim nächsten Start wieder.'
     return
   }
@@ -1172,7 +1196,7 @@ function Remove-SshEntry {
 function Get-StandardBackupDir {
   # Backup folder of the book "standard" (its former one until it has moved).
   $new = Join-Path (Join-Path $UserDir $DefaultBook) 'sicherungen'
-  if ((Resolve-BookFolder (Test-Path -LiteralPath $new) (Test-Path -LiteralPath $LegacyBackupDir)) -eq 'legacy') { return $LegacyBackupDir }
+  if ((Resolve-BookFolder (Test-FolderInUse $new $LegacyBackupDir) (Test-Path -LiteralPath $LegacyBackupDir)) -eq 'legacy') { return $LegacyBackupDir }
   return $new
 }
 
@@ -1214,8 +1238,14 @@ function Remove-ActiveBook {
   $folder = $BookDir
   # The description goes first: what may remain of the folder is no book.
   Remove-Item -Force -LiteralPath (Get-BookFile $gone) -ErrorAction SilentlyContinue
-  try { Remove-Item -Recurse -Force -LiteralPath $folder }
-  catch {
+  try {
+    # "rd" does not follow links (junctions) in the folder; Remove-Item of
+    # Windows PowerShell 5.1 can empty their targets.
+    if ($env:ComSpec -and (Test-Path -LiteralPath $env:ComSpec)) {
+      $null = & $env:ComSpec /c rd /s /q "`"$folder`"" 2>$null
+      if (Test-Path -LiteralPath $folder) { throw 'rd: Ordner noch vorhanden' }
+    } else { Remove-Item -Recurse -Force -LiteralPath $folder }
+  } catch {
     Log ("Ordner {0} löschen: {1}" -f $folder, $_.Exception.Message)
     Say "Der Ordner $folder ließ sich nicht ganz löschen (ist dort noch eine Datei geöffnet?). Löschen Sie ihn von Hand." 'Yellow'
   }
@@ -1653,12 +1683,18 @@ function Read-BackupTarget {
     $label = if ($drives[$i].Label) { " $($drives[$i].Label)" } else { '' }
     Say ("  [{0}] {1}{2} (Wechsellaufwerk, {3:N1} GB frei)" -f ($i + 1), $drives[$i].Root, $label, ($drives[$i].Free / 1GB))
   }
-  $a = Read-Host 'Enter, Nummer oder Ordner (z. B. E:\)'
-  $a = "$a".Trim().Trim('"')
-  if ($a -match '^\d+$' -and [int]$a -ge 1 -and [int]$a -le $drives.Count) { return ([IO.Path]::Combine($drives[[int]$a - 1].Root, 'clawbook') + '\') }
-  # Asked for a folder: everything but a file name ending in .tar is one.
-  if ($a -and $a -notmatch '(?i)\.tar$' -and $a -notmatch '[\\/]$') { $a += '\' }
-  return $a
+  while ($true) {
+    $a = Read-Host 'Enter, Nummer oder Ordner (z. B. E:\clawbook)'
+    $a = "$a".Trim().Trim('"')
+    if ($a -eq '') { return '' }
+    if ($a -match '^\d{1,3}\z' -and [int]$a -ge 1 -and [int]$a -le $drives.Count) { $a = $drives[[int]$a - 1].Root }
+    elseif ($a -notmatch '^([A-Za-z]:([\\/]|\z)|\\\\)') { Say 'Bitte Enter, eine Nummer aus der Liste oder einen vollständigen Pfad eingeben (z. B. E:\clawbook).' 'Yellow'; continue }
+    # On a bare drive the backup goes into a folder "clawbook".
+    if ($a -match '^[A-Za-z]:[\\/]?\z') { return ($a.Substring(0, 2) + '\clawbook\') }
+    # Asked for a folder: everything but a file name ending in .tar is one.
+    if ($a -notmatch '(?i)\.tar\z' -and $a -notmatch '[\\/]\z') { $a += '\' }
+    return $a
+  }
 }
 
 function Select-OldBackups($Files, [int]$Keep) {
@@ -2158,6 +2194,7 @@ function Remove-OldPacks([string]$Id) {
   # may hold the only copy of the settings and extensions.
   $dir = Get-CourseDir $Id
   foreach ($t in @(Get-ChildItem -LiteralPath $dir -Directory | Where-Object { $_.Name -like 'vscode-*.tmp' })) {
+    if (Test-Path -LiteralPath (Join-Path $t.FullName 'data')) { continue }
     Remove-Item -Recurse -Force -LiteralPath $t.FullName -ErrorAction SilentlyContinue
   }
   $all = @(Get-ChildItem -LiteralPath $dir -Directory | Where-Object { $_.Name -match '^vscode-\d+\.\d+\.\d+$' } |

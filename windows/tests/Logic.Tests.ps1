@@ -133,6 +133,33 @@ Describe 'backup target' {
     Resolve-BackupTarget 'E:/neu/' $false 'D:\b' 'home-1.tar' | Should -Be 'E:/neu/home-1.tar'
   }
 
+  It 'asks again for <Typed> and then takes Enter' -ForEach @(
+    @{ Typed = '5' }, @{ Typed = 'j' }, @{ Typed = 'sicherung' }, @{ Typed = '99999999999' }
+  ) {
+    Mock -ModuleName ClawbookUnderTest Say { }
+    Mock -ModuleName ClawbookUnderTest Get-RemovableDrives { @(@{ Root = 'E:\'; Label = 'STICK'; Free = 1GB }) }
+    $script:Answers = @($Typed, '')
+    $script:Asked = 0
+    Mock -ModuleName ClawbookUnderTest Read-Host { $script:Answers[$script:Asked++] }
+    Read-BackupTarget | Should -Be ''
+    $script:Asked | Should -Be 2
+  }
+
+  It 'turns the answer <Typed> into <Expected>' -ForEach @(
+    @{ Typed = '1'; Expected = 'E:\clawbook\' }
+    @{ Typed = 'F:'; Expected = 'F:\clawbook\' }
+    @{ Typed = 'F:\'; Expected = 'F:\clawbook\' }
+    @{ Typed = 'F:\ordner'; Expected = 'F:\ordner\' }
+    @{ Typed = '"F:\mein ordner\"'; Expected = 'F:\mein ordner\' }
+    @{ Typed = 'F:\x\home-1.tar'; Expected = 'F:\x\home-1.tar' }
+    @{ Typed = '\\server\freigabe\x'; Expected = '\\server\freigabe\x\' }
+  ) {
+    Mock -ModuleName ClawbookUnderTest Say { }
+    Mock -ModuleName ClawbookUnderTest Get-RemovableDrives { @(@{ Root = 'E:\'; Label = ''; Free = 1GB }) }
+    Mock -ModuleName ClawbookUnderTest Read-Host { $Typed }
+    Read-BackupTarget | Should -Be $Expected
+  }
+
   It 'knows whether a path lies in the profile' {
     Test-PathInside 'C:\Users\anna\clawbook\standard\sicherungen\home-1.tar' 'C:\Users\anna' | Should -BeTrue
     Test-PathInside 'c:\users\ANNA\x.tar' 'C:\Users\anna\' | Should -BeTrue

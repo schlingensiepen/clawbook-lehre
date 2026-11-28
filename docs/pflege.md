@@ -286,8 +286,8 @@ Menüpunkt **[3] mitnehmen: Home als Sicherung speichern**:
    vorher „Wohin soll die Sicherung?": Enter nimmt diesen
    Ordner, eine Nummer ein angestecktes Wechsellaufwerk
    (USB-Stick; die Sicherung kommt dort in den Ordner
-   `clawbook`), oder Sie geben einen Ordner ein, zum
-   Beispiel `E:\`. Solange es schreibt, zeigt es
+   `clawbook`), oder Sie geben einen Ordner mit
+   vollständigem Pfad ein, zum Beispiel `E:\clawbook`. Solange es schreibt, zeigt es
    alle fünf Sekunden einen Punkt — bei einem Home von
    einigen Gigabyte dauert das ein paar Minuten. Nicht
    abbrechen. Am Ende steht „Sicherung geschrieben: …".
@@ -672,7 +672,10 @@ an; Ihr Home bleibt, laufende Programme im Container
 enden. Lässt sich ein Ordner nicht verschieben (eine
 Datei darin ist geöffnet), bleibt er, wo er ist, das
 Skript arbeitet damit weiter und fragt beim nächsten
-Start wieder. Mit `n` bleibt alles am alten Ort.
+Start wieder. Mit `n` bleibt alles am alten Ort. Im
+Testmodus (Skript aus einem anderen Stand) ist `n` die
+Vorgabe, weil eine ältere normale Fassung die Ordner am
+neuen Ort nicht findet.
 
 **[13] Buch wechseln oder neues Buch anlegen** zeigt die
 Bücher und „neues Buch anlegen". Ein Name besteht aus

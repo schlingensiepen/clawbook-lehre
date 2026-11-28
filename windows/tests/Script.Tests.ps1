@@ -76,6 +76,11 @@ Describe 'clawbook.ps1 as a file' {
     $bad | Should -BeNullOrEmpty
   }
 
+  It 'ends the way get-clawbook.ps1 expects of a complete download' {
+    [IO.File]::ReadAllText($script:MainPath) | Should -Match 'Unerwarteter Fehler[^\r\n]*\r?\n\}\s*\z'
+    [IO.File]::ReadAllText($script:EntryPath) | Should -Match ([regex]::Escape("'Unerwarteter Fehler[^\r\n]*\r?\n\}\s*\z'"))
+  }
+
   It 'names no internal register numbers' {
     [IO.File]::ReadAllText($script:MainPath) | Should -Not -Match '\b(DEC|REQ|REP|IDEA|BR|REC)-\d{3,}\b'
   }

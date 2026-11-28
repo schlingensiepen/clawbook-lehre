@@ -79,6 +79,11 @@ Describe 'buch.json' {
     $d.sshHost | Should -Be 'clawbook'
   }
 
+  It 'is no book in a folder with a reserved name, whatever it says' {
+    $text = '{"format":1,"name":"austausch","container":"clawbook-austausch","volume":"clawbook-home-austausch","sshPort":2223,"rdpPort":3391,"sshHost":"clawbook-austausch"}'
+    ConvertFrom-BookJson $text 'austausch' | Should -BeNullOrEmpty
+  }
+
   It 'is read with a byte order mark in front' {
     $text = [char]0xFEFF + (ConvertTo-BookJson (Get-BookProfile 'standard'))
     (ConvertFrom-BookJson $text 'standard').Container | Should -Be 'clawbook'
@@ -91,6 +96,9 @@ Describe 'buch.json' {
     @{ Why = 'name differs from the folder'; Text = '{"format":1,"name":"abc","container":"clawbook-iot","volume":"clawbook-home-iot","sshPort":2223,"rdpPort":3391,"sshHost":"clawbook-iot"}' }
     @{ Why = 'container name with a blank'; Text = '{"format":1,"name":"iot","container":"clawbook iot","volume":"clawbook-home-iot","sshPort":2223,"rdpPort":3391,"sshHost":"clawbook-iot"}' }
     @{ Why = 'SSH host with an option'; Text = '{"format":1,"name":"iot","container":"clawbook-iot","volume":"clawbook-home-iot","sshPort":2223,"rdpPort":3391,"sshHost":"-oProxyCommand=x"}' }
+    @{ Why = 'container of another book'; Text = '{"format":1,"name":"iot","container":"clawbook","volume":"clawbook-home-iot","sshPort":2223,"rdpPort":3391,"sshHost":"clawbook-iot"}' }
+    @{ Why = 'volume of another book'; Text = '{"format":1,"name":"iot","container":"clawbook-iot","volume":"clawbook-home","sshPort":2223,"rdpPort":3391,"sshHost":"clawbook-iot"}' }
+    @{ Why = 'SSH host that is a key file name'; Text = '{"format":1,"name":"iot","container":"clawbook-iot","volume":"clawbook-home-iot","sshPort":2223,"rdpPort":3391,"sshHost":"id_ed25519"}' }
     @{ Why = 'port below 1024'; Text = '{"format":1,"name":"iot","container":"clawbook-iot","volume":"clawbook-home-iot","sshPort":22,"rdpPort":3391,"sshHost":"clawbook-iot"}' }
     @{ Why = 'port that is no number'; Text = '{"format":1,"name":"iot","container":"clawbook-iot","volume":"clawbook-home-iot","sshPort":"22a","rdpPort":3391,"sshHost":"clawbook-iot"}' }
     @{ Why = 'both ports the same'; Text = '{"format":1,"name":"iot","container":"clawbook-iot","volume":"clawbook-home-iot","sshPort":2223,"rdpPort":2223,"sshHost":"clawbook-iot"}' }
@@ -381,6 +389,41 @@ Describe 'books on disk' {
     New-TestFolder (Join-Path $script:UserDir 'kaputt')
     [IO.File]::WriteAllText((Join-Path $script:UserDir 'kaputt/buch.json'), 'x')
     @(Get-Books | ForEach-Object { $_.Name }) | Should -Be @('standard', 'alpha', 'zeta')
+  }
+
+  It 'takes no buch.json in the former exchange folder for a book' {
+    # That folder is writable from inside the container.
+    Initialize-Books
+    New-TestFolder (Join-Path $script:UserDir 'austausch')
+    [IO.File]::WriteAllText((Join-Path $script:UserDir 'austausch/buch.json'),
+      '{"format":1,"name":"austausch","container":"clawbook","volume":"clawbook-home","sshPort":2222,"rdpPort":3390,"sshHost":"id_ed25519"}')
+    @(Get-Books | ForEach-Object { $_.Name }) | Should -Be @('standard')
+    Read-Book 'austausch' | Should -BeNullOrEmpty
+  }
+
+  It 'prefers the former folder with content over an empty one in the book' {
+    New-TestFolder (Join-Path $script:UserDir 'austausch') @('a.txt')
+    New-TestFolder (Join-Path $script:UserDir 'standard/austausch')
+    Initialize-Books
+    Set-ActiveBook (Read-Book 'standard')
+    Get-Setting 'ExchangeDir' | Should -Be (Join-Path $script:UserDir 'austausch')
+  }
+
+  It 'uses the folder in the book when both are empty' {
+    New-TestFolder (Join-Path $script:UserDir 'austausch')
+    New-TestFolder (Join-Path $script:UserDir 'standard/austausch')
+    Initialize-Books
+    Set-ActiveBook (Read-Book 'standard')
+    Get-Setting 'ExchangeDir' | Should -Be (Join-Path $script:UserDir 'standard/austausch')
+  }
+
+  It 'creates a container without writing anything into the output' {
+    Mock -ModuleName ClawbookUnderTest Ensure-Image { }
+    Mock -ModuleName ClawbookUnderTest Ensure-Volume { }
+    Mock -ModuleName ClawbookUnderTest Invoke-Wslc { @{ Code = 0; Out = '' } }
+    Initialize-Books
+    Set-ActiveBook (Read-Book 'standard')
+    New-Container | Should -BeNullOrEmpty
   }
 
   It 'uses the folders in the book on a computer without clawbook' {
@@ -694,6 +737,15 @@ Describe 'Invoke-BookMigration' {
     # The record still names the former folder: that is what makes
     # Start-Clawbook create the container anew.
     Test-RecreateNeeded (Get-Setting 'ExchangeRecorded') (Get-Setting 'ExchangeDir') '' $script:OldEx | Should -BeTrue
+  }
+
+  It 'asks with the default "no" in test mode' {
+    Set-Setting 'TestMode' $true
+    Mock -ModuleName ClawbookUnderTest Read-YesNo { $DefaultYes }
+    Mock -ModuleName ClawbookUnderTest Get-State { throw 'no wslc call expected' }
+    Invoke-BookMigration
+    Test-Path (Join-Path $script:OldEx 'a.txt') | Should -BeTrue
+    Should -Invoke -ModuleName ClawbookUnderTest Read-YesNo -Times 1 -Exactly -ParameterFilter { -not $DefaultYes }
   }
 
   It 'changes nothing when the user declines' {

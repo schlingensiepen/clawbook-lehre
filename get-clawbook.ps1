@@ -52,6 +52,7 @@
     if ($text.Trim().Length -lt 10000) { $why = 'die Datei ist leer oder zu kurz' }
     elseif ($text -match '(?i)^\W*<(!doctype|html)') { $why = 'statt des Skripts kam eine Webseite (Proxy oder Anmeldeseite?)' }
     elseif ($text -notmatch 'clawbook-lehre' -or $text -notmatch '(?m)^param\(') { $why = 'die Datei ist nicht das Skript' }
+    elseif ($text -notmatch 'Unerwarteter Fehler[^\r\n]*\r?\n\}\s*\z') { $why = "die Datei ist unvollst$([char]0xE4)ndig" }
     elseif ($errors -and $errors.Count -gt 0) { $why = "die Datei ist unvollst$([char]0xE4)ndig" }
   } catch { $why = $_.Exception.Message }
   if ($why) {
