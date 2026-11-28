@@ -20,7 +20,8 @@
 # key in the image, catalog of the real source clawbook-apt (needs the
 # internet), kurs-inf installed and in the VS Code description, and the
 # restore after recreating the container - online from the apt cache in the
-# home volume, then without any network.
+# home volume, then without any network. The update offer at the start is
+# tested with a stand-in package and a local source.
 #
 # Needs: docker, ssh, ssh-keygen. smbclient is used when installed,
 # otherwise a throwaway Debian container provides it.
@@ -78,6 +79,23 @@ wait_healthy() {
     sleep 2
   done
   fail "container ${name} did not become healthy (status: ${status})"
+}
+
+svc_down() {
+  # $1 = container, $2 = service, $3 = seconds it must have been down
+  # (default 0), $4 = seconds to wait at most (default 30). A service that
+  # ends itself ("s6-svc -O", then exit) is still up for a moment after the
+  # container reports healthy: wait for it instead of reading the state once.
+  local state="" min=${3:-0}
+  for _ in $(seq 1 "${4:-30}"); do
+    state=$(docker exec "$1" /command/s6-svstat "/run/service/$2" 2>&1) || true
+    if [[ ${state} =~ ^down[^,]*[[:space:]]([0-9]+)\ seconds ]] && [ "${BASH_REMATCH[1]}" -ge "${min}" ]; then
+      return 0
+    fi
+    sleep 1
+  done
+  echo "service $2: ${state}"
+  return 1
 }
 
 ssh_run() {
@@ -181,8 +199,9 @@ echo "cli ok"
 # every interactive path starts with the GitHub question.
 ssh_tty() {
   # $1 = input typed into the terminal, rest = remote command (none: login)
+  # TTY_TIMEOUT: time limit in seconds (default 90)
   local input=$1; shift
-  printf '%b' "${input}" | timeout 90 ssh -tt -i "${WORK}/key" -p "${SSH_PORT}" \
+  printf '%b' "${input}" | timeout "${TTY_TIMEOUT:-90}" ssh -tt -i "${WORK}/key" -p "${SSH_PORT}" \
     -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR \
     student@127.0.0.1 "$@" 2>&1
 }
@@ -217,7 +236,7 @@ fi
 ssh_tty '2\n8\n0\nexit\n' >/dev/null
 ssh_run 'test -e ~/.clawbook/menue-beim-login-aus' || fail "menu item 8 did not switch the login menu off"
 out=$(ssh_tty 'exit\n')
-if has 'clawbook - Menü|GitHub-Anmeldung' || ! has 'öffnest du mit: clawbook'; then
+if has 'clawbook - Menü|GitHub-Anmeldung' || ! has 'öffnen Sie mit: clawbook'; then
   fail "menu shown although switched off: ${out}"
 fi
 ssh_tty '2\n8\n0\n' 'clawbook' >/dev/null
@@ -352,6 +371,21 @@ ssh_run 'git -C ~/source/samples/primer log --oneline -1 && test -f ~/source/sam
   || fail "sample project ~/source/samples/primer missing"
 echo "sample ok"
 
+# ~/.local/bin is in the search path of every kind of shell, also when the
+# folder is created after the shell started (programs installed into the
+# home, e.g. "npm install -g --prefix ~/.local").
+# shellcheck disable=SC2016 # expands on the container side
+out=$(ssh_run 'set -e; test ! -e ~/.local/bin/smoke-local
+  mkdir -p ~/.local/bin && printf "#!/bin/sh\necho local-ok\n" > ~/.local/bin/smoke-local && chmod +x ~/.local/bin/smoke-local
+  echo "cmd=$(smoke-local)"
+  env -i HOME=/home/student PATH=/usr/bin:/bin bash -lc "echo login=\$(smoke-local)"
+  env -i HOME=/home/student PATH=/usr/bin:/bin PS1=x bash -ic "echo interactive=\$(smoke-local)" 2>/dev/null
+  rm ~/.local/bin/smoke-local') || fail "the folder .local/bin of the home is not in the search path: ${out}"
+for kind in cmd login interactive; do
+  has "^${kind}=local-ok$" || fail "the folder .local/bin of the home is missing in the search path of the ${kind} shell: ${out}"
+done
+echo "search path ok"
+
 # Agent equipment: after the start the service has carried MCP servers,
 # skills and instructions into all five agents; Stitch and Wiki.js wait
 # for their keys.
@@ -392,7 +426,9 @@ if ! has 'Alles aktuell, nichts geändert' || ! has 'stitch .*fehlt STITCH_API_K
 fi
 # A shared Playwright-MCP profile of an older image is copied into an agent
 # profile that does not exist yet: without locks and caches, the newest by
-# its cookie file; the source stays as it is.
+# its cookie file; the source stays as it is. A folder without cookie and
+# preference files never wins, however new it is (the start of the
+# container touches a folder when it removes a stale lock).
 # shellcheck disable=SC2016 # expands on the container side
 ssh_run 'set -e; b=~/.cache/ms-playwright-mcp
   rm -rf "$b/profile-codex" "$b"/mcp-*
@@ -400,7 +436,9 @@ ssh_run 'set -e; b=~/.cache/ms-playwright-mcp
   echo alt > "$b/mcp-chrome-for-testing-0000000/Default/Cookies"
   touch -d "2 days ago" "$b/mcp-chrome-for-testing-0000000/Default/Cookies"
   echo smoke-cookie > "$b/mcp-chromium-abc1234/Default/Cookies"
+  touch -d "1 day ago" "$b/mcp-chromium-abc1234/Default/Cookies"
   touch "$b/mcp-chromium-abc1234/Cache/x"
+  mkdir -p "$b/mcp-chrome-0000000/Default"
   ln -s "oldhost-4711" "$b/mcp-chromium-abc1234/SingletonLock"
   touch -d "3 days ago" "$b/mcp-chromium-abc1234"
   mkdir "$b/.neu-codex-smoke"' || fail "could not prepare an old Playwright-MCP profile"
@@ -417,6 +455,25 @@ ssh_run 'set -e; b=~/.cache/ms-playwright-mcp
   rm -rf "$b"/mcp-*' || fail "adopted Playwright-MCP profile: wrong content, or the source was changed"
 out=$(ssh_run 'clawbook agenten sync') || fail "clawbook agenten sync failed: ${out}"
 has 'Alles aktuell, nichts geändert' || fail "clawbook agenten sync after the profile adoption is not idle: ${out}"
+# OpenCode's JSONC: removing an entry (also the last one of the object)
+# keeps the comments around it.
+ssh_run 'python3 -I -' <<'PY' || fail "removing an MCP entry from JSONC lost a comment or broke the file"
+import importlib.machinery, importlib.util, sys
+sys.dont_write_bytecode = True
+loader = importlib.machinery.SourceFileLoader("cb", "/usr/local/bin/clawbook")
+cb = importlib.util.module_from_spec(importlib.util.spec_from_loader("cb", loader))
+loader.exec_module(cb)
+for text in ('{\n  "mcp": {\n    "a": {"x": 1},\n    // keep\n    "b": {"y": 2}\n  }\n}\n',
+             '{\n  "mcp": {\n    // keep\n    "b": {"y": 2}\n  }\n}\n',
+             '{\n  "mcp": {\n    "b": 2,\n    // keep\n    "a": 1\n  }\n}\n',
+             '{"mcp": {"a": 1, /* keep */ "b": 2}}'):
+    new = cb.jsonc_remove(text, ["mcp", "b"])
+    data = cb.jsonc_data(cb.jsonc_parse(new))
+    assert "b" not in data["mcp"] and "keep" in new, new
+    assert ("a" in data["mcp"]) == ('"a"' in text), new
+    again = cb.jsonc_data(cb.jsonc_parse(cb.jsonc_set(new, ["mcp", "b"], {"z": 1})))
+    assert again["mcp"]["b"] == {"z": 1}, new
+PY
 # Own entries with other names survive (also comments in Codex' TOML and
 # OpenCode's JSONC); then the key for Stitch, given on stdin.
 # shellcheck disable=SC2016 # expands on the container side
@@ -492,7 +549,10 @@ json_ok "${out}" 'not d["geaendert"] and d["ok"] and [w["name"] for w in d["wegg
 # shellcheck disable=SC2016 # expands on the container side
 ssh_run 'test "$(stat -c %a ~/.clawbook/agenten-stand.json)" = 600 && ! grep -rq smoke-schluessel-4711 --exclude=secrets --exclude-dir=sicherung --exclude-dir=apt ~/.clawbook 2>/dev/null' \
   || fail "the key appears in ~/.clawbook outside secrets, or agenten-stand.json is not 0600"
-docker logs "${NAME}" 2>&1 | grep -q smoke-schluessel-4711 && fail "the key appears in the container log"
+# (capture first: under pipefail a "docker logs | grep -q" that finds the key
+# may end non-zero, and the leak would pass)
+key_logs=$(docker logs "${NAME}" 2>&1)
+grep -q smoke-schluessel-4711 <<<"${key_logs}" && fail "the key appears in the container log"
 # A broken config.toml of the student: sync reports it and leaves the file
 # byte for byte as it is (here while removing the key, so a change is due).
 # shellcheck disable=SC2016 # expands on the container side
@@ -539,44 +599,59 @@ ssh_run 'set -e; d=$(mktemp -d); cd "$d"
   timeout 30 playwright-cli close >>"$d/cli.log" 2>&1' || fail "playwright-cli could not open a page as student"
 echo "playwright-cli ok"
 # shellcheck disable=SC2016 # expands on the container side
-ssh_run 'cd "$(mktemp -d)" && timeout 120 python3 -' <<'PY' || fail "Playwright-MCP could not open a page"
-import json, os, signal, subprocess, sys
-p = subprocess.Popen(["playwright-mcp", "--headless", "--isolated"],
-                     stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True,
-                     start_new_session=True)
-def call(i, method, params=None):
-    p.stdin.write(json.dumps({"jsonrpc": "2.0", "id": i, "method": method,
-                              "params": params or {}}) + "\n")
-    p.stdin.flush()
-    for line in p.stdout:
-        m = json.loads(line)
-        if m.get("id") == i:
-            return m
-    sys.exit("playwright-mcp ended early")
-try:
-    call(1, "initialize", {"protocolVersion": "2025-06-18", "capabilities": {},
-                           "clientInfo": {"name": "smoke", "version": "1"}})
-    p.stdin.write(json.dumps({"jsonrpc": "2.0", "method": "notifications/initialized"}) + "\n")
-    r = call(2, "tools/call", {"name": "browser_navigate",
-                               "arguments": {"url": "data:text/html,<title>mcp-smoke</title>ok"}})
-    if "mcp-smoke" not in json.dumps(r) or r.get("result", {}).get("isError"):
-        sys.exit(json.dumps(r)[:600])
-    # The browser must be the Chromium of Debian.
-    if subprocess.run(["pgrep", "-u", "student", "-f",
-                       "^/usr/lib/chromium/chromium .*--remote-debugging-pipe"],
-                      stdout=subprocess.DEVNULL).returncode != 0:
-        sys.exit("playwright-mcp does not run /usr/lib/chromium/chromium")
-    call(3, "tools/call", {"name": "browser_close", "arguments": {}})
-finally:
-    # Not ending on EOF is no failure: end the server and its Chromium.
+# Twice: without a profile (--isolated), and exactly as the image enters the
+# server into the agents (agenten.d/playwright.json: --user-data-dir with a
+# profile per agent), on a profile folder that does not exist yet.
+ssh_run 'cd "$(mktemp -d)" && timeout 240 python3 -' <<'PY' || fail "Playwright-MCP could not open a page"
+import json, os, shutil, signal, subprocess, sys
+entry = json.load(open("/usr/share/clawbook/agenten.d/playwright.json"))
+entry_cmd = [entry["command"]] + [a.replace("{agent}", "smoke") for a in entry["args"]]
+profile = "/home/student/.cache/ms-playwright-mcp/profile-smoke"
+if "--user-data-dir" not in entry_cmd or profile not in entry_cmd:
+    sys.exit(f"agenten.d/playwright.json no longer uses a profile per agent: {entry_cmd}")
+shutil.rmtree(profile, ignore_errors=True)
+
+def check(cmd, title):
+    p = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True,
+                         start_new_session=True)
+    def call(i, method, params=None):
+        p.stdin.write(json.dumps({"jsonrpc": "2.0", "id": i, "method": method,
+                                  "params": params or {}}) + "\n")
+        p.stdin.flush()
+        for line in p.stdout:
+            m = json.loads(line)
+            if m.get("id") == i:
+                return m
+        sys.exit(f"{cmd}: playwright-mcp ended early")
     try:
-        p.stdin.close()
-        p.wait(timeout=10)
-    except (OSError, subprocess.TimeoutExpired):
-        pass
-    if p.poll() is None:
-        os.killpg(p.pid, signal.SIGKILL)
-        p.wait()
+        call(1, "initialize", {"protocolVersion": "2025-06-18", "capabilities": {},
+                               "clientInfo": {"name": "smoke", "version": "1"}})
+        p.stdin.write(json.dumps({"jsonrpc": "2.0", "method": "notifications/initialized"}) + "\n")
+        r = call(2, "tools/call", {"name": "browser_navigate",
+                                   "arguments": {"url": f"data:text/html,<title>{title}</title>ok"}})
+        if title not in json.dumps(r) or r.get("result", {}).get("isError"):
+            sys.exit(f"{cmd}: " + json.dumps(r)[:600])
+        # The browser must be the Chromium of Debian.
+        if subprocess.run(["pgrep", "-u", "student", "-f", "^/usr/lib/chromium/chromium "],
+                          stdout=subprocess.DEVNULL).returncode != 0:
+            sys.exit(f"{cmd}: playwright-mcp does not run /usr/lib/chromium/chromium")
+        call(3, "tools/call", {"name": "browser_close", "arguments": {}})
+    finally:
+        # Not ending on EOF is no failure: end the server and its Chromium.
+        try:
+            p.stdin.close()
+            p.wait(timeout=10)
+        except (OSError, subprocess.TimeoutExpired):
+            pass
+        if p.poll() is None:
+            os.killpg(p.pid, signal.SIGKILL)
+            p.wait()
+
+check(["playwright-mcp", "--headless", "--isolated"], "mcp-smoke")
+check(entry_cmd, "mcp-profile-smoke")
+if not os.path.isdir(os.path.join(profile, "Default")):
+    sys.exit(f"playwright-mcp did not create its profile in {profile}")
+shutil.rmtree(profile, ignore_errors=True)
 PY
 echo "playwright-mcp ok"
 ssh_run 'timeout 120 /opt/uv-tools/notebooklm-py/bin/python -' <<'PY' || fail "notebooklm: Playwright cannot start Chromium"
@@ -711,6 +786,7 @@ fi
 grep -qF "clawbook key show --private" <<<"${wslc_logs}" \
   || wslc_fail "start box under WSLC does not say where the key is"
 grep -qF "Dateien (Samba)" <<<"${wslc_logs}" && wslc_fail "start box shows Samba although CLAWBOOK_SAMBA=0"
+grep -q -- "^-----" <<<"${wslc_logs}" && wslc_fail "start box under WSLC has a rule line although no key is shown"
 out=$(docker exec "${WSLC_NAME}" clawbook key show --private --json) \
   || wslc_fail "clawbook key show --private --json failed under WSLC settings"
 docker exec -i "${WSLC_NAME}" python3 -c \
@@ -719,16 +795,18 @@ docker exec -i "${WSLC_NAME}" python3 -c \
 echo "no private key in the log (wslc) ok"
 docker exec "${WSLC_NAME}" bash -c '! pgrep -x smbd >/dev/null \
   && ! (exec 3<>/dev/tcp/127.0.0.1/445) 2>/dev/null \
-  && test ! -e /home/student/.clawbook/samba-password \
-  && /command/s6-svstat /run/service/smbd | grep -q "^down"' \
-  || wslc_fail "Samba runs or kept its password although CLAWBOOK_SAMBA=0: $(docker exec "${WSLC_NAME}" /command/s6-svstat /run/service/smbd 2>&1)"
+  && test ! -e /home/student/.clawbook/samba-password' \
+  || wslc_fail "Samba runs or kept its password although CLAWBOOK_SAMBA=0"
+out=$(svc_down "${WSLC_NAME}" smbd) \
+  || wslc_fail "service smbd is not down although CLAWBOOK_SAMBA=0: ${out}"
 out=$(docker exec "${WSLC_NAME}" clawbook status --json) \
   || wslc_fail "clawbook status --json failed with CLAWBOOK_SAMBA=0"
 docker exec -i "${WSLC_NAME}" python3 -c \
   'import json,sys; d=json.load(sys.stdin)["dienste"]; sys.exit(0 if sorted(d) == ["sshd", "weston"] and all(d.values()) else 1)' <<<"${out}" \
   || wslc_fail "clawbook status --json with CLAWBOOK_SAMBA=0: ${out}"
-docker exec "${WSLC_NAME}" clawbook status | grep -q "Dienst smbd: *abgeschaltet" \
-  || wslc_fail "clawbook status does not show Samba as switched off"
+out=$(docker exec "${WSLC_NAME}" clawbook status) || wslc_fail "clawbook status failed with CLAWBOOK_SAMBA=0"
+grep -q "Dienst smbd: *abgeschaltet" <<<"${out}" \
+  || wslc_fail "clawbook status does not show Samba as switched off: ${out}"
 # A restart keeps it that way (the marker is written on every start).
 docker restart "${WSLC_NAME}" >/dev/null
 wait_healthy "${WSLC_NAME}"
@@ -780,6 +858,106 @@ ssh -i "${WORK}/oldkey" -p "${SSH_PORT}" -o StrictHostKeyChecking=no \
     student@127.0.0.1 true 2>/dev/null && fail "old key still logs in after clawbook key new"
 echo "key new ok"
 
+# --- Update offer at the start ------------------------------------------------
+# A package asks for it with a file in /usr/share/clawbook/update-beim-start.d
+# that names the packages to watch. Without such a file nothing happens.
+out=$(ssh_run 'clawbook pakete aktualisieren --pruefen --json') \
+  || fail "clawbook pakete aktualisieren --pruefen failed: ${out}"
+json_ok "${out}" 'not d["geprueft"]' || fail "update check ran although no package asks for it: ${out}"
+# shellcheck disable=SC2016 # expands on the container side
+ssh_run 'test ! -e ~/.clawbook/update-beim-start.json && test -z "$(ls ~/.clawbook/apt/lists/*_Packages* 2>/dev/null)"' \
+  || fail "update check left a stamp or package lists although no package asks for it"
+# Stand-ins: the package smoke-attrappe 1.0 is installed (as a dependency),
+# a local source offers 2.0, and the file names it (plus lines to skip).
+docker exec -i "${NAME}" bash -s <<'SH' || fail "could not prepare the stand-in package for the update offer"
+set -e
+w=/tmp/smoke-update; rm -rf "$w"; mkdir -p "$w/repo"
+for v in 1.0 2.0; do
+  d="$w/pkg-$v"; mkdir -p "$d/DEBIAN" "$d/usr/share/smoke-attrappe"
+  printf 'Package: smoke-attrappe\nVersion: %s\nArchitecture: all\nMaintainer: smoke <smoke@localhost>\nDescription: stand-in for the update offer\n' "$v" > "$d/DEBIAN/control"
+  echo "$v" > "$d/usr/share/smoke-attrappe/version"
+  dpkg-deb --build --root-owner-group "$d" "$w/smoke-attrappe_${v}_all.deb" >/dev/null
+done
+dpkg -i "$w/smoke-attrappe_1.0_all.deb" >/dev/null
+apt-mark auto smoke-attrappe >/dev/null
+cp "$w/smoke-attrappe_2.0_all.deb" "$w/repo/"
+cd "$w/repo"
+{ dpkg-deb -f smoke-attrappe_2.0_all.deb
+  echo "Filename: ./smoke-attrappe_2.0_all.deb"
+  echo "Size: $(stat -c %s smoke-attrappe_2.0_all.deb)"
+  echo "SHA256: $(sha256sum smoke-attrappe_2.0_all.deb | cut -d' ' -f1)"
+  echo; } > Packages
+chmod -R a+rX "$w"
+echo "deb [trusted=yes] file:$w/repo ./" > /etc/apt/sources.list.d/smoke-attrappe.list
+mkdir -p /usr/share/clawbook/update-beim-start.d
+printf '# stand-in of the smoke test\nsmoke-attrappe\nnicht-installiert\n../boese\n-o\n' \
+  > /usr/share/clawbook/update-beim-start.d/clawbook-smoke-attrappe
+echo smoke-attrappe > /usr/share/clawbook/update-beim-start.d/clawbook-smoke-attrappe.dpkg-new
+SH
+# The package lists do not know the new version yet: the login offers
+# nothing, but starts the daily refresh in the background - only for the
+# source clawbook-apt (no list of Debian, none of the local source).
+out=$(ssh_tty '2\n0\nexit\n')
+if ! has 'clawbook - Menü' || has 'neue Version'; then
+  fail "update offer shown although the package lists know no new version: ${out}"
+fi
+stamp_ok=""
+for _ in $(seq 1 40); do
+  out=$(ssh_run 'cat ~/.clawbook/update-beim-start.json' 2>/dev/null) || true
+  if json_ok "${out}" 'd["erfolg"] > 0' 2>/dev/null; then stamp_ok=1; break; fi
+  sleep 1
+done
+[ -n "${stamp_ok}" ] || fail "the login did not refresh the package lists of clawbook-apt in the background: ${out}"
+# shellcheck disable=SC2016 # expands on the container side
+ssh_run 'cd ~/.clawbook/apt/lists && ls ./*clawbook-apt*_Packages* >/dev/null && test -z "$(ls ./*_Packages* | grep -v clawbook-apt)" && test "$(stat -c %U ~/.clawbook/update-beim-start.json)" = student' \
+  || fail "the background refresh fetched other lists than those of clawbook-apt, or the stamp is not the student's"
+out=$(ssh_run 'clawbook pakete aktualisieren --pruefen --json; clawbook pakete aktualisieren --pruefen | wc -c')
+json_ok "$(sed '$d' <<<"${out}")" 'not d["geprueft"]' && [ "$(tail -n 1 <<<"${out}")" = 0 ] \
+  || fail "update check ran twice in a row, or printed something: ${out}"
+# Now the lists know version 2.0 (as after a refresh): the login offers it.
+# "n" changes nothing and names the command for later.
+docker exec "${NAME}" apt-get update -qq -o Dir::Etc::sourcelist=/etc/apt/sources.list.d/smoke-attrappe.list \
+  -o Dir::Etc::sourceparts=- -o APT::Get::List-Cleanup=0 >/dev/null \
+  || fail "could not read the local package source"
+out=$(ssh_tty '2\nn\n0\nexit\n')
+if ! has 'Für Smoke Attrappe gibt es eine neue Version\. Jetzt aktualisieren\? \[j/N\]' \
+   || ! has 'clawbook pakete aktualisieren' || ! has 'clawbook - Menü'; then
+  fail "update offer missing at the login, or no menu after it: ${out}"
+fi
+[ "$(docker exec "${NAME}" cat /usr/share/smoke-attrappe/version)" = 1.0 ] \
+  || fail "update installed although the offer was declined"
+# Without a terminal the command needs --yes.
+rc=0; out=$(ssh_run 'clawbook pakete aktualisieren --json 2>/dev/null') || rc=$?
+if [ "${rc}" != 2 ] || ! json_ok "${out}" '"--yes" in d["fehler"]'; then
+  fail "clawbook pakete aktualisieren without terminal and --yes did not refuse: ${out}"
+fi
+# "j" installs it (apt update, upgrade of this package only); the package
+# stays marked as a dependency.
+out=$(TTY_TIMEOUT=600 ssh_tty '2\nj\n0\nexit\n')
+if ! has 'Smoke Attrappe ist jetzt aktuell' || ! has 'clawbook - Menü'; then
+  fail "update offer: accepting did not update the package: ${out}"
+fi
+docker exec "${NAME}" bash -c 'test "$(cat /usr/share/smoke-attrappe/version)" = 2.0 && apt-mark showauto smoke-attrappe | grep -qx smoke-attrappe' \
+  || fail "update offer: version 2.0 not installed, or the package lost its mark as a dependency"
+out=$(ssh_tty '2\n0\nexit\n')
+has 'neue Version' && fail "update offer shown again after the update: ${out}"
+out=$(ssh_run 'clawbook pakete aktualisieren') || fail "clawbook pakete aktualisieren failed when current: ${out}"
+has 'Alles aktuell: Smoke Attrappe' || fail "clawbook pakete aktualisieren: expected nothing to do: ${out}"
+# The same by command: back to 1.0, then --yes --json.
+docker exec "${NAME}" bash -c 'dpkg -i /tmp/smoke-update/smoke-attrappe_1.0_all.deb >/dev/null 2>&1'
+out=$(ssh_run 'clawbook pakete aktualisieren --yes --json 2>/tmp/update.log') \
+  || { ssh_run 'tail -n 30 /tmp/update.log' || true; fail "clawbook pakete aktualisieren --yes failed: ${out}"; }
+json_ok "${out}" 'd["aktualisiert"] == ["smoke-attrappe"] and [(p["name"], p["installiert"], p["verfuegbar"], p["titel"]) for p in d["pakete"]] == [("smoke-attrappe", "1.0", "2.0", "Smoke Attrappe")]' \
+  || fail "clawbook pakete aktualisieren --yes --json: unexpected result: ${out}"
+[ "$(docker exec "${NAME}" cat /usr/share/smoke-attrappe/version)" = 2.0 ] \
+  || fail "clawbook pakete aktualisieren --yes did not install version 2.0"
+docker exec "${NAME}" bash -c 'dpkg --purge smoke-attrappe >/dev/null \
+  && rm -rf /tmp/smoke-update /etc/apt/sources.list.d/smoke-attrappe.list /usr/share/clawbook/update-beim-start.d \
+       /home/student/.clawbook/update-beim-start.json /tmp/update.log \
+  && find /home/student/.clawbook/apt/lists -maxdepth 1 -type f -name "*smoke-update*" -delete' \
+  || fail "could not remove the stand-in package of the update offer"
+echo "update offer ok"
+
 # --- Technology packages and courses (clawbook-apt) ------------------------
 docker exec "${NAME}" bash -c 'test -s /usr/share/keyrings/clawbook-apt.gpg \
   && grep -q "^URIs: https://schlingensiepen.github.io/clawbook-apt" /etc/apt/sources.list.d/clawbook.sources \
@@ -798,13 +976,22 @@ if ! has 'Pakete und Kurse - Kurse' || ! has 'kurs-inf' || ! has 'Technikpakete 
   fail "clawbook pakete did not open the package menu: ${out}"
 fi
 # A restore that was killed (hard stop) leaves "laeuft" with its process
-# number behind. Neither a number without a process nor one that now
-# belongs to another program (1 = init) may count as a running restore:
-# status reports the failure, and the package menu shows no "läuft noch".
+# number behind. Neither a number without a process, nor one that now
+# belongs to another program (1 = init), nor one of a clawbook that does
+# something else may count as a running restore: status reports the
+# failure, and the package menu shows no "läuft noch".
 # (as root: ~/.clawbook belongs to root, the file to student)
 docker exec "${NAME}" bash -c 'cd /home/student/.clawbook && { [ ! -e restore.json ] || cp -p restore.json restore.json.smoke; }' \
   || fail "could not keep the restore state"
-for stale_pid in 2147483646 1; do
+docker exec -d -u student "${NAME}" bash -c 'exec -a clawbook sleep 300'
+other_clawbook=""
+for _ in $(seq 1 10); do
+  other_clawbook=$(docker exec "${NAME}" pgrep -u student -f '^clawbook 300$' | head -n 1) || true
+  [ -n "${other_clawbook}" ] && break
+  sleep 1
+done
+[ -n "${other_clawbook}" ] || fail "could not start a stand-in process named clawbook"
+for stale_pid in 2147483646 1 "${other_clawbook}"; do
   docker exec "${NAME}" bash -c "cd /home/student/.clawbook && printf '%s' '{\"zustand\": \"laeuft\", \"pakete\": [\"kurs-inf\"], \"pid\": ${stale_pid}}' > restore.json && chown student:student restore.json" \
     || fail "could not prepare a stale restore mark"
   out=$(ssh_run 'clawbook status --json') || fail "clawbook status --json failed with a stale restore mark"
@@ -815,6 +1002,7 @@ for stale_pid in 2147483646 1; do
     fail "package menu reports a running restore for a stale mark (pid ${stale_pid}): ${out}"
   fi
 done
+docker exec "${NAME}" kill "${other_clawbook}" || true
 docker exec "${NAME}" bash -c 'cd /home/student/.clawbook && rm -f restore.json && { [ ! -e restore.json.smoke ] || mv restore.json.smoke restore.json; }' \
   || fail "could not remove the stale restore mark"
 out=$(ssh_run 'clawbook status --json')
@@ -842,7 +1030,8 @@ ssh_run 'java -version 2>&1 | grep -q "25\." && mvn -v >/dev/null && gradle --ve
 out=$(ssh_run 'clawbook pakete info clawbook-java --json')
 json_ok "${out}" 'd["pfad"] == "/usr/share/doc/clawbook-java/README.md" and d["url"].endswith("/packages/clawbook-java/README.md")' \
   || fail "clawbook pakete info clawbook-java: README missing in the package: ${out}"
-ssh_run 'clawbook pakete info kurs-inf' | grep -q 'Ingenieurinformatik' \
+out=$(ssh_run 'clawbook pakete info kurs-inf') || fail "clawbook pakete info kurs-inf failed"
+grep -q 'Ingenieurinformatik' <<<"${out}" \
   || fail "clawbook pakete info kurs-inf does not show the README"
 out=$(ssh_run 'clawbook kurse --json')
 json_ok "${out}" 'd["kurse"] == [{"kennung": "kurs-inf", "titel": "Ingenieurinformatik", "version": d["kurse"][0]["version"]}]' \
@@ -908,12 +1097,13 @@ echo "restore (apt cache) ok"
 # 2. docker restart after a finished restore: nothing to do, no restart loop.
 docker restart "${NAME}" >/dev/null
 wait_healthy
-sleep 8
+# The service ends after the agent sync and must then stay down (at least
+# three seconds; a service in a restart loop never gets that far).
+out=$(svc_down "${NAME}" clawbook-restore 3 120) \
+  || fail "service clawbook-restore does not end or restarts in a loop: ${out}"
 out=$(docker exec "${NAME}" clawbook status --json)
 json_ok "${out}" '"wiederherstellung" not in d and d["wiederherstellung_details"]["zustand"] == "keine"' \
   || fail "restore runs again after docker restart: ${out}"
-docker exec "${NAME}" bash -c '/command/s6-svstat /run/service/clawbook-restore | grep -Eq "^down .* ([3-9]|[1-9][0-9]+) seconds"' \
-  || fail "service clawbook-restore restarts in a loop: $(docker exec "${NAME}" /command/s6-svstat /run/service/clawbook-restore)"
 echo "restart ok"
 
 # 3. Without any network, package lists present.
@@ -922,6 +1112,21 @@ docker run -d --name "${NAME}" --network none -v "${VOLUME}:/home/student" "${IM
 wait_healthy
 restore_ok "restore offline"
 echo "restore (offline) ok"
+# Update offer without a network: the check is short and prints nothing, and
+# the command reports the missing connection instead of hanging.
+docker exec "${NAME}" bash -c 'mkdir -p /usr/share/clawbook/update-beim-start.d && echo kurs-inf > /usr/share/clawbook/update-beim-start.d/kurs-inf && rm -f /home/student/.clawbook/update-beim-start.json'
+start=$(date +%s)
+out=$(docker exec -u student "${NAME}" clawbook pakete aktualisieren --pruefen 2>&1)   || fail "update check without a network failed: ${out}"
+[ -z "${out}" ] || fail "update check without a network printed something: ${out}"
+[ $(( $(date +%s) - start )) -le 40 ] || fail "update check without a network took too long"
+out=$(docker exec "${NAME}" cat /home/student/.clawbook/update-beim-start.json)
+json_ok "${out}" 'd["versucht"] > 0 and d["erfolg"] == 0' || fail "update check without a network: unexpected stamp: ${out}"
+out=$(docker exec -u student "${NAME}" clawbook pakete aktualisieren 2>&1)   || fail "clawbook pakete aktualisieren without a network failed: ${out}"
+if ! has 'Warnung: ' || ! has 'Alles aktuell: Inf'; then
+  fail "clawbook pakete aktualisieren without a network: expected a warning and nothing to do: ${out}"
+fi
+docker exec "${NAME}" rm -rf /usr/share/clawbook/update-beim-start.d /home/student/.clawbook/update-beim-start.json
+echo "update offer (offline) ok"
 
 # 4. Without network AND without package lists, stand.json in format 1
 #    (as written by images before interface 2): straight from the .deb files.

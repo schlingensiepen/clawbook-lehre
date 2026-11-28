@@ -16,10 +16,10 @@ if [ -n "${SSH_TTY:-}" ] && [ -z "${TMUX:-}" ] && [ -z "${CLAWBOOK_MENU_SHOWN:-}
         CLAWBOOK_MENU_SHOWN=1
         export CLAWBOOK_MENU_SHOWN
         if [ -e "${HOME}/.clawbook/menue-beim-login-aus" ]; then
-          echo "Das clawbook-Menü öffnest du mit: clawbook"
+          echo "Das clawbook-Menü öffnen Sie mit: clawbook"
         else
           clawbook
-          echo "Das clawbook-Menü öffnest du jederzeit wieder mit: clawbook"
+          echo "Das clawbook-Menü öffnen Sie jederzeit wieder mit: clawbook"
         fi
       fi
       ;;

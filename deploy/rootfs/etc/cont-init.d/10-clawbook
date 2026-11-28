@@ -141,17 +141,19 @@ if [ "${CLAWBOOK_RUNTIME:-}" = wslc ]; then
  ihn ein (Menüpunkt "SSH für VS Code neu einrichten"). Er steht
  nicht in diesem Protokoll; im Container zeigt ihn:
    clawbook key show --private
+
 EOF
 else
+  # The two rules frame the key, so it can be copied as a block.
   cat <<EOF
  Privater SSH-Schlüssel (${KEY_STATE}) - als Datei speichern,
  z.B. %USERPROFILE%\\.ssh\\clawbook, und mit ssh -i verwenden:
 ----------------------------------------------------------------
 EOF
   cat "${KEY}"
+  echo "----------------------------------------------------------------"
 fi
 cat <<EOF
-----------------------------------------------------------------
  Verwaltung:       clawbook  (Werkzeuge prüfen: clawbook check)
 ================================================================
 

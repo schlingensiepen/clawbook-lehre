@@ -1,4 +1,4 @@
-# primer — dein erstes Projekt in clawbook
+# primer — Ihr erstes Projekt in clawbook
 
 Dieses Beispielprojekt liegt unter `~/source/samples/primer`.
 Projekte in clawbook folgen dem Schema
@@ -6,7 +6,7 @@ Projekte in clawbook folgen dem Schema
 WorkspaceManager (`wsm`) an; jedes Projekt ist ein eigenes
 Git-Repository.
 
-Hier kannst du gefahrlos ausprobieren:
+Hier können Sie gefahrlos ausprobieren:
 
 - in VS Code den Ordner öffnen und Dateien bearbeiten,
 - im Terminal `cd ~/source/samples/primer` und dann einen
@@ -14,5 +14,5 @@ Hier kannst du gefahrlos ausprobieren:
 - mit `git status` und `git log` sehen, was sich geändert
   hat.
 
-Wenn du das Projekt nicht mehr brauchst, darfst du den
+Wenn Sie das Projekt nicht mehr brauchen, dürfen Sie den
 Ordner löschen; clawbook legt ihn nicht neu an.

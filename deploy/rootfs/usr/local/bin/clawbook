@@ -31,6 +31,11 @@ the exit code tells success (0) or failure (non-zero).
     clawbook pakete vorladen        PlatformIO platform for ESP32 (pioarduino)
     clawbook pakete info <name>     user documentation of a package (README
                                     in the package, else its online address)
+    clawbook pakete aktualisieren [--yes]
+                                    newer versions of the packages named in
+                                    /usr/share/clawbook/update-beim-start.d
+                                    (--pruefen: only refresh the package lists
+                                    of clawbook-apt when due, quiet)
     clawbook wiederherstellen       install packages from stand.json again
                                     (--pruefen: cont-init, --dienst: service,
                                     which then also runs "agenten sync")
@@ -45,7 +50,8 @@ Interactive start: when gh is not logged in, the menu begins with the
 GitHub login (the student may cancel; then she is asked again next time).
 After a GitHub login clawbook offers to take name and noreply address of
 the GitHub account as git identity, and it offers once to renew an outdated
-wsm configuration (the wsm wrapper does the same before wsm starts).
+wsm configuration (the wsm wrapper does the same before wsm starts). Then
+it offers newer versions of packages that ask for it (update-beim-start.d).
 /etc/profile.d/zz-clawbook-menu.sh opens the menu on interactive SSH
 logins; /usr/local/bin/wsm asks for the GitHub login before the first run
 of the WorkspaceManager ("clawbook github login --vor-wsm").
@@ -168,7 +174,7 @@ TOOLS = [
 ]
 
 HELP = """\
-clawbook - dein Arbeitsrechner im Container
+clawbook - Ihr Arbeitsrechner im Container
 
 Aufruf:
   clawbook                         Menü (interaktiv)
@@ -187,7 +193,7 @@ Aufruf:
                                    Beschreibung für das VSCodePack des Kurses
                                    (mit den Erweiterungen der Technikpakete;
                                    Kennung clawbook = ohne Kurs)
-  clawbook github status [--json]  bist du bei GitHub angemeldet?
+  clawbook github status [--json]  sind Sie bei GitHub angemeldet?
   clawbook github login            bei GitHub anmelden (Browser, Gerätecode)
   clawbook github identitaet [--yes] [--json]
                                    Name und E-Mail für Git aus dem GitHub-Konto
@@ -218,6 +224,10 @@ Aufruf:
   clawbook pakete info <name> [--json]
                                    Doku zu einem Kurs oder Technikpaket
                                    (im Paket; sonst die Adresse im Netz)
+  clawbook pakete aktualisieren [--yes] [--json]
+                                   neue Versionen der Pakete einspielen, die
+                                   das verlangen (clawbook bietet es auch beim
+                                   Start des Menüs an)
   clawbook wiederherstellen [--json]
                                    Pakete aus ~/.clawbook/stand.json erneut
                                    einspielen (läuft nach einem neuen Image
@@ -646,10 +656,10 @@ def cmd_key_new(opts):
             raise CliError("Ein neues Schlüsselpaar braucht eine Bestätigung: "
                            "clawbook key new --yes", code=2)
         print("Ein neues Schlüsselpaar ersetzt das alte. Mit dem alten privaten")
-        print("Schlüssel kommst du danach nicht mehr per SSH herein; den neuen")
-        print("musst du unter Windows hinterlegen (z. B. über das Windows-Skript).")
+        print("Schlüssel kommen Sie danach nicht mehr per SSH herein; den neuen")
+        print("müssen Sie unter Windows hinterlegen (z. B. über das Windows-Skript).")
         print("Auch GitHub kennt dann nur den alten Schlüssel: Git über SSH klappt")
-        print("erst wieder, wenn du den neuen dort hinterlegst (Hinweis folgt).")
+        print("erst wieder, wenn Sie den neuen dort hinterlegen (Hinweis folgt).")
         if not ask_yes("Neues Schlüsselpaar erzeugen?"):
             print("Abgebrochen, der alte Schlüssel bleibt.")
             return 1
@@ -683,11 +693,11 @@ def cmd_key_new(opts):
     print("Neues Schlüsselpaar erzeugt; authorized_keys ist angepasst.")
     print(f"Fingerabdruck: {info['fingerabdruck'] or 'unbekannt'}")
     print("Den privaten Schlüssel für Windows zeigt: clawbook key show --private")
-    print("Neuen Schlüssel bei GitHub hinterlegen (nur nötig, wenn du bei GitHub")
-    print("angemeldet bist; sonst erledigt das die GitHub-Anmeldung im Menü):")
+    print("Neuen Schlüssel bei GitHub hinterlegen (nur nötig, wenn Sie bei GitHub")
+    print("angemeldet sind; sonst erledigt das die GitHub-Anmeldung im Menü):")
     print("  gh auth refresh -s admin:public_key")
     print("  gh ssh-key add ~/.ssh/id_ed25519.pub --title clawbook")
-    print("Den alten Eintrag löschst du unter https://github.com/settings/keys")
+    print("Den alten Eintrag löschen Sie unter https://github.com/settings/keys")
     return 0
 
 
@@ -1185,9 +1195,9 @@ PIO_INTRO = """
 PlatformIO für ESP32 vorladen
 -----------------------------
 Für den ersten Build braucht PlatformIO die ESP32-Plattform (pioarduino mit
-Arduino-Framework) samt Compiler: etwa 6 GB, die in deinem Home landen
-(~/.platformio). Das dauert je nach Verbindung 2 bis 20 Minuten. Machst du
-es jetzt, geht später der erste Build schnell und auch ohne Internet."""
+Arduino-Framework) samt Compiler: etwa 6 GB, die in Ihrem Home landen
+(~/.platformio). Das dauert je nach Verbindung 2 bis 20 Minuten. Laden Sie
+sie jetzt, geht später der erste Build schnell und auch ohne Internet."""
 
 PIO_INI = """\
 ; Throwaway project of "clawbook pakete vorladen"
@@ -1329,9 +1339,295 @@ def cmd_pakete_info(opts, names):
     return 0
 
 
+# --- update offer at the start ------------------------------------------------
+# A package may ask to be kept current: it ships a file
+# /usr/share/clawbook/update-beim-start.d/<package> that names the packages
+# to watch, one per line ("#" starts a comment; a line "# Titel: <name>"
+# sets the name shown to the user - default: the file name without
+# "clawbook-" or "kurs-", capitalized: clawbook-craft-anything -> "Craft
+# Anything"). When the interactive clawbook starts and apt knows a newer
+# version of such a package, clawbook offers to install it.
+#
+# The start never waits for the network: it compares the installed version
+# with the package lists already on disk. Those lists are refreshed apart
+# from that, only for the source clawbook-apt, with short time limits and
+# without any output (so nothing shows when offline): by the service
+# clawbook-restore at each start of the container, and by a detached
+# "clawbook pakete aktualisieren --pruefen" at most once a day.
+
+UPDATE_DIR = "/usr/share/clawbook/update-beim-start.d"
+UPDATE_SOURCE = "/etc/apt/sources.list.d/clawbook.sources"
+UPDATE_STAMP = "update-beim-start.json"
+UPDATE_INTERVAL = 20 * 3600     # "once a day", also when the day starts a bit earlier
+UPDATE_RETRY = 600              # after a failed attempt (offline)
+UPDATE_TIMEOUT = 25             # whole refresh, seconds
+UPDATE_NAME_RE = re.compile(r"^[a-z0-9][a-z0-9+.-]{1,63}$")
+UPDATE_TITLE_RE = re.compile(r"^#\s*Titel:\s*(\S.{0,60})$")
+
+
+def update_title(file_name):
+    words = re.sub(r"^(clawbook|kurs)-", "", file_name).split("-")
+    return " ".join(w[:1].upper() + w[1:] for w in words if w)
+
+
+def update_entries():
+    """Files in UPDATE_DIR as [{"datei", "titel", "pakete"}]. Files with odd
+    names (leftovers of dpkg), unreadable files and odd lines are skipped."""
+    try:
+        names = sorted(os.listdir(UPDATE_DIR))
+    except OSError:
+        return []
+    entries = []
+    for name in names[:50]:
+        if not UPDATE_NAME_RE.match(name) or ".dpkg-" in name:
+            continue
+        try:
+            with open(os.path.join(UPDATE_DIR, name), encoding="utf-8", errors="replace") as f:
+                lines = f.read(65536).splitlines()
+        except OSError:
+            continue
+        title, packages = update_title(name), []
+        for line in lines:
+            line = line.strip()
+            m = UPDATE_TITLE_RE.match(line)
+            if m:
+                title = "".join(c for c in m.group(1).strip() if c.isprintable())
+            elif UPDATE_NAME_RE.match(line) and line not in packages:
+                packages.append(line)
+        if packages:
+            entries.append({"datei": name, "titel": title, "pakete": packages[:50]})
+    return entries
+
+
+def update_versions(names):
+    """{name: (installed, candidate)} as apt sees it from the package lists
+    on disk; packages that are not installed or unknown are left out."""
+    if not names:
+        return {}
+    _, out = run(["apt-cache", "policy"] + names, timeout=60, env={"LC_ALL": "C.UTF-8"})
+    found, current = {}, None
+    for line in out.splitlines():
+        if line[:1] not in (" ", "\t") and line.endswith(":"):
+            current = line[:-1]
+            found[current] = {}
+        elif current and ":" in line:
+            key, value = line.split(":", 1)
+            if key.strip() in ("Installed", "Candidate"):
+                found[current][key.strip()] = value.strip()
+    return {n: (v["Installed"], v["Candidate"]) for n, v in found.items()
+            if n in names and v.get("Installed", "(none)") != "(none)"
+            and v.get("Candidate", "(none)") != "(none)"}
+
+
+def update_pending(entries=None):
+    """Entries with a newer version in the package lists: each entry with
+    "neu": [{"name", "installiert", "verfuegbar"}]. Never raises."""
+    try:
+        entries = update_entries() if entries is None else entries
+        versions = update_versions(union(*[e["pakete"] for e in entries])) if entries else {}
+        result = []
+        for e in entries:
+            newer = []
+            for name in e["pakete"]:
+                have, want = versions.get(name, (None, None))
+                if have and want and have != want and run(
+                        ["dpkg", "--compare-versions", want, "gt", have])[0] == 0:
+                    newer.append({"name": name, "installiert": have, "verfuegbar": want})
+            if newer:
+                result.append(dict(e, neu=newer))
+        return result
+    except (CliError, OSError, ValueError):
+        return []
+
+
+def update_stamp_path():
+    return os.path.join(state_dir(), UPDATE_STAMP)
+
+
+def update_stamp():
+    try:
+        data = read_json(update_stamp_path())
+    except (OSError, ValueError):
+        data = None
+    data = data if isinstance(data, dict) else {}
+    return {k: data.get(k) if isinstance(data.get(k), (int, float)) else 0
+            for k in ("versucht", "erfolg")}
+
+
+def update_due(stamp=None, now=None):
+    """True when the lists of clawbook-apt should be refreshed: the last
+    success is a day old (or lies in the future: clock changed) and the
+    last attempt was not just now."""
+    stamp = update_stamp() if stamp is None else stamp
+    now = time.time() if now is None else now
+    if 0 <= now - stamp["erfolg"] < UPDATE_INTERVAL:
+        return False
+    return not 0 <= now - stamp["versucht"] < UPDATE_RETRY
+
+
+def update_refresh():
+    """Refreshes the package lists of the source clawbook-apt only (the
+    other lists stay as they are). Short limits, no retries, no waiting for
+    locks. Returns None on success, else the reason (German)."""
+    cmd = as_root(["env", "DEBIAN_FRONTEND=noninteractive", "LC_ALL=C.UTF-8",
+                   "apt-get", "-q", "update",
+                   "-o", f"Dir::Etc::sourcelist={UPDATE_SOURCE}",
+                   "-o", "Dir::Etc::sourceparts=-",
+                   "-o", "APT::Get::List-Cleanup=0",
+                   "-o", "Acquire::http::Timeout=8", "-o", "Acquire::https::Timeout=8",
+                   "-o", "Acquire::Retries=0", "-o", "DPkg::Lock::Timeout=0"])
+    rc, out = run(cmd, timeout=UPDATE_TIMEOUT)
+    if rc == 124:
+        return "Die Paketquelle clawbook-apt hat nicht rechtzeitig geantwortet."
+    return apt_update_problem(rc, out)
+
+
+def update_check(force=False):
+    """Refreshes the lists when packages ask for the offer and it is due
+    (force: regardless of the time, e.g. once per start of the container).
+    Quiet; never raises. Returns {"geprueft", "erfolg", "meldung"}."""
+    result = {"geprueft": False, "erfolg": False, "meldung": None}
+    try:
+        if not update_entries():
+            result["meldung"] = "Kein Paket verlangt das Update-Angebot."
+            return result
+        stamp = update_stamp()
+        if not force and not update_due(stamp):
+            result["meldung"] = "Vor Kurzem geprüft."
+            return result
+        if restore_summary()["zustand"] == "laeuft":
+            result["meldung"] = "Die Wiederherstellung der Pakete läuft noch."
+            return result
+        # The attempt first: a second clawbook started meanwhile does not
+        # begin another one.
+        stamp["versucht"] = int(time.time())
+        write_user_file(update_stamp_path(), dump_json(stamp))
+        problem = update_refresh()
+        result.update(geprueft=True, erfolg=problem is None, meldung=problem)
+        if problem is None:
+            stamp["erfolg"] = int(time.time())
+            write_user_file(update_stamp_path(), dump_json(stamp))
+    except (CliError, OSError, ValueError) as e:
+        result["meldung"] = str(e)
+    return result
+
+
+def update_check_background():
+    """Interactive start: begin the daily refresh in a process of its own,
+    without output; the start does not wait for it. Never raises."""
+    try:
+        if not update_entries() or not update_due():
+            return
+        subprocess.Popen([sys.executable, "-I", os.path.abspath(__file__),
+                          "pakete", "aktualisieren", "--pruefen"],
+                         stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                         stderr=subprocess.DEVNULL, start_new_session=True)
+    except (CliError, OSError, ValueError):
+        pass
+
+
+def update_install(opts, pending):
+    """Installs the newer versions of the given pending entries (the user
+    agreed). Returns the list of package names that are current afterwards."""
+    names = union(*[[p["name"] for p in e["neu"]] for e in pending])
+    restore_hint(opts)
+    say(opts, "Paketquellen werden aktualisiert ...")
+    problem = apt_update()[0]
+    if problem:
+        say(opts, f"Warnung: {problem}")
+    # "apt-get install" marks a package as installed on purpose; packages
+    # that came as a dependency keep their mark, so they still go with the
+    # package that brought them.
+    _, out = run(["apt-mark", "showauto"] + names, timeout=60)
+    auto = [n for n in out.split() if n in names]
+    rc = stream(apt_get(["install", "--only-upgrade", "-y"] + names), dict(opts, yes=True))
+    if auto:
+        run(as_root(["apt-mark", "auto"] + auto), timeout=60)
+    if rc != 0:
+        raise CliError("Die Aktualisierung ist fehlgeschlagen oder wurde abgebrochen "
+                       f"(apt-get {rc})." + (f" {problem}" if problem else ""))
+    write_stand()
+    left = {p["name"] for e in update_pending() for p in e["neu"]}
+    return [n for n in names if n not in left]
+
+
+def update_offer(pending):
+    """Interactive start: asks for each entry with a newer version and
+    installs what the user agreed to."""
+    agreed = []
+    for e in pending:
+        print()
+        if ask_yes(f"Für {e['titel']} gibt es eine neue Version. Jetzt aktualisieren?"):
+            agreed.append(e)
+        else:
+            print("Nicht aktualisiert. Später geht es mit: clawbook pakete aktualisieren")
+    if not agreed:
+        return
+    opts = plain()
+    try:
+        done = update_install(opts, agreed)
+        sync_after_change(opts)
+    except CliError as e:
+        print(f"Fehler: {e}")
+        return
+    for e in agreed:
+        if all(p["name"] in done for p in e["neu"]):
+            print(f"{e['titel']} ist jetzt aktuell.")
+        else:
+            print(f"{e['titel']} ließ sich nicht vollständig aktualisieren; "
+                  "noch einmal mit: clawbook pakete aktualisieren")
+
+
+def cmd_pakete_aktualisieren(opts):
+    if opts["pruefen"]:
+        # Background check (interactive start, or by hand): quiet.
+        result = update_check()
+        if opts["json"]:
+            sys.stdout.write(dump_json(result))
+        return 0
+    entries = update_entries()
+    result = {"aktion": "aktualisieren", "warnung": None, "pakete": [], "aktualisiert": [],
+              "agenten": None}
+    if entries:
+        say(opts, "Suche nach neuen Versionen ...")
+        check = update_check(force=True)
+        if check["geprueft"] and not check["erfolg"]:
+            result["warnung"] = check["meldung"]
+            say(opts, f"Warnung: {check['meldung']}")
+    pending = update_pending(entries)
+    result["pakete"] = [dict(p, titel=e["titel"]) for e in pending for p in e["neu"]]
+    if not pending:
+        if opts["json"]:
+            sys.stdout.write(dump_json(result))
+        elif not entries:
+            print("Kein installiertes Paket verlangt Aktualisierungen auf diesem Weg.")
+        else:
+            print("Alles aktuell: " + ", ".join(e["titel"] for e in entries) + ".")
+        return 0
+    for p in result["pakete"]:
+        say(opts, f"  {p['titel']}: {p['name']} {p['installiert']} -> {p['verfuegbar']}")
+    if not opts["yes"]:
+        if opts["json"] or not is_terminal():
+            raise CliError("Ohne Terminal braucht „clawbook pakete aktualisieren“ die "
+                           "Bestätigung --yes.", code=2)
+        if not ask_yes("Jetzt aktualisieren?"):
+            print("Abgebrochen, nichts geändert.")
+            return 1
+    result["aktualisiert"] = update_install(opts, pending)
+    result["agenten"] = sync_after_change(opts)
+    complete = len(result["aktualisiert"]) == len(result["pakete"])
+    if opts["json"]:
+        sys.stdout.write(dump_json(result))
+    elif complete:
+        print("Aktualisiert: " + ", ".join(result["aktualisiert"]) + ".")
+    else:
+        print("Nicht alle Pakete ließen sich aktualisieren (siehe die Ausgabe von apt oben).")
+    return 0 if complete else 1
+
+
 def cmd_pakete(opts, args):
     usage = ("Aufruf: clawbook pakete katalog | add <name...> | remove <name...> | vorladen "
-             "| info <name> [--yes] [--vorladen] [--json]")
+             "| info <name> | aktualisieren [--yes] [--vorladen] [--json]")
     if not args:
         if opts["json"] or not is_terminal():
             raise CliError(usage, code=2)
@@ -1348,6 +1644,8 @@ def cmd_pakete(opts, args):
         return cmd_pakete_vorladen(opts)
     if sub == "info":
         return cmd_pakete_info(opts, rest)
+    if sub == "aktualisieren" and not rest:
+        return cmd_pakete_aktualisieren(opts)
     raise CliError(usage, code=2)
 
 
@@ -1446,12 +1744,15 @@ def restore_running(state):
     except PermissionError:
         pass
     # The number may belong to another process by now (the restore was
-    # killed, e.g. by a hard stop); only a clawbook counts.
+    # killed, e.g. by a hard stop); only a clawbook that restores counts
+    # (not, say, a "clawbook status" that got the same number).
     try:
         with open(f"/proc/{pid}/cmdline", "rb") as f:
-            return b"clawbook" in f.read()
+            words = f.read().split(b"\0")
     except OSError:
         return True
+    return (any(os.path.basename(w) == b"clawbook" for w in words)
+            and b"wiederherstellen" in words)
 
 
 def run_logged(cmd, log, echo):
@@ -1656,6 +1957,13 @@ def cmd_wiederherstellen(opts):
             print(f"Wiederherstellung: {state['zustand']}"
                   + (f" - {state['meldung']}" if state.get("meldung") else ""))
             rc = 0 if state["zustand"] == "fertig" else 1
+        # Once per start: fresh lists of clawbook-apt for the update offer
+        # (only when a package asks for it; quiet and short when offline).
+        check = update_check(force=True)
+        if check["geprueft"]:
+            print("Update-Angebot: Paketlisten "
+                  + ("aktualisiert" if check["erfolg"] else f"nicht aktualisiert ({check['meldung']})"),
+                  flush=True)
         print(sync_summary(agenten_sync_quiet()), flush=True)
         return rc
     state = restore_state()
@@ -1742,16 +2050,16 @@ def github_ssh_ok():
 GITHUB_INTRO = """
 GitHub-Anmeldung
 ----------------
-Du bist in clawbook noch nicht bei GitHub angemeldet. Die Anmeldung brauchst
-du für Git: Damit holst du Kurs-Repositorys und lädst deine Arbeit hoch.
-Der WorkspaceManager (wsm) übernimmt deinen GitHub-Namen aus dieser Anmeldung.
+Sie sind in clawbook noch nicht bei GitHub angemeldet. Die Anmeldung brauchen
+Sie für Git: Damit holen Sie Kurs-Repositorys und laden Ihre Arbeit hoch.
+Der WorkspaceManager (wsm) übernimmt Ihren GitHub-Namen aus dieser Anmeldung.
 
 So läuft es ab (gh spricht Englisch):
-  - gh zeigt einen Code wie ABCD-1234. Drücke Enter, öffne dann
+  - gh zeigt einen Code wie ABCD-1234. Drücken Sie Enter, öffnen Sie dann
     https://github.com/login/device im Browser unter Windows,
-    melde dich bei GitHub an und gib den Code ein.
+    melden Sie sich bei GitHub an und geben Sie den Code ein.
   - Den SSH-Schlüssel dieses Containers hinterlegt clawbook danach
-    selbst bei GitHub; dazu musst du nichts eingeben.
+    selbst bei GitHub; dazu müssen Sie nichts eingeben.
 """
 
 GITHUB_SSH_HINT = """\
@@ -1806,7 +2114,7 @@ def github_login():
         return False
     state = github_state()
     if rc != 0 or not state["angemeldet"]:
-        print("Die GitHub-Anmeldung hat nicht geklappt. Du kannst sie im Menü wiederholen.")
+        print("Die GitHub-Anmeldung hat nicht geklappt. Sie können sie im Menü wiederholen.")
         return False
     run(as_user(["gh", "auth", "setup-git"]), timeout=30)
     github_known_hosts()
@@ -1831,7 +2139,7 @@ def github_offer(for_wsm=False):
         print("  2  Abbrechen – weiter zum Menü (beim nächsten Start frage ich wieder)")
     while True:
         try:
-            choice = input("Deine Wahl [1]: ").strip()
+            choice = input("Ihre Wahl [1]: ").strip()
         except (EOFError, KeyboardInterrupt):
             print()
             return False
@@ -1893,12 +2201,12 @@ def github_before_wsm():
         return 0
     print()
     print("wsm (WorkspaceManager) richtet sich jetzt zum ersten Mal ein und")
-    print("übernimmt dabei deinen GitHub-Namen. Melde dich deshalb zuerst bei GitHub an.")
+    print("übernimmt dabei Ihren GitHub-Namen. Melden Sie sich deshalb zuerst bei GitHub an.")
     if github_offer(for_wsm=True):
         print()
         return 0
     print()
-    print("Ohne GitHub-Anmeldung fragt wsm gleich nach deinem GitHub-Namen und trägt")
+    print("Ohne GitHub-Anmeldung fragt wsm gleich nach Ihrem GitHub-Namen und trägt")
     print("ohne Eingabe „student“ in ~/.workspacemanager.yml ein. Das ist dann falsch")
     print("und muss später von Hand geändert werden.")
     if ask_yes("Trotzdem mit wsm fortfahren?"):
@@ -2962,11 +3270,21 @@ def nlm_restore_profile(profile, old_profile):
     Returns False with a message when the old profile is still aside."""
     shutil.rmtree(profile, ignore_errors=True)
     rest = f"{old_profile}.rest"
+    moved = False
     try:
         if os.path.lexists(profile):
             os.rename(profile, rest)
+            moved = True
         os.rename(old_profile, profile)
     except OSError as e:
+        if moved and not os.path.lexists(profile):
+            # The second step failed: put the rest back, so the state is
+            # the one the message describes (new profile in place, old one
+            # aside) and the next "--neu" starts from it.
+            try:
+                os.rename(rest, profile)
+            except OSError:
+                pass
         print("NotebookLM: Das alte Browserprofil ließ sich nicht zurücklegen, weil im neuen "
               f"Profil noch eine Datei gesperrt ist ({e.strerror or e}).\n"
               f"  Das alte Profil liegt unverändert in: {old_profile}\n"
@@ -3563,17 +3881,24 @@ def mcp_build(agent, e, secrets):
 
 
 def profile_last_used(path):
-    """Time a Chromium profile was last used: the newest of its cookie and
-    preference files. The folder itself is no measure (removing a stale
-    lock at the start of the container changes its time); it only counts
-    when those files are missing."""
+    """Sort key for "used last" among Chromium profiles: (1, newest time of
+    its cookie and preference files), or (0, time of the folder) when it
+    has neither. The folder itself is no measure (removing a stale lock at
+    the start of the container changes its time), so a folder without
+    those files - empty or never used - never wins against a real
+    profile, however new it is."""
     times = []
     for rel in ("Default/Cookies", "Default/Preferences"):
         try:
             times.append(os.path.getmtime(os.path.join(path, rel)))
         except OSError:
             pass
-    return max(times) if times else os.path.getmtime(path)
+    if times:
+        return (1, max(times))
+    try:
+        return (0, os.path.getmtime(path))
+    except OSError:
+        return (0, 0.0)
 
 
 def adopt_playwright_profile(agent, desired, report, hints):
@@ -3598,7 +3923,11 @@ def adopt_playwright_profile(agent, desired, report, hints):
         source = max(old, key=profile_last_used)
         if nlm_profile_procs(source):
             hint = ("Browser-Profil des Playwright-MCP noch nicht übernommen: Das bisherige "
-                    "Profil ist in Benutzung (der nächste Abgleich versucht es wieder).")
+                    "Profil ist in Benutzung. Beenden Sie den Agenten, der den Browser "
+                    "gerade benutzt, und rufen Sie dann „clawbook agenten sync“ auf - "
+                    "bevor Sie in einem Agenten den Browser neu starten. Sonst legt der "
+                    "Agent ein leeres Profil an, und die bisherigen Anmeldungen auf "
+                    "Webseiten kommen dort nicht mehr an.")
             if hint not in hints:
                 hints.append(hint)
             return
@@ -3938,15 +4267,28 @@ def jsonc_remove(text, path):
         return text
     member = members[idx]
     start, end = member["ks"], member["v"]["e"]
+    line_start = text.rfind("\n", 0, start) + 1
+    own_line = not text[line_start:start].strip()
     j = p.ws(end)
     if p.char(j) == ",":
-        line_start = text.rfind("\n", 0, start) + 1
-        if not text[line_start:start].strip():
+        if own_line:
             start = line_start
         end = j + 1
         end += re.match(r"[ \t]*\n?", text[end:]).end()
         return text[:start] + text[end:]
-    start = members[idx - 1]["v"]["e"] if idx > 0 else node["s"] + 1
+    # Last member: it goes with its line, and the comma behind the member
+    # before it. Comments between the two stay where they are.
+    if own_line:
+        start = line_start
+        tail = re.match(r"[ \t]*\n", text[end:])
+        if tail:
+            end += tail.end()
+    elif idx == 0:
+        start = node["s"] + 1
+    if idx > 0:
+        comma = p.ws(members[idx - 1]["v"]["e"])
+        if p.char(comma) == "," and comma < start:
+            return text[:comma] + text[comma + 1:start] + text[end:]
     return text[:start] + text[end:]
 
 
@@ -4968,12 +5310,12 @@ def set_menu_on_login(enabled):
                 rc, out = run(["sudo", "-n", "rm", "-f", path])
                 if rc != 0:
                     raise CliError(f"Kann {path} nicht löschen: {out.strip()}")
-        print("Das Menü öffnet sich wieder, wenn du dich per SSH anmeldest.")
+        print("Das Menü öffnet sich wieder, wenn Sie sich per SSH anmelden.")
     else:
         write_user_file(path, "Menü beim Anmelden per SSH abgeschaltet "
                               "(wieder einschalten: clawbook, Menü).\n")
         print("Das Menü öffnet sich beim Anmelden per SSH nicht mehr.")
-        print("Du öffnest es jederzeit mit: clawbook")
+        print("Sie öffnen es jederzeit mit: clawbook")
 
 
 # --- interactive menu ------------------------------------------------------
@@ -5059,7 +5401,7 @@ def menu_choose_packages(cat, art, heading, hint):
     print("   Enter  zurück")
     while True:
         try:
-            choice = input("Deine Wahl: ").strip().lower()
+            choice = input("Ihre Wahl: ").strip().lower()
             if choice == "d":
                 choice += input("Doku zu welcher Nummer? ").strip()
         except (EOFError, KeyboardInterrupt):
@@ -5083,7 +5425,7 @@ def menu_toggle(p):
     print()
     if p["installiert"]:
         print(f"{p['name']} entfernen. Technikpakete, die sonst niemand braucht, gehen mit;")
-        print("deine Dateien im Home bleiben.")
+        print("Ihre Dateien im Home bleiben.")
         cmd_pakete_remove(plain(), [p["name"]])
     else:
         print(f"{p['name']} hinzufügen ({p['beschreibung']}).")
@@ -5137,6 +5479,13 @@ def interactive():
         cmd = as_user_env([sys.executable, "-I", os.path.abspath(__file__)] + ARGV)
         os.execvp(cmd[0], cmd)
     terminal = is_terminal()
+    # Update offer: look into the package lists beside the GitHub check, so
+    # the start does not get longer; the daily refresh runs detached.
+    pool = concurrent.futures.ThreadPoolExecutor(max_workers=1)
+    updates = pool.submit(update_pending) if terminal else None
+    pool.shutdown(wait=False)
+    if terminal:
+        update_check_background()
     github = github_state() if terminal else {"angemeldet": False, "benutzer": None,
                                               "geprueft": False}
     # GitHub first: without a login git and wsm do not work properly.
@@ -5148,6 +5497,17 @@ def interactive():
             wsm_offer()
         except CliError as e:
             print(f"Fehler: {e}")
+    # Then: newer versions of packages that ask for it (asked every time).
+    if updates is not None:
+        try:
+            pending = updates.result(timeout=60)
+        except (concurrent.futures.TimeoutError, KeyboardInterrupt):
+            pending = []
+        if pending:
+            try:
+                update_offer(pending)
+            except KeyboardInterrupt:
+                print("\nAbgebrochen.")
 
     def menu_github():
         nonlocal github
@@ -5178,7 +5538,7 @@ def interactive():
             login_item=("Menü beim Anmelden per SSH nicht mehr zeigen" if menu_on_login()
                         else "Menü beim Anmelden per SSH wieder zeigen")))
         try:
-            choice = input("Deine Wahl: ").strip()
+            choice = input("Ihre Wahl: ").strip()
         except (EOFError, KeyboardInterrupt):
             print()
             return 0
@@ -5188,7 +5548,7 @@ def interactive():
             return 0
         action = actions.get(choice)
         if action is None:
-            print(f"„{choice}“ gibt es nicht; wähle eine Nummer aus der Liste.")
+            print(f"„{choice}“ gibt es nicht; bitte eine Nummer aus der Liste wählen.")
             continue
         print()
         try:
