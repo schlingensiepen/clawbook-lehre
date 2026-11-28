@@ -9,10 +9,12 @@ Stand: 2026-10-12
 
 Diese Werkzeuge brauchen keinen Zugang bei einem
 Anbieter. Sie sind im Image installiert und
-funktionieren sofort. Zwei davon — Playwright und
-Graphify — melden Sie einmal bei Claude Code an,
-damit der Agent sie benutzen kann; das dauert eine
-Minute und steht hier Schritt für Schritt.
+funktionieren sofort. Damit die Agenten Playwright und
+Graphify auch benutzen können, trägt clawbook sie bei
+allen Agenten ein (Claude Code, Codex, Copilot CLI,
+OpenCode, Antigravity) — Sie müssen dafür nichts tun.
+Wie das geht und wie Sie es prüfen, steht in der
+[Agenten-Ausstattung](../agenten-ausstattung.md).
 
 **Kosten:** keine. (Graphify nutzt für Dokumente das
 Modell Ihres Agenten, also dessen Kontingent.)
@@ -36,24 +38,31 @@ das der Agent wie jeden anderen Befehl aufruft. Es
 belastet den Kontext des Agenten (seinen
 „Arbeitsspeicher" an Text) deutlich weniger als der
 MCP-Server, weil keine großen Werkzeugbeschreibungen
-geladen werden. Claude Code erfährt davon über einen
-**Skill** — eine kurze Anleitung, die Sie einmal
-installieren:
+geladen werden. Die Agenten erfahren davon über einen
+**Skill** — eine kurze Anleitung.
+
+**Das erledigt clawbook:** Es richtet den Skill
+`playwright-cli` bei allen Agenten in Ihrem
+Home-Verzeichnis ein (`~/.claude/skills`,
+`~/.agents/skills`, `~/.gemini/config/skills`); die
+Agenten finden ihn damit in jedem Projekt.
+
+**Falls die Automatik nicht geht** oder Sie den Skill in
+einem einzelnen Projekt haben wollen (im
+Projektordner):
 
 ```bash
-playwright-cli install --skills
+cd ~                       # oder: cd ~/source/<Bereich>/<Projekt>
+PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 playwright-cli install --skills
 ```
 
-Der Befehl legt den Skill im aktuellen Projektordner
-an (unter `.claude/skills/`) und dazu eine kleine
-Einstellungsdatei `.playwright/cli.config.json`, die
-Chromium als Browser einträgt. Führen Sie ihn also in
-dem Projekt aus, in dem der Agent den Browser nutzen
-soll.
+Die Variable davor verhindert, dass der Befehl nebenbei
+einen eigenen Browser aus dem Netz lädt; den brauchen
+Sie nicht (siehe „Welcher Browser“ unten).
 
 Danach reicht es, den Agenten zu bitten: „Öffne mit
 playwright-cli die Seite … und sag mir, was dort
-steht." (Den Agenten dürfen Sie duzen.) Von Hand sieht das so aus:
+steht." Von Hand sieht das so aus:
 
 ```bash
 playwright-cli open https://example.org
@@ -63,8 +72,20 @@ playwright-cli close
 
 **Playwright-MCP** — der MCP-Server, wenn der Agent
 länger auf einer Seite arbeiten soll und den Zustand
-zwischen Schritten halten muss. Für Claude Code
-eintragen:
+zwischen Schritten halten muss.
+
+**Das erledigt clawbook:** Es trägt den Server
+`playwright` bei allen Agenten ein, als
+`playwright-mcp --headless` mit einem eigenen
+Browser-Profil je Agent (`--user-data-dir`). So können
+mehrere Agenten gleichzeitig den Browser benutzen, und
+Anmeldungen auf Webseiten bleiben je Agent erhalten;
+Einzelheiten in der
+[Agenten-Ausstattung](../agenten-ausstattung.md).
+
+**Falls die Automatik nicht geht**, für Claude Code von
+Hand (die anderen Agenten: siehe
+[Agenten-Ausstattung](../agenten-ausstattung.md)):
 
 ```bash
 claude mcp add -s user playwright -- playwright-mcp --headless
@@ -78,10 +99,82 @@ Remote-Desktop nützlich. Dasselbe gilt für
 auf dem Bildschirm des Containers (siehe
 [Installation](../installation.md), Abschnitt 6).
 
-Beide Werkzeuge nähmen von sich aus Google Chrome, das
-im Image fehlt. Die Variable
-`PLAYWRIGHT_MCP_BROWSER=chromium` (im Image gesetzt)
-stellt sie auf das mitgelieferte Chromium um.
+**Welcher Browser:** Im Image gibt es genau einen
+Browser, das Chromium von Debian
+(`/usr/lib/chromium/chromium`). Die Browser, die
+Playwright sonst selbst herunterlädt („Chrome for
+Testing“), sind nicht enthalten: Ihre Lizenz erlaubt es
+nicht, sie in einem Image weiterzugeben. Beide Werkzeuge
+nähmen von sich aus Google Chrome; die Variablen
+`PLAYWRIGHT_MCP_BROWSER=chromium` und
+`PLAYWRIGHT_MCP_EXECUTABLE_PATH=/usr/lib/chromium/chromium`
+(im Image gesetzt) stellen sie auf das Chromium von
+Debian um.
+
+### Playwright in eigenen Skripten
+
+Schreiben Sie selbst ein Skript mit Playwright, findet
+ein schlichtes `chromium.launch()` keinen Browser
+(„Executable doesn't exist … please run playwright
+install“). Geben Sie den Browser des Images an. Die
+Variablen oben gelten nur für `playwright-cli` und den
+MCP-Server, nicht für eigene Skripte.
+
+Node.js (im Projekt: `npm install playwright`):
+
+```js
+const { chromium } = require('playwright');
+
+(async () => {
+  const browser = await chromium.launch({
+    executablePath: '/usr/lib/chromium/chromium',
+  });
+  const page = await browser.newPage();
+  await page.goto('https://example.org');
+  console.log(await page.title());
+  await browser.close();
+})();
+```
+
+Python (im Projekt: `uv add playwright`):
+
+```python
+from playwright.sync_api import sync_playwright
+
+with sync_playwright() as p:
+    browser = p.chromium.launch(executable_path="/usr/lib/chromium/chromium")
+    page = browser.new_page()
+    page.goto("https://example.org")
+    print(page.title())
+    browser.close()
+```
+
+Für Tests mit `@playwright/test` steht die Angabe einmal
+in `playwright.config.js`:
+
+```js
+module.exports = {
+  use: { launchOptions: { executablePath: '/usr/lib/chromium/chromium' } },
+};
+```
+
+Nehmen Sie den Pfad `/usr/lib/chromium/chromium`, nicht
+`/usr/bin/chromium`: Das zweite ist ein Startskript, mit
+dem Playwright nicht zurechtkommt. Ein Fenster sehen Sie
+mit `headless: false` (Python: `headless=False`) auf dem
+Bildschirm des Containers.
+
+Zwei Grenzen: Videoaufnahmen (`recordVideo`) brauchen
+ein Hilfsprogramm, das Playwright zusammen mit seinen
+eigenen Browsern lädt; es fehlt im Image. Und Firefox
+oder WebKit gibt es im Image nicht. Brauchen Sie das,
+können Sie die Browser von Playwright selbst
+nachinstallieren (`npx playwright install chromium`
+bzw. `firefox`, `webkit`). Sie landen dann in Ihrem
+Home-Verzeichnis unter `~/.cache/ms-playwright`; für
+„Chrome for Testing“ gelten die Bedingungen von Google.
+Fehlen danach Systembibliotheken, meldet Playwright,
+welche.
 
 ### Graphify: Wissensgraph aus Code und Dokumenten
 
@@ -89,22 +182,25 @@ Graphify liest ein Projekt (Code, Markdown, PDF) und
 baut daraus einen Graphen aus Begriffen und ihren
 Beziehungen, den der Agent dann befragen kann. Code
 wird lokal zerlegt, ohne Modell; für Dokumente nutzt
-Graphify das Modell des Agenten, in dem es läuft. Für
-Claude Code eintragen:
+Graphify das Modell des Agenten, in dem es läuft.
+
+**Das erledigt clawbook:** Es richtet den Skill
+`graphify` bei allen Agenten ein, für jeden in der
+passenden Fassung. In Claude Code gibt es damit den
+Befehl `/graphify .`, der den Graphen des aktuellen
+Projektordners nach `graphify-out/` schreibt; die
+anderen Agenten bitten Sie einfach darum („Baue mit
+graphify einen Graphen dieses Projekts“).
+
+**Falls die Automatik nicht geht:** von Hand, in einem
+leeren Ordner (manche Fassungen legen zusätzlich
+Dateien im aktuellen Ordner an; `--platform claude`
+hängt außerdem einen Abschnitt an `~/.claude/CLAUDE.md`
+an):
 
 ```bash
-graphify install --platform claude
-```
-
-Danach gibt es in Claude Code den Befehl
-`/graphify .`, der den Graphen des aktuellen
-Projektordners nach `graphify-out/` schreibt. Für
-andere Agenten:
-
-```bash
-graphify install --platform codex
-graphify install --platform opencode
-graphify install --platform antigravity
+cd "$(mktemp -d)"
+graphify install --platform claude    # bzw. agents, antigravity
 ```
 
 Auch ohne Agent, im Projektordner:
@@ -200,7 +296,27 @@ wsm --help     # alle Befehle
 ```
 
 Die Einstellungen liegen in `~/.workspacemanager.yml`;
-der Speicherort `~/source` ist voreingestellt. Eine
+voreingestellt sind Bereiche unter `~/source`, etwa
+`~/source/github` für eigene Projekte, `~/source/samples`
+und `~/source/sandbox`.
+
+**Ältere Konfiguration:** Hat eine frühere Version von
+`wsm` die Datei angelegt, kennt sie nur den einen Ordner
+`~/source`. Das erkennt der Container und fragt einmal —
+im `clawbook`-Menü nach der GitHub-Prüfung oder beim
+nächsten Start von `wsm`: „Ihre
+WorkspaceManager-Konfiguration (~/.workspacemanager.yml)
+ist veraltet … Konfiguration jetzt erneuern? [J/n]".
+Mit Enter wird die alte Datei als
+`~/.workspacemanager.yml.alt-<Datum>` gesichert, und
+`wsm` schreibt seine neue Standard-Konfiguration mit
+Ihrem GitHub-Namen. Ihre Projekte unter `~/source`
+bleiben, wo sie sind; eigene Änderungen aus der alten
+Datei (etwa eine Docling-Adresse) übertragen Sie von
+Hand. Mit `n` bleibt alles, wie es ist, und die Frage
+kommt nicht wieder; später erneuern Sie mit
+`clawbook wsm erneuern`. Die Erneuerung braucht die
+GitHub-Anmeldung. Eine
 tmux-Sitzung, die `wsm` gestartet hat, verlassen Sie mit
 `Strg+B`, dann `D` — sie läuft weiter (siehe
 [Übersicht](README.md), „Wie Sie ein Programm wieder
@@ -228,6 +344,7 @@ zeigt jede Zeile mit Version — `playwright-cli`,
 müssen dabei sein. Außerdem:
 
 ```bash
+clawbook agenten       # playwright, playwright-cli, graphify: überall „ja“
 claude mcp list        # playwright: Connected
 wsm config --validate  # Konfiguration gültig
 ```
@@ -241,25 +358,26 @@ In Claude Code zeigt `/mcp` den Playwright-Server und
 - **`claude mcp list` zeigt `playwright` als „Failed
   to connect"** → Eintrag prüfen mit
   `claude mcp get playwright`: der Befehl muss
-  `playwright-mcp` mit `--headless` sein. Entfernen
-  (`claude mcp remove -s user playwright`) und neu
-  anlegen.
+  `playwright-mcp` mit `--headless` sein. Sonst
+  `clawbook agenten sync` aufrufen; das trägt den
+  Server neu ein.
 - **Der Browser startet nicht („Executable doesn't
   exist", „is not installed" oder „Chromium
-  distribution 'chrome' is not found")** → Chromium für
-  Playwright liegt im Image unter `/opt/ms-playwright`.
-  `env | grep PLAYWRIGHT` prüfen:
-  `PLAYWRIGHT_BROWSERS_PATH` muss `/opt/ms-playwright`
-  sein, `PLAYWRIGHT_MCP_BROWSER` muss `chromium` sein.
-  Fehlt die zweite Variable oder meldet
-  `playwright-cli install --skills` „permission denied"
-  für `/opt/ms-playwright`, ist das Image älter als die
-  Korrektur dieses Fehlers: Image aktualisieren
-  ([Pflege](../pflege.md), Abschnitt 3).
-- **`/graphify` fehlt in Claude Code** →
-  `graphify install --platform claude` noch nicht
-  ausgeführt, oder Claude Code lief dabei noch. Claude
-  Code beenden (`/exit`) und neu starten.
+  distribution 'chrome' is not found")** → Bei
+  `playwright-cli` und dem MCP-Server: `env | grep
+  PLAYWRIGHT` prüfen. `PLAYWRIGHT_MCP_BROWSER` muss
+  `chromium` sein, `PLAYWRIGHT_MCP_EXECUTABLE_PATH` muss
+  `/usr/lib/chromium/chromium` sein. Fehlt eine der
+  beiden, ist das Image älter als diese Anleitung: Image
+  aktualisieren ([Pflege](../pflege.md), Abschnitt 3).
+  Danach `clawbook agenten sync`. In einem eigenen
+  Skript: `executablePath` angeben, siehe „Playwright in
+  eigenen Skripten“.
+- **`/graphify` fehlt in Claude Code** → Claude Code
+  lief schon, als clawbook den Skill eingerichtet hat.
+  Claude Code beenden (`/exit`) und neu starten. Zeigt
+  `clawbook agenten` bei `graphify` kein „ja“:
+  `clawbook agenten sync`.
 - **`graphify .` bricht bei PDFs ab oder fragt nach
   einem Schlüssel** → Für Dokumente braucht Graphify
   ein Modell. Nutzen Sie `/graphify .` innerhalb von
@@ -282,7 +400,8 @@ In Claude Code zeigt `/mcp` den Playwright-Server und
 
 Erst „Typische Fehler" oben, dann `clawbook check`:
 Steht dort `FEHLT`, liegt es am Image — melden. Sonst
-`claude mcp list`, `claude mcp get playwright` und
+`clawbook agenten`, `claude mcp list`,
+`claude mcp get playwright` und
 `wsm config --validate`. Bei `wsm` hilft oft schon ein
 Blick in `~/.workspacemanager.yml` (GitHub-Name,
 Einrückung). Im Kurs melden mit Befehl und

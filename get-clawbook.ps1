@@ -8,13 +8,16 @@
 # again always fetches the newest version.
 #
 # Optional, for tests and power users (set before running the command):
-#   $env:CLAWBOOK_ACTION = 'status'   # start|update|export|import|ssh|status|stop|reset|vscode|vscode-install
+#   $env:CLAWBOOK_ACTION = 'status'   # start|update|export|import|ssh|status|stop|reset|vscode|vscode-install|pakete
+#   $env:CLAWBOOK_KURS   = 'kurs-inf' # VSCodePack for vscode/vscode-install (clawbook = base pack)
 #   $env:CLAWBOOK_IMAGE  = 'ghcr.io/schlingensiepen/clawbook-lehre:v0.4.0-rc.1'
 #   $env:CLAWBOOK_REF    = 'mein-branch'  # branch or tag to load files from (default main)
 # CLAWBOOK_REF stays in the environment of the started script, which builds
 # its own download links (e.g. course descriptions) from it as well. To test
 # a branch, also fetch this file from it:
 #   irm https://raw.githubusercontent.com/schlingensiepen/clawbook-lehre/<ref>/get-clawbook.ps1 | iex
+# A ref other than main is a test: its script goes to clawbook-test.ps1, so
+# clawbook.ps1 and the start menu entries that start it stay as they are.
 
 & {
   $ErrorActionPreference = 'Stop'
@@ -27,10 +30,14 @@
   }
   $base = "https://raw.githubusercontent.com/schlingensiepen/clawbook-lehre/$ref/windows"
   $dir = Join-Path $env:LOCALAPPDATA 'clawbook'
-  $target = Join-Path $dir 'clawbook.ps1'
+  $name = if ($ref -ne 'main') { 'clawbook-test.ps1' } else { 'clawbook.ps1' }
+  $target = Join-Path $dir $name
   New-Item -ItemType Directory -Force -Path $dir | Out-Null
 
-  if ($ref -ne 'main') { Write-Host "clawbook: Testmodus, lade aus $ref" -ForegroundColor Yellow }
+  if ($ref -ne 'main') {
+    Write-Host "clawbook: Testmodus, lade aus $ref" -ForegroundColor Yellow
+    Write-Host "clawbook: Die normale Fassung und ihre Eintr$([char]0xE4)ge im Startmen$([char]0xFC) bleiben unver$([char]0xE4)ndert." -ForegroundColor Yellow
+  }
   Write-Host 'clawbook: lade das Verwaltungs-Skript ...'
   $tmp = "$target.download"
   Invoke-WebRequest -UseBasicParsing -Uri "$base/clawbook.ps1" -OutFile $tmp
@@ -42,5 +49,6 @@
   $params = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $target)
   if ($env:CLAWBOOK_ACTION) { $params += @('-Action', $env:CLAWBOOK_ACTION) }
   if ($env:CLAWBOOK_IMAGE) { $params += @('-Image', $env:CLAWBOOK_IMAGE) }
+  if ($env:CLAWBOOK_KURS) { $params += @('-Kurs', $env:CLAWBOOK_KURS) }
   & $shell @params
 }

@@ -8,8 +8,11 @@
     - Image holen, Container und Home-Volume anlegen und starten
     - SSH-Schlüssel nach Windows holen und SSH für VS Code einrichten
     - das Home sichern (mitnehmen), importieren, zurücksetzen
-    - ein portables VS Code (VSCodePack) bei Microsoft laden, einrichten
-      und mit dem Container verbinden
+    - je Kurs ein portables VS Code (VSCodePack) bei Microsoft laden,
+      einrichten und mit dem Container verbinden
+    - das Menü für Kurse und Technikpakete im Container öffnen
+    - tmux-helper laden und starten (tmux-Sitzungen des Containers als
+      Tabs im Windows Terminal)
 
   Normalerweise startet man es über den Befehl von der Startseite des
   Repositorys; ohne Parameter erscheint ein Menü.
@@ -18,10 +21,17 @@
   (für automatische Tests).
   Umgebungsvariable CLAWBOOK_REF: Branch oder Tag des Repositorys, aus dem
   Dateien geladen werden (Vorgabe main; für Tests).
+  Umgebungsvariable CLAWBOOK_NEWWINDOW=1: setzt das Skript selbst im neuen
+  Fenster nach einem WSL-Update; es öffnet dann kein weiteres.
 
 .PARAMETER Action
   start, update, export, import, ssh, status, stop, reset, vscode,
-  vscode-install - ohne Angabe: Menü.
+  vscode-install, pakete - ohne Angabe: Menü.
+
+.PARAMETER Kurs
+  Kennung eines VSCodePacks für -Action vscode bzw. vscode-install
+  (z. B. kurs-inf; clawbook = Grundpack). Ohne Angabe: vscode fragt bei
+  mehreren Packs nach, vscode-install richtet alle passend zum Container ein.
 
 .PARAMETER Image
   Image, Vorgabe ghcr.io/schlingensiepen/clawbook-lehre:latest
@@ -34,10 +44,12 @@
 [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidUsingPositionalParameters', '')]
 [CmdletBinding()]
 param(
-  [ValidateSet('', 'start', 'update', 'export', 'import', 'ssh', 'status', 'stop', 'reset', 'vscode', 'vscode-install')]
+  [ValidateSet('', 'start', 'update', 'export', 'import', 'ssh', 'status', 'stop', 'reset', 'vscode', 'vscode-install', 'pakete')]
   [string]$Action = '',
   [string]$Image = 'ghcr.io/schlingensiepen/clawbook-lehre:latest',
-  [string]$File = ''
+  [string]$File = '',
+  [ValidatePattern('(?-i)^$|^[a-z0-9][a-z0-9-]{0,63}$')]
+  [string]$Kurs = ''
 )
 
 $ErrorActionPreference = 'Stop'
@@ -64,24 +76,59 @@ $KnownHosts = Join-Path $SshDir 'known_hosts_clawbook'
 $MarkBegin = '# >>> clawbook (verwaltet von clawbook.ps1 - nicht von Hand aendern)'
 $MarkEnd = '# <<< clawbook'
 
-# VSCodePack: portable VS Code per course id. The course
-# description comes from the product repository for now; course packages
-# will provide it from inside the container later.
+# VSCodePack: one portable VS Code per installed course plus the base pack
+# "clawbook". The course description comes from the CLI
+# in the container; the base pack falls back to the product repository.
 $PackRoot = Join-Path $AppDir 'vscode'
+# Former single course id; no longer used and removed on start.
 $CourseFile = Join-Path $AppDir 'kurs.txt'
+# Id of the pack started last (default in the selection of menu [9]).
+$LastPackFile = Join-Path $PackRoot 'zuletzt.txt'
+# One VS Code download per version, shared by all packs of one run.
+$DownloadDir = Join-Path $PackRoot '_download'
+$PackIdPattern = '^[a-z0-9][a-z0-9-]{0,63}$'
 $DefaultCourse = 'clawbook'
 $DefaultFolder = '/home/student/source'
 # Branch or tag for raw downloads (tests); checked in the main part.
 $Ref = if ($env:CLAWBOOK_REF) { "$env:CLAWBOOK_REF".Trim() } else { 'main' }
 $RawBase = "https://raw.githubusercontent.com/schlingensiepen/clawbook-lehre/$Ref"
+# Test mode (another branch or tag): get-clawbook.ps1 keeps that copy of
+# this script in its own file, and the start menu entries stay untouched,
+# so the normal installation keeps starting the normal version.
+$TestMode = ($Ref -ne 'main')
+$ScriptName = if ($TestMode) { 'clawbook-test.ps1' } else { 'clawbook.ps1' }
+$ShortcutHinted = $false
 $CourseWebBase = "$RawBase/windows/vscodepack"
 $VsCodeApi = 'https://update.code.visualstudio.com/api/update/win32-x64-archive/stable/latest'
 $VsCodeLatest = 'https://update.code.visualstudio.com/latest/win32-x64-archive/stable'
-$ShortcutName = 'clawbook VS Code.lnk'
+$ShortcutBase = 'clawbook VS Code'
+$StartMenuDir = Join-Path $env:APPDATA 'Microsoft\Windows\Start Menu\Programs'
+# Longest wait for the package restore in the container (after an update
+# or import) before VS Code starts anyway.
+$RestoreWaitMinutes = 10
+$RestoreWaited = $false
+$PacksSynced = $false
+$LeaveMenu = $false
+
+# tmux-helper (Open-TmuxTabs): opens the tmux sessions of the container as
+# tabs in Windows Terminal. A separate project (Apache-2.0); menu [12]
+# fetches its exe from the GitHub releases on first use, checks it against
+# the published SHA-256 and keeps it with the tag it came from.
+$TmuxHelperDir = Join-Path $AppDir 'tmux-helper'
+$TmuxHelperExe = Join-Path $TmuxHelperDir 'open-tmux-tabs.exe'
+$TmuxHelperTagFile = Join-Path $TmuxHelperDir 'version.txt'
+$TmuxHelperApi = 'https://api.github.com/repos/schlingensiepen/tmux-helper/releases/latest'
+$TmuxHelperReleases = 'https://github.com/schlingensiepen/tmux-helper/releases'
+# Its host list: a JSON list of { ssh_target, display_name, last_used, use_count }.
+$TmuxHelperHosts = Join-Path $env:APPDATA 'Open-TmuxTabs\hosts.json'
 
 # Lowest interface version of the CLI "clawbook" in the container this
 # script uses; older images get the old way and a hint to update.
+# Interface 1 (0.7): status, key show, stand. Interface 2 (0.9): kurse,
+# merged "kurs vscode", pakete, status with wiederherstellung; the course
+# packs need it, older images only get the base pack.
 $MinInterface = 1
+$MinInterfaceCourses = 2
 $OldImageHinted = $false
 
 # Shown whenever the container does not come up in time.
@@ -196,26 +243,107 @@ function Read-YesNo($Prompt, [bool]$DefaultYes) {
   return ($a -match '^[jJyY]')
 }
 
+function Get-Wslc {
+  # Returns the path of wslc or $null. The WSL installer extends the stored
+  # PATH, which only windows opened afterwards see; so this process takes the
+  # missing entries over (ssh and code profit too), and the install folder
+  # counts as well.
+  foreach ($scope in @('Machine', 'User')) {
+    foreach ($entry in ("$([Environment]::GetEnvironmentVariable('Path', $scope))" -split ';')) {
+      $dir = [Environment]::ExpandEnvironmentVariables($entry).Trim().TrimEnd('\')
+      $known = $env:Path -split ';' | ForEach-Object { $_.Trim().TrimEnd('\') }
+      if ($dir -and ($known -notcontains $dir)) { $env:Path = "$env:Path;$dir" }
+    }
+  }
+  $cmd = Get-Command wslc -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
+  if ($cmd) { return $cmd.Source }
+  foreach ($root in @($env:ProgramW6432, $env:ProgramFiles)) {
+    if ($root) {
+      $file = Join-Path $root 'WSL\wslc.exe'
+      if (Test-Path -LiteralPath $file) { return $file }
+    }
+  }
+  return $null
+}
+
+function Get-WslcVersion {
+  $v = (Invoke-Wslc version).Out
+  if ($v -match '(\d+\.\d+\.\d+)') { return [version]$Matches[1] }
+  return [version]'0.0.0'
+}
+
+function Get-ContinueCmd {
+  # Text of a batch file that starts this script again in a new window, with
+  # the same image, branch and action; $null if that is not safe. ASCII only:
+  # cmd.exe would misread other characters, so the path uses %LOCALAPPDATA%.
+  if ($Image -notmatch '^[A-Za-z0-9._/:@-]+\z' -or $Ref -notmatch '^[A-Za-z0-9._/-]+\z') { return $null }
+  $call = '"%SystemRoot%\System32\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -NoExit -ExecutionPolicy Bypass -File "%LOCALAPPDATA%\clawbook\' + $ScriptName + '"'
+  $call += " -Image $Image"
+  if ($Action -and -not $File) { $call += " -Action $Action" }
+  if ($Kurs) { $call += " -Kurs $Kurs" }
+  $lines = @('@echo off', 'set CLAWBOOK_NEWWINDOW=1')
+  if ($TestMode) { $lines += "set CLAWBOOK_REF=$Ref" }
+  return (($lines + $call) -join "`r`n") + "`r`n"
+}
+
+function Open-NewWindow {
+  # Opens the new window through explorer.exe: a window started from here
+  # would inherit the outdated environment of this one. Returns $true if the
+  # start went through. Only once, so a persisting problem cannot chain windows.
+  if ($env:CLAWBOOK_NEWWINDOW -eq '1' -or $env:CLAWBOOK_NOPAUSE -eq '1') { return $false }
+  if (-not (Test-Path -LiteralPath (Join-Path $AppDir $ScriptName))) { return $false }
+  $text = Get-ContinueCmd
+  if (-not $text) { return $false }
+  try {
+    $cmd = Join-Path $AppDir 'weiter.cmd'
+    [IO.File]::WriteAllText($cmd, $text, [Text.Encoding]::ASCII)
+    Start-Process -FilePath 'explorer.exe' -ArgumentList "`"$cmd`""
+    Log "Neues Fenster gestartet: $cmd"
+    return $true
+  } catch {
+    Log "Neues Fenster ging nicht: $_"
+    return $false
+  }
+}
+
+function Exit-NewWindow($Reason) {
+  Say $Reason 'Yellow'
+  if (Open-NewWindow) {
+    Say 'Es wird jetzt ein neues PowerShell-Fenster geöffnet. Machen Sie bitte dort weiter; dieses Fenster können Sie danach schließen.' 'Cyan'
+    Say 'Erscheint kein neues Fenster, öffnen Sie selbst eines und führen Sie dort den Befehl von der Startseite aus.' 'Yellow'
+  } else {
+    Say 'Öffnen Sie ein neues PowerShell-Fenster und führen Sie den Befehl von der Startseite dort erneut aus.' 'Yellow'
+    Say 'Hilft das nicht, melden Sie sich in Windows ab und wieder an und führen Sie den Befehl erneut aus.' 'Yellow'
+    Say 'Bleibt die Meldung, wenden Sie sich an die IT Ihrer Hochschule.' 'Yellow'
+  }
+  Exit-WithError
+}
+
 function Test-Wslc {
-  if (-not (Get-Command wslc -ErrorAction SilentlyContinue)) {
+  $script:WslcPath = Get-Wslc
+  if (-not $WslcPath) {
     $wsl = Get-Command wsl -ErrorAction SilentlyContinue
     $hasWsl = $wsl -and ((Test-NativeOk $wsl.Source @('--version')) -or (Test-NativeOk $wsl.Source @('--status')))
     if (-not $hasWsl) {
       Say 'WSL (Windows-Subsystem für Linux) ist auf diesem Rechner nicht installiert.' 'Yellow'
-      Say 'Installiere es in PowerShell mit:  wsl --install' 'Yellow'
-      Say 'Dafür braucht man unter Umständen Administrator-Rechte. Hast du sie nicht, frag die IT deiner Hochschule.' 'Yellow'
-      Say 'Starte Windows danach neu und führe den Befehl von der Startseite erneut aus.' 'Yellow'
+      Say 'Installieren Sie es in PowerShell mit:  wsl --install' 'Yellow'
+      Say 'Dafür braucht man unter Umständen Administrator-Rechte. Haben Sie die nicht, fragen Sie die IT Ihrer Hochschule.' 'Yellow'
+      Say 'Starten Sie Windows danach neu und führen Sie den Befehl von der Startseite erneut aus.' 'Yellow'
       Exit-WithError
     }
     Say 'WSL ist installiert, aber zu alt: Das Werkzeug wslc (WSL-Container) fehlt noch.' 'Yellow'
     Update-Wsl
+    $script:WslcPath = Get-Wslc
+    if (-not $WslcPath) { Exit-NewWindow 'WSL ist aktualisiert, das neue Werkzeug wslc ist in diesem Fenster aber noch nicht sichtbar.' }
   }
-  $script:WslcPath = (Get-Command wslc).Source
-  $v = (Invoke-Wslc version).Out
-  $ver = if ($v -match '(\d+\.\d+\.\d+)') { [version]$Matches[1] } else { [version]'0.0.0' }
+  $ver = Get-WslcVersion
   if ($ver -lt $MinWslc) {
-    Say "Deine WSL-Version ist zu alt: wslc $ver, nötig ist mindestens $MinWslc." 'Yellow'
+    Say "Ihre WSL-Version ist zu alt: wslc $ver, nötig ist mindestens $MinWslc." 'Yellow'
     Update-Wsl
+    $script:WslcPath = Get-Wslc
+    if (-not $WslcPath) { Exit-NewWindow 'WSL ist aktualisiert, das neue Werkzeug wslc ist in diesem Fenster aber noch nicht sichtbar.' }
+    $ver = Get-WslcVersion
+    if ($ver -lt $MinWslc) { Exit-NewWindow "WSL ist auch nach dem Update noch zu alt (wslc $ver, nötig ist $MinWslc)." }
   }
   if (-not (Get-Command ssh -ErrorAction SilentlyContinue)) {
     Say 'Hinweis: Der OpenSSH-Client (Befehl ssh) fehlt auf diesem Rechner. Ohne ihn klappen ssh clawbook und VS Code nicht.' 'Yellow'
@@ -225,15 +353,20 @@ function Test-Wslc {
 }
 
 function Update-Wsl {
-  # Offers "wsl --update" (works without administrator rights), then ends.
+  # Offers "wsl --update" (works without administrator rights). Returns after
+  # the update so the caller checks again; a refusal ends the script.
   if (Read-YesNo 'Jetzt mit „wsl --update“ aktualisieren? Das geht ohne Administrator-Rechte. [J/n]' $true) {
     $wsl = Get-Command wsl -ErrorAction SilentlyContinue
-    if ($wsl) { $null = Invoke-Visible $wsl.Source @('--update') }
-    Say 'Führe danach den Befehl von der Startseite erneut aus.' 'Yellow'
-  } else {
-    Say 'Aktualisiere WSL selbst mit:  wsl --update   (geht ohne Administrator-Rechte)' 'Yellow'
-    Say 'Führe danach den Befehl von der Startseite erneut aus.' 'Yellow'
+    if (-not $wsl) { Fail 'Der Befehl wsl ist nicht zu finden.' }
+    $code = Invoke-Visible $wsl.Source @('--update')
+    if ($code -ne 0) {
+      Say "wsl --update ist fehlgeschlagen (Code $code). Prüfen Sie die Internetverbindung und versuchen Sie es erneut." 'Yellow'
+      Exit-WithError
+    }
+    return
   }
+  Say 'Aktualisieren Sie WSL selbst mit:  wsl --update   (geht ohne Administrator-Rechte)' 'Yellow'
+  Say 'Öffnen Sie danach ein neues PowerShell-Fenster und führen Sie den Befehl von der Startseite dort erneut aus.' 'Yellow'
   Exit-WithError
 }
 
@@ -411,10 +544,24 @@ function ConvertFrom-CliJson([string]$Text) {
   catch { Log ("JSON nicht lesbar: {0}" -f $_.Exception.Message); return $null }
 }
 
+# All calls of the CLI that the VSCodePacks depend on are in the functions
+# Invoke-ClawbookCli, Get-CliStatus, Get-ContainerCourses,
+# Get-CourseJsonFromContainer, Get-RestoreState and Invoke-ContainerMenu,
+# so a change of the CLI interface stays local.
+function Invoke-ClawbookCli([string[]]$CliArgs) {
+  # Runs "clawbook <args>" as root in the container with UTF-8 output
+  # (course titles); returns @{ Code; Out }.
+  $enc = $null
+  try { $enc = [Console]::OutputEncoding; [Console]::OutputEncoding = $Utf8NoBom } catch { $enc = $null }
+  try { $r = Invoke-Wslc exec $Container clawbook @CliArgs }
+  finally { if ($enc) { try { [Console]::OutputEncoding = $enc } catch { $null = $_ } } }
+  return $r
+}
+
 function Get-CliStatus {
   # "clawbook status --json" of the running container, or $null for an
   # image without the CLI or with an older interface.
-  $r = Invoke-Wslc exec $Container clawbook status --json
+  $r = Invoke-ClawbookCli @('status', '--json')
   if ($r.Code -ne 0) { return $null }
   $s = ConvertFrom-CliJson $r.Out
   if (-not $s -or -not ($s.PSObject.Properties.Name -contains 'schnittstelle')) { return $null }
@@ -426,6 +573,152 @@ function Show-OldImageHint {
   if ($script:OldImageHinted) { return }
   $script:OldImageHinted = $true
   Say 'Hinweis: Das Image im Container ist älter als dieses Skript. Aktualisiere es mit Menüpunkt [2].' 'Yellow'
+}
+
+function Test-WslcAvailable {
+  return [bool](Get-Command $WslcPath -ErrorAction SilentlyContinue)
+}
+
+function ConvertFrom-CliJsonList([string]$Text, [string]$Property) {
+  # A JSON list from wslc output: either a bare array or an object with the
+  # list in $Property. Returns the entries, or $null if nothing readable.
+  if (-not $Text) { return $null }
+  $a = $Text.IndexOf('['); $o = $Text.IndexOf('{')
+  if ($a -ge 0 -and ($o -lt 0 -or $a -lt $o)) {
+    $end = $Text.LastIndexOf(']')
+    if ($end -le $a) { return $null }
+    try { $list = $Text.Substring($a, $end - $a + 1) | ConvertFrom-Json }
+    catch { Log ("JSON nicht lesbar: {0}" -f $_.Exception.Message); return $null }
+    # Windows PowerShell 5.1 returns a JSON array as one object: unroll it.
+    # The comma keeps an empty list from turning into $null.
+    return , @(foreach ($e in $list) { $e })
+  }
+  $obj = ConvertFrom-CliJson $Text
+  if (-not $obj -or -not ($obj.PSObject.Properties.Name -contains $Property)) { return $null }
+  return , @(foreach ($e in $obj.$Property) { $e })
+}
+
+function Get-ContainerCourses {
+  # Courses installed in the container ("clawbook kurse --json"), without
+  # the base pack. Returns @{ Ok; Reason = '', 'stopped' or 'old';
+  # Courses = @(@{ Id; Title }) }.
+  if (-not (Test-WslcAvailable) -or -not (Get-State).Running) { return @{ Ok = $false; Reason = 'stopped'; Courses = @() } }
+  $cli = Get-CliStatus
+  if (-not $cli -or [int]$cli.schnittstelle -lt $MinInterfaceCourses) { return @{ Ok = $false; Reason = 'old'; Courses = @() } }
+  $r = Invoke-ClawbookCli @('kurse', '--json')
+  $list = if ($r.Code -eq 0) { ConvertFrom-CliJsonList $r.Out 'kurse' } else { $null }
+  if ($null -eq $list) { return @{ Ok = $false; Reason = 'old'; Courses = @() } }
+  $courses = @(foreach ($e in $list) {
+      $id = "$($e.kennung)"
+      if ($id -cnotmatch $PackIdPattern -or $id -eq $DefaultCourse) { continue }
+      $title = if ($e.titel) { "$($e.titel)" } else { $id }
+      @{ Id = $id; Title = $title }
+    })
+  Log ("Kurse im Container: {0}" -f (($courses | ForEach-Object { $_.Id }) -join ', '))
+  return @{ Ok = $true; Reason = ''; Courses = $courses }
+}
+
+function Get-CourseJsonFromContainer([string]$Id) {
+  # Merged course description ("clawbook kurs vscode <id> --json") as JSON
+  # text; $null if the container does not run or cannot provide it.
+  if (-not (Test-WslcAvailable) -or -not (Get-State).Running -or -not (Get-CliStatus)) { return $null }
+  $r = Invoke-ClawbookCli @('kurs', 'vscode', $Id, '--json')
+  if ($r.Code -ne 0) { return $null }
+  $start = $r.Out.IndexOf('{'); $end = $r.Out.LastIndexOf('}')
+  if ($start -lt 0 -or $end -le $start) { return $null }
+  return $r.Out.Substring($start, $end - $start + 1)
+}
+
+function Get-RestoreState {
+  # Package restore after an update or import: 'running', 'done', 'failed',
+  # 'unknown' (status not readable, e.g. a wslc hiccup) or '' (no restore
+  # field: older image).
+  $s = Get-CliStatus
+  if (-not $s) { return 'unknown' }
+  if (-not ($s.PSObject.Properties.Name -contains 'wiederherstellung')) { return '' }
+  $v = "$($s.wiederherstellung)".Trim()
+  # "läuft" may arrive with a broken umlaut, so compare loosely.
+  if ($v -like 'l*uft') { return 'running' }
+  if ($v -eq 'fertig') { return 'done' }
+  if ($v -eq 'fehler') { return 'failed' }
+  return ''
+}
+
+function Test-KeyPressed {
+  # True (and the key consumed) if a key was pressed; never blocks.
+  try {
+    if ([Console]::IsInputRedirected) { return $false }
+    if ([Console]::KeyAvailable) { $null = [Console]::ReadKey($true); return $true }
+  } catch { $null = $_ }
+  return $false
+}
+
+function Clear-KeyBuffer {
+  # Drops keys typed before (e.g. Enter from the menu), so they do not end
+  # the wait at once.
+  try {
+    if ([Console]::IsInputRedirected) { return }
+    while ([Console]::KeyAvailable) { $null = [Console]::ReadKey($true) }
+  } catch { $null = $_ }
+}
+
+function Wait-Restore {
+  # Waits while the container restores its packages, so VS Code does not
+  # start (or a pack is not set up) before they are there. Returns $true
+  # if the restore is not running (any more).
+  if ($script:RestoreWaited) { return ((Get-RestoreState) -ne 'running') }
+  $script:RestoreWaited = $true
+  $state = Get-RestoreState
+  if ($state -eq 'running') {
+    Say ('Im Container werden gerade die Kurse und Technikpakete wiederhergestellt (nach einer Aktualisierung oder einem Import). ' +
+      'Ich warte, bis das fertig ist – höchstens {0} Minuten.' -f $RestoreWaitMinutes) 'Cyan'
+    Say 'Mit einer beliebigen Taste brechen Sie das Warten ab.' 'Cyan'
+    $deadline = (Get-Date).AddMinutes($RestoreWaitMinutes)
+    $aborted = $false
+    Clear-KeyBuffer
+    while ($state -eq 'running' -and (Get-Date) -lt $deadline) {
+      for ($i = 0; $i -lt 10 -and -not $aborted; $i++) {
+        if (Test-KeyPressed) { $aborted = $true } else { Start-Sleep -Milliseconds 500 }
+      }
+      if ($aborted) { break }
+      Write-Host -NoNewline '.'
+      # An unreadable status is no sign of the end: keep waiting.
+      $next = Get-RestoreState
+      if ($next -ne 'unknown') { $state = $next }
+    }
+    Write-Host ''
+    if ($state -eq 'running') {
+      Say ('Die Wiederherstellung läuft im Hintergrund weiter. Es geht trotzdem weiter; bis sie fertig ist, fehlen im Container noch Werkzeuge. ' +
+        'Fehlen danach Erweiterungen in VS Code, richten Sie die VSCodePacks mit Menüpunkt [10] erneut ein.') 'Yellow'
+      return $false
+    }
+    if ($state -eq 'done') { Say 'Die Kurse und Technikpakete sind wiederhergestellt.' 'Green' }
+  }
+  if ($state -eq 'failed') {
+    Say 'Hinweis: Die Wiederherstellung der Kurse und Technikpakete im Container ist fehlgeschlagen. Prüfen Sie sie mit Menüpunkt [11].' 'Yellow'
+  }
+  return $true
+}
+
+function Invoke-ContainerMenu {
+  # Menu [11] and -Action pakete: the menu for courses and technology
+  # packages lives only in the container ("clawbook pakete"); the terminal
+  # is passed through. Afterwards the packs are matched to the courses.
+  if (-not (Get-State).Running) {
+    Say 'Der Container läuft nicht – ich starte ihn zuerst.' 'Yellow'
+    Start-Clawbook
+  }
+  $info = Get-ContainerCourses
+  if (-not $info.Ok) {
+    Show-OldImageHint
+    Say 'Das Menü für Kurse und Technikpakete gibt es erst mit einem neueren Image.' 'Yellow'
+    return
+  }
+  # Start-Process without a new window hands the console (terminal) through.
+  $null = Invoke-Visible $WslcPath @('exec', '-it', $Container, 'clawbook', 'pakete')
+  Write-Host ''
+  $script:PacksSynced = $false
+  Sync-Packs
 }
 
 function Save-Stand {
@@ -487,12 +780,15 @@ function Show-Connect {
   Say '================================================================' 'Green'
   Say ' clawbook läuft. So geht es weiter:' 'Green'
   Say '================================================================' 'Green'
-  Say ' 1. Terminal: Öffne ein neues PowerShell-Fenster und gib ein:'
+  Say ' Dieses Skript ist jetzt beendet. Wählen Sie, womit Sie arbeiten:'
+  Say ''
+  Say ' 1. Terminal: neues PowerShell-Fenster öffnen, dann eingeben:'
   Say '       ssh clawbook'
-  Say ' 2. VS Code: Befehl erneut ausführen, Menüpunkt [9] (richtet beim'
-  Say '    ersten Mal ein eigenes VS Code ein), oder im eigenen VS Code:'
-  Say '    Remote-SSH → clawbook → Ordner /home/student/source'
-  Say '    (dort liegt anfangs das Beispielprojekt samples/primer)'
+  Say ' 2. VS Code: Skript noch einmal starten (hier Pfeiltaste nach oben,'
+  Say '    dann Enter) und Menüpunkt [9] wählen. Beim ersten Mal richtet das'
+  Say '    ein eigenes VS Code ein. Später geht es auch über das Startmenü:'
+  Say '    „clawbook VS Code“.'
+  Say '    Mit eigenem VS Code: Remote-SSH → clawbook → /home/student/source'
   Say " 3. Remotedesktop: mstsc /v:localhost:$RdpPort"
   Say '    Ohne Passwort. Fragt Windows nach dem Zertifikat: „Ja“ wählen.'
   Say ''
@@ -509,6 +805,22 @@ function Get-UsedImage($InspectText) {
   if ($readable.Count -gt 0) { return $readable[0] }
   if ($names.Count -gt 0) { return $names[0] }
   return 'unbekannt'
+}
+
+function ConvertTo-ImageKey([string]$Name) {
+  # Comparable form of an image name: lower case, without a docker.io/ or
+  # library/ prefix; '' for a sha256 id or an unknown name.
+  $n = "$Name".Trim().ToLowerInvariant()
+  if ($n -eq '' -or $n -eq 'unbekannt' -or $n -match '^sha256:') { return '' }
+  return (($n -replace '^docker\.io/', '') -replace '^library/', '')
+}
+
+function Test-ImageSwitch([string]$Wanted, $State) {
+  # Test mode (an image other than :latest) and the existing container has
+  # a readable image name that differs: Enter should switch (menu [2]).
+  if ($Wanted -like '*:latest' -or -not $State.Exists) { return $false }
+  $used = ConvertTo-ImageKey (Get-UsedImage $State.Inspect)
+  return [bool]($used -and $used -ne (ConvertTo-ImageKey $Wanted))
 }
 
 function Show-Status {
@@ -569,7 +881,10 @@ function Export-Home($Target, [switch]$NoRestart) {
   }
   $dir = Split-Path -Parent $Target
   New-Item -ItemType Directory -Force -Path $dir | Out-Null
-  $name = Split-Path -Leaf $Target
+  # tar writes to "<name>.part" next to the target; an existing backup of
+  # that name is only replaced once the new one is complete.
+  $name = (Split-Path -Leaf $Target) + '.part'
+  $part = Join-Path $dir $name
   $wasRunning = $s.Running
   if ($wasRunning) { Save-Stand }
   Stop-Clawbook
@@ -585,9 +900,18 @@ function Export-Home($Target, [switch]$NoRestart) {
   Say ("Sichere das Home (etwa {0:N1} GB) nach {1}." -f ($need / 1GB), $Target) 'Cyan'
   Say $LongWaitHint 'Cyan'
   $r = Invoke-WslcWithDots run --rm -v "${Volume}:/h" -v "${dir}:/out" $HelperImage tar -C /h -cpf "/out/$name" .
-  if ($r.Code -ne 0 -or -not (Test-Path -LiteralPath $Target)) {
-    # Never leave a half-written archive that looks like a valid backup.
-    Remove-Item -Force -LiteralPath $Target -ErrorAction SilentlyContinue
+  $done = ($r.Code -eq 0 -and (Test-Path -LiteralPath $part))
+  if ($done) {
+    try { Move-Item -Force -LiteralPath $part -Destination $Target }
+    catch {
+      Log ("Sicherung umbenennen: {0}" -f $_.Exception.Message)
+      $done = $false
+    }
+  }
+  if (-not $done) {
+    # Never leave a half-written archive; a former backup under the target
+    # name stays as it was.
+    Remove-Item -Force -LiteralPath $part -ErrorAction SilentlyContinue
     Restart-AfterFailure $wasRunning
     Fail 'Die Sicherung ist fehlgeschlagen. Einzelheiten stehen im Protokoll.'
   }
@@ -641,12 +965,16 @@ function Show-BackupStand($Stand) {
       [Globalization.DateTimeStyles]::RoundtripKind).ToLocalTime().ToString('dd.MM.yyyy HH:mm')
   } catch { $null = $_ }
   $build = if ($Stand.build -and $Stand.build.commit) { "$($Stand.build.commit)" } else { 'unbekannt' }
-  $id = if ($Stand.kennung) { "$($Stand.kennung)" } else { 'unbekannt' }
+  # Stand format 2 lists the courses ("kurse"), format 1 one id ("kennung").
+  $courses = @($Stand.kurse | Where-Object { $_ } | ForEach-Object { if ($_.kennung) { "$($_.kennung)" } else { "$_" } })
+  $id = if ($courses.Count -gt 0) { $courses -join ', ' } elseif ($Stand.kennung) { "$($Stand.kennung)" } else { 'unbekannt' }
   $packages = @($Stand.pakete | Where-Object { $_ } | ForEach-Object { '{0} {1}' -f $_.name, $_.version })
   Say 'Stand der Sicherung:'
   Say ("  Datum:    {0}" -f $date)
   Say ("  Build:    {0}" -f $build)
-  Say ("  Kennung:  {0}" -f $id)
+  if ($courses.Count -gt 0) { Say ("  Kurse:    {0}" -f $id) }
+  elseif ($Stand.kennung) { Say ("  Kennung:  {0}" -f $id) }
+  else { Say '  Kurse:    keine' }
   Say ("  Pakete:   {0}" -f $(if ($packages.Count -gt 0) { $packages -join ', ' } else { 'keine' }))
 }
 
@@ -770,18 +1098,6 @@ function Enable-Tls12 {
   } catch { $null = $_ }
 }
 
-function Get-CourseId {
-  # Course id remembered in kurs.txt; "clawbook" means: no course.
-  $id = ''
-  if (Test-Path -LiteralPath $CourseFile) { $id = ([IO.File]::ReadAllText($CourseFile)).Trim() }
-  if ($id -notmatch '^[a-z0-9][a-z0-9-]{0,63}$') { $id = $DefaultCourse }
-  return $id
-}
-
-function Set-CourseId([string]$Id) {
-  [IO.File]::WriteAllText($CourseFile, "$Id`r`n", $Utf8NoBom)
-}
-
 function Get-CourseDir([string]$Id) { return (Join-Path $PackRoot $Id) }
 
 function Get-CourseJsonFromWeb([string]$Id) {
@@ -796,20 +1112,33 @@ function Get-CourseJsonFromWeb([string]$Id) {
 }
 
 # Sources for the course description, tried in order; each returns the JSON
-# text or throws. Later a source reading the course package inside the
-# container (/usr/share/clawbook/kurse/<id>/vscode.json) goes in front.
+# text, $null or throws. The container (installed course packages) comes
+# first; the product repository only knows the base pack.
 $CourseSources = @(
-  @{ Name = 'GitHub'; Get = { param($Id) Get-CourseJsonFromWeb $Id } }
+  @{ Name = 'Container'; Get = { param($Id) Get-CourseJsonFromContainer $Id } },
+  @{ Name = 'GitHub'; Get = { param($Id) if ($Id -eq $DefaultCourse) { Get-CourseJsonFromWeb $Id } } }
 )
 
+function Skip-Course([string]$Id, [string]$Reason) {
+  # A faulty description of the base pack ends the script; a faulty course
+  # is only skipped, so the other packs still get set up.
+  if ($Id -eq $DefaultCourse) { Fail $Reason }
+  Say ('{0} Das VSCodePack „{1}“ wird übersprungen.' -f $Reason, $Id) 'Yellow'
+}
+
 function ConvertFrom-CourseJson([string]$Text, [string]$Id) {
-  # Parses and checks a course description (format 1); returns a hashtable.
+  # Parses and checks a course description (format 1); returns a
+  # hashtable, or $null for a faulty course description (see Skip-Course).
   try { $d = $Text.TrimStart([char]0xFEFF) | ConvertFrom-Json }
-  catch { Fail ('Die Kursbeschreibung für „{0}“ ist fehlerhaft (kein gültiges JSON).' -f $Id) }
+  catch { Skip-Course $Id ('Die Kursbeschreibung für „{0}“ ist fehlerhaft (kein gültiges JSON).' -f $Id); return $null }
   if ("$($d.format)" -ne '1') {
-    Fail ('Die Kursbeschreibung für „{0}“ hat das Format {1}; dieses Skript kennt nur Format 1. Hole dir das neueste Skript mit dem Befehl von der Startseite.' -f $Id, $d.format)
+    Skip-Course $Id ('Die Kursbeschreibung für „{0}“ hat das Format {1}; dieses Skript kennt nur Format 1. Hole dir das neueste Skript mit dem Befehl von der Startseite.' -f $Id, $d.format)
+    return $null
   }
-  if ("$($d.kennung)" -ne $Id) { Fail ('Die Kursbeschreibung passt nicht zur Kennung „{0}“ (sie nennt „{1}“).' -f $Id, $d.kennung) }
+  if ("$($d.kennung)" -ne $Id) {
+    Skip-Course $Id ('Die Kursbeschreibung passt nicht zur Kennung „{0}“ (sie nennt „{1}“).' -f $Id, $d.kennung)
+    return $null
+  }
   $folder = "$($d.ordner)"
   if ($folder -notmatch '^/[A-Za-z0-9._/-]*$') { $folder = $DefaultFolder }
   $win = @(); $cont = @()
@@ -818,7 +1147,8 @@ function ConvertFrom-CourseJson([string]$Text, [string]$Id) {
   # Extension ids end up on a cmd.exe command line: allow only plain ids.
   foreach ($e in @($win + $cont)) {
     if ($e -notmatch '^[A-Za-z0-9][A-Za-z0-9-]*\.[A-Za-z0-9][A-Za-z0-9.-]*(@[A-Za-z0-9.-]+)?$') {
-      Fail ('Die Kursbeschreibung für „{0}“ enthält eine ungültige Erweiterung: {1}' -f $Id, $e)
+      Skip-Course $Id ('Die Kursbeschreibung für „{0}“ enthält eine ungültige Erweiterung: {1}' -f $Id, $e)
+      return $null
     }
   }
   $settings = [ordered]@{}
@@ -843,6 +1173,8 @@ function Read-CourseDescription([string]$Id, [switch]$PreferCache) {
   }
   if ($text) {
     $course = ConvertFrom-CourseJson $text $Id
+    # A faulty description is not kept and does not replace a good copy.
+    if (-not $course) { return $null }
     New-Item -ItemType Directory -Force -Path (Get-CourseDir $Id) | Out-Null
     [IO.File]::WriteAllText($cache, $text, $Utf8NoBom)
     return $course
@@ -899,12 +1231,27 @@ function Get-LatestVsCode([int]$TimeoutSec = 30, [switch]$NoFallback) {
   return $null
 }
 
+function Get-PackProcesses([string]$Id) {
+  # Names of the running programs that use this course's pack folder: started
+  # from it or naming it on their command line (helpers of VS Code do).
+  $dir = (Get-CourseDir $Id).TrimEnd('\') + '\'
+  try {
+    $all = @(Get-CimInstance -ClassName Win32_Process -Property Name, ExecutablePath, CommandLine -OperationTimeoutSec 15 -ErrorAction Stop)
+  } catch {
+    Log ("Prozessliste: {0}" -f $_.Exception.Message)
+    return @(Get-Process -Name Code -ErrorAction SilentlyContinue |
+        Where-Object { $_.Path -and $_.Path.StartsWith($dir, [StringComparison]::OrdinalIgnoreCase) } |
+        ForEach-Object { "$($_.ProcessName).exe" } | Sort-Object -Unique)
+  }
+  return @($all | Where-Object {
+      ($_.ExecutablePath -and $_.ExecutablePath.StartsWith($dir, [StringComparison]::OrdinalIgnoreCase)) -or
+      ($_.CommandLine -and $_.CommandLine.IndexOf($dir, [StringComparison]::OrdinalIgnoreCase) -ge 0)
+    } | ForEach-Object { $_.Name } | Sort-Object -Unique)
+}
+
 function Test-PackRunning([string]$Id) {
-  # True if a Code.exe from this course's pack folder is running.
-  $dir = Get-CourseDir $Id
-  $p = @(Get-Process -Name Code -ErrorAction SilentlyContinue |
-      Where-Object { $_.Path -and $_.Path.StartsWith($dir, [StringComparison]::OrdinalIgnoreCase) })
-  return ($p.Count -gt 0)
+  # True if something from this course's pack folder is running.
+  return (@(Get-PackProcesses $Id).Count -gt 0)
 }
 
 function Save-Download($Url, $Target) {
@@ -935,34 +1282,55 @@ function Test-MicrosoftSignature($File) {
   return ("$($sig.Status)" -eq 'Valid' -and $subject -match '(^|,\s*)O=Microsoft Corporation(,|$)')
 }
 
-function Move-PackData($Target, $Previous) {
+function Move-PackData([string]$Id, $Target, $Previous) {
   # Portable mode: all settings and extensions live in data\. It moves to
-  # the new version; the old version stays as a fallback without it.
+  # the new version; the old version stays as a fallback without it. The move
+  # is one rename, so data\ is whole on either side. Offers to retry while
+  # something holds it; returns $false if the user gives up.
   $newData = Join-Path $Target 'data'
-  if (Test-Path -LiteralPath $newData) { return }
   $oldData = if ($Previous) { Join-Path $Previous 'data' } else { '' }
-  if ($oldData -and (Test-Path -LiteralPath $oldData)) {
-    try { Move-Item -LiteralPath $oldData -Destination $newData }
-    catch {
-      Log ("data verschieben: {0}" -f $_.Exception.Message)
-      Fail "Deine VS-Code-Daten ließen sich nicht übernehmen (läuft VS Code noch?). Sie liegen unverändert in $oldData. Schließe alle VS-Code-Fenster und versuche es dann erneut."
-    }
-    Say 'Deine Erweiterungen und Einstellungen sind in die neue Version umgezogen.'
-  } else {
+  $hasOld = $oldData -and (Test-Path -LiteralPath $oldData)
+  if (Test-Path -LiteralPath $newData) {
+    # An empty data\ must not hide the real one in the older version.
+    if (-not $hasOld -or @(Get-ChildItem -Force -LiteralPath $newData).Count -gt 0) { return $true }
+    Remove-Item -Force -LiteralPath $newData
+  }
+  if (-not $hasOld) {
     New-Item -ItemType Directory -Force -Path $newData | Out-Null
+    return $true
+  }
+  while ($true) {
+    try {
+      Move-Item -LiteralPath $oldData -Destination $newData
+      Say 'Ihre Erweiterungen und Einstellungen sind in die neue Version umgezogen.'
+      return $true
+    } catch {
+      Log ("data verschieben: {0}" -f $_.Exception.Message)
+    }
+    Say 'Ihre VS-Code-Daten lassen sich gerade nicht verschieben: Ein Programm greift noch darauf zu.' 'Yellow'
+    $who = @(Get-PackProcesses $Id)
+    if ($who.Count -gt 0) { Say ("Noch aktiv: {0}" -f ($who -join ', ')) 'Yellow' }
+    else { Say 'Prüfen Sie, ob noch ein VS-Code-Fenster oder ein Explorer-Fenster in diesem Ordner offen ist.' 'Yellow' }
+    if ($env:CLAWBOOK_NOPAUSE -eq '1') { return $false }
+    if (-not (Read-YesNo 'Alles geschlossen? Noch einmal versuchen? [J/n]' $true)) { return $false }
   }
 }
 
 function Remove-OldPacks([string]$Id) {
   # Keeps the newest version and one older as fallback; removes the rest
-  # and leftovers of interrupted runs.
+  # and leftovers of interrupted runs. A folder with data\ always stays: it
+  # may hold the only copy of the settings and extensions.
   $dir = Get-CourseDir $Id
   foreach ($t in @(Get-ChildItem -LiteralPath $dir -Directory | Where-Object { $_.Name -like 'vscode-*.tmp' })) {
     Remove-Item -Recurse -Force -LiteralPath $t.FullName -ErrorAction SilentlyContinue
   }
   $all = @(Get-ChildItem -LiteralPath $dir -Directory | Where-Object { $_.Name -match '^vscode-\d+\.\d+\.\d+$' } |
       Sort-Object { [version]($_.Name -replace '^vscode-', '') } -Descending)
-  foreach ($old in @($all | Select-Object -Skip 2)) {
+  $keep = @($all | Where-Object { Test-Path -LiteralPath (Join-Path $_.FullName 'Code.exe') } |
+      Select-Object -First 2 | ForEach-Object { $_.FullName })
+  foreach ($old in $all) {
+    if ($keep -contains $old.FullName) { continue }
+    if (Test-Path -LiteralPath (Join-Path $old.FullName 'data')) { continue }
     Say "Lösche die alte Version $($old.Name) ..."
     try { Remove-Item -Recurse -Force -LiteralPath $old.FullName }
     catch {
@@ -1170,81 +1538,200 @@ function Set-PackSettings($Pack, $Course) {
   Log "settings.json gesetzt: $(@($values.Keys) -join ', ')"
 }
 
-function Set-PackShortcut($Pack) {
-  # Start menu entry of the current user; no administrator rights needed.
-  # It runs this script with -Action vscode, so the container starts first.
-  # Normal window: questions and error messages stay visible.
+function Get-PackTitle([string]$Id) {
+  # Title from the course description kept next to the pack; the id if none.
+  $cache = Join-Path (Get-CourseDir $Id) 'vscode.json'
+  if (Test-Path -LiteralPath $cache) {
+    try {
+      $d = ([IO.File]::ReadAllText($cache)).TrimStart([char]0xFEFF) | ConvertFrom-Json
+      if ($d.titel) { return "$($d.titel)" }
+    } catch { Log ("Titel aus {0}: {1}" -f $cache, $_.Exception.Message) }
+  }
+  return $Id
+}
+
+function Get-InstalledPacks {
+  # All packs with a usable VS Code: Id, Title, Version and Path of the
+  # newest version; the base pack first.
+  if (-not (Test-Path -LiteralPath $PackRoot)) { return @() }
+  $list = foreach ($d in @(Get-ChildItem -LiteralPath $PackRoot -Directory)) {
+    if ($d.Name -cnotmatch $PackIdPattern) { continue }
+    $v = @(Get-PackVersions $d.Name)
+    if ($v.Count -eq 0) { continue }
+    [pscustomobject]@{ Id = $d.Name; Title = (Get-PackTitle $d.Name); Version = $v[0].Version; Path = $v[0].Path }
+  }
+  return @($list | Sort-Object @{ Expression = { $_.Id -ne $DefaultCourse } }, Id)
+}
+
+function Get-LastPack {
+  # Id of the pack started last, '' if unknown.
   try {
-    $dir = Join-Path $env:APPDATA 'Microsoft\Windows\Start Menu\Programs'
-    New-Item -ItemType Directory -Force -Path $dir | Out-Null
+    if (Test-Path -LiteralPath $LastPackFile) {
+      $id = ([IO.File]::ReadAllText($LastPackFile)).Trim()
+      if ($id -cmatch $PackIdPattern) { return $id }
+    }
+  } catch { $null = $_ }
+  return ''
+}
+
+function Get-ShortcutOwner([string]$Path) {
+  # Pack id a start menu entry of this script starts; entries without -Kurs
+  # (from older versions) belong to the base pack. '' for a foreign entry.
+  try {
+    $a = "$((New-Object -ComObject WScript.Shell).CreateShortcut($Path).Arguments)"
+  } catch { return '' }
+  if ($a -notmatch '-Action\s+vscode(\s|$)') { return '' }
+  if ($a -match '-Kurs\s+"?([a-z0-9][a-z0-9-]*)') { return $Matches[1] }
+  return $DefaultCourse
+}
+
+function Get-ShortcutName([string]$Id, [string]$Title) {
+  # "clawbook VS Code" for the base pack, "clawbook VS Code – <title>"
+  # otherwise; the id is added when another pack already uses that name.
+  if ($Id -eq $DefaultCourse) { return "$ShortcutBase.lnk" }
+  $t = (($Title -replace '[\\/:*?"<>|\x00-\x1f]', ' ') -replace '\s+', ' ').Trim().TrimEnd('.')
+  if (-not $t) { $t = $Id }
+  $name = '{0} – {1}.lnk' -f $ShortcutBase, $t
+  $path = Join-Path $StartMenuDir $name
+  if ((Test-Path -LiteralPath $path) -and (Get-ShortcutOwner $path) -ne $Id) {
+    $name = '{0} – {1} ({2}).lnk' -f $ShortcutBase, $t, $Id
+  }
+  return $name
+}
+
+function Get-PackShortcuts([string]$Id) {
+  # Start menu entries of this script that start the pack $Id.
+  $found = @()
+  if (-not (Test-Path -LiteralPath $StartMenuDir)) { return $found }
+  foreach ($f in @(Get-ChildItem -LiteralPath $StartMenuDir -Filter "$ShortcutBase*.lnk" -ErrorAction SilentlyContinue)) {
+    if ((Get-ShortcutOwner $f.FullName) -eq $Id) { $found += $f.FullName }
+  }
+  return $found
+}
+
+function Set-PackShortcut($Pack, $Course) {
+  # Start menu entry of the current user; no administrator rights needed.
+  # It runs this script with -Action vscode -Kurs <id>, so the container
+  # starts first. Normal window: questions and error messages stay visible.
+  if ($TestMode) {
+    # A test version never creates or changes start menu entries: they
+    # belong to the normal installation and keep starting clawbook.ps1.
+    if (-not $script:ShortcutHinted) {
+      $script:ShortcutHinted = $true
+      Say 'Testmodus: Die Einträge im Startmenü bleiben unverändert und starten weiter die normale Fassung. Starten Sie VS Code hier über Menüpunkt [9].' 'Yellow'
+    }
+    return
+  }
+  $name = Get-ShortcutName $Course.Id $Course.Title
+  try {
+    New-Item -ItemType Directory -Force -Path $StartMenuDir | Out-Null
+    $path = Join-Path $StartMenuDir $name
+    # An entry under a former title of the same pack goes away.
+    foreach ($old in @(Get-PackShortcuts $Course.Id)) {
+      if ($old -ne $path) { Remove-Item -Force -LiteralPath $old -ErrorAction SilentlyContinue }
+    }
     $ps = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
     $script = Join-Path $AppDir 'clawbook.ps1'
-    $sc = (New-Object -ComObject WScript.Shell).CreateShortcut((Join-Path $dir $ShortcutName))
+    $sc = (New-Object -ComObject WScript.Shell).CreateShortcut($path)
     $sc.TargetPath = $ps
-    $sc.Arguments = ConvertTo-ArgumentString @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $script, '-Action', 'vscode')
+    $sc.Arguments = ConvertTo-ArgumentString @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $script, '-Action', 'vscode', '-Kurs', $Course.Id)
     $sc.WorkingDirectory = $AppDir
     $sc.WindowStyle = 1
     $sc.IconLocation = (Join-Path $Pack 'Code.exe') + ',0'
-    $sc.Description = 'clawbook starten und VS Code (VSCodePack) verbinden'
+    $sc.Description = ('clawbook starten und VS Code (VSCodePack) verbinden: {0}' -f $Course.Title)
     $sc.Save()
-    Say 'Verknüpfung „clawbook VS Code“ im Startmenü angelegt. Sie startet zuerst den Container und dann VS Code.' 'Green'
+    Say ('Verknüpfung „{0}“ im Startmenü angelegt. Sie startet zuerst den Container und dann VS Code.' -f ($name -replace '\.lnk$', '')) 'Green'
   } catch {
     Log ("Verknüpfung: {0}" -f $_.Exception.Message)
     Say 'Die Verknüpfung im Startmenü ließ sich nicht anlegen. Starte VS Code dann über Menüpunkt [9].' 'Yellow'
   }
 }
 
-function Install-VsCodePack([switch]$StartFollows) {
-  # Menu [10] and -Action vscode-install. -StartFollows: VS Code starts
-  # right afterwards, so the hint on how to start it is left out.
-  $id = Get-CourseId
-  $course = Read-CourseDescription $id
-  if (-not $course) { Fail ('Die Kursbeschreibung für „{0}“ ließ sich nicht laden. Prüfe deine Internetverbindung und versuche es dann erneut.' -f $id) }
-  Set-CourseId $id
-  Say ("VSCodePack für: {0} (Kennung {1})" -f $course.Title, $id) 'Cyan'
-  $dir = Get-CourseDir $id
+function Clear-VsCodeDownload {
+  if (Test-Path -LiteralPath $DownloadDir) { Remove-Item -Recurse -Force -LiteralPath $DownloadDir -ErrorAction SilentlyContinue }
+}
+
+function Get-VsCodeZip($Latest) {
+  # Downloads the VS Code ZIP once per version into the shared download
+  # folder and checks it; further packs of the same run reuse it. Returns
+  # the path of the checked file.
+  New-Item -ItemType Directory -Force -Path $DownloadDir | Out-Null
+  $zip = Join-Path $DownloadDir ("VSCode-win32-x64-{0}.zip" -f $Latest.Version)
+  foreach ($o in @(Get-ChildItem -LiteralPath $DownloadDir -File | Where-Object { $_.FullName -ne $zip })) {
+    Remove-Item -Force -LiteralPath $o.FullName -ErrorAction SilentlyContinue
+  }
+  if (Test-Path -LiteralPath $zip) {
+    Say ("[1/4] VS Code {0} ist schon heruntergeladen." -f $Latest.Version) 'Cyan'
+  } else {
+    Say ("[1/4] Lade VS Code {0} direkt bei Microsoft (etwa 150 MB)." -f $Latest.Version) 'Cyan'
+    Say 'Das dauert je nach Verbindung ein bis zehn Minuten – bitte nicht abbrechen und das Fenster offen lassen.' 'Cyan'
+    $part = "$zip.part"
+    if (-not (Save-Download $Latest.Url $part) -or -not (Test-Path -LiteralPath $part)) {
+      Remove-Item -Force -LiteralPath $part -ErrorAction SilentlyContinue
+      Fail 'Der Download von VS Code ist fehlgeschlagen. Prüfe deine Internetverbindung und versuche es dann erneut.'
+    }
+    Move-Item -LiteralPath $part -Destination $zip
+  }
+  Say '[2/4] Prüfe die heruntergeladene Datei ...' 'Cyan'
+  if ($Latest.Sha256) {
+    $hash = (Get-FileHash -Algorithm SHA256 -LiteralPath $zip).Hash
+    if ($hash -ne $Latest.Sha256) {
+      Log "SHA-256 erwartet $($Latest.Sha256), erhalten $hash"
+      Remove-Item -Force -LiteralPath $zip -ErrorAction SilentlyContinue
+      Fail 'Die heruntergeladene Datei ist beschädigt (die Prüfsumme stimmt nicht). Ich habe sie gelöscht. Versuche es erneut.'
+    }
+  } else {
+    Log 'Keine Prüfsumme verfügbar (Rückfall-Weg); es bleibt die Signaturprüfung.'
+  }
+  return $zip
+}
+
+function Install-VsCodePack([string]$Id, $Latest = $null, [switch]$StartFollows) {
+  # Sets up or updates the pack $Id. $Latest: VS Code version the caller
+  # looked up (several packs in one run share one download). -StartFollows:
+  # VS Code starts (or more packs follow) right afterwards, so the hint on
+  # how to start it is left out. Returns $true if the pack is ready.
+  $course = Read-CourseDescription $Id
+  if (-not $course) {
+    if ($Id -eq $DefaultCourse) {
+      Fail ('Die Kursbeschreibung für „{0}“ ließ sich nicht laden. Prüfe deine Internetverbindung und versuche es dann erneut.' -f $Id)
+    }
+    Say ('Für den Kurs „{0}“ gibt es keine brauchbare Beschreibung aus dem Container. Dieses VSCodePack wird übersprungen. Ist der Kurs im Container installiert (Menüpunkt [11])?' -f $Id) 'Yellow'
+    return $false
+  }
+  Say ("VSCodePack für: {0} (Kennung {1})" -f $course.Title, $Id) 'Cyan'
+  $dir = Get-CourseDir $Id
   New-Item -ItemType Directory -Force -Path $dir | Out-Null
 
-  Say 'Prüfe bei Microsoft, welche VS-Code-Version die neueste ist ...'
-  $latest = Get-LatestVsCode
-  if (-not $latest) { Fail 'Ich konnte bei Microsoft nicht nachsehen, welche VS-Code-Version die neueste ist. Prüfe deine Internetverbindung und versuche es dann erneut.' }
-  $installed = @(Get-PackVersions $id)
-  $target = Join-Path $dir ("vscode-{0}" -f $latest.Version)
-  $previous = @($installed | Where-Object { $_.Path -ne $target } | Select-Object -First 1)
+  $ownLatest = -not $Latest
+  if ($ownLatest) {
+    Say 'Prüfe bei Microsoft, welche VS-Code-Version die neueste ist ...'
+    $Latest = Get-LatestVsCode
+    if (-not $Latest) { Fail 'Ich konnte bei Microsoft nicht nachsehen, welche VS-Code-Version die neueste ist. Prüfe deine Internetverbindung und versuche es dann erneut.' }
+  }
+  $installed = @(Get-PackVersions $Id)
+  $target = Join-Path $dir ("vscode-{0}" -f $Latest.Version)
+  # The settings come from the newest other version that has them; a run that
+  # failed earlier can have left a newer version without data\.
+  $previous = @($installed | Where-Object { $_.Path -ne $target -and (Test-Path -LiteralPath (Join-Path $_.Path 'data')) } |
+      Select-Object -First 1)
   $prevPath = if ($previous.Count -gt 0) { $previous[0].Path } else { '' }
 
   if (Test-Path -LiteralPath (Join-Path $target 'Code.exe')) {
-    Say ("VS Code {0} ist schon installiert und aktuell. Ich gleiche nur Erweiterungen und Einstellungen ab." -f $latest.Version) 'Green'
+    Say ("VS Code {0} ist schon installiert und aktuell. Ich gleiche nur Erweiterungen und Einstellungen ab." -f $Latest.Version) 'Green'
   } else {
-    if (Test-PackRunning $id) { Fail 'VS Code aus dem VSCodePack läuft noch. Schließe alle VS-Code-Fenster und versuche es dann erneut.' }
-    Remove-OldPacks $id
+    $running = @(Get-PackProcesses $Id)
+    if ($running.Count -gt 0) {
+      Fail ("VS Code aus dem VSCodePack läuft noch ({0}). Schließen Sie alle VS-Code-Fenster und versuchen Sie es dann erneut." -f ($running -join ', '))
+    }
+    Remove-OldPacks $Id
     $free = Get-FreeBytes $dir
     if ($free -ge 0 -and $free -lt 1GB) {
       Fail ("Zu wenig Platz in {0}: VS Code braucht etwa 1 GB, frei sind {1:N1} GB. Schaffe Platz und versuche es dann erneut." -f $dir, ($free / 1GB))
     }
-    $zip = Join-Path $dir ("VSCode-win32-x64-{0}.zip" -f $latest.Version)
     $tmp = "$target.tmp"
-    Remove-Item -Force -LiteralPath $zip -ErrorAction SilentlyContinue
-
-    if ($prevPath) { Say ("Installiert ist VS Code {0}; neu ist {1}." -f $installed[0].Version, $latest.Version) }
-    Say ("[1/4] Lade VS Code {0} direkt bei Microsoft (etwa 150 MB)." -f $latest.Version) 'Cyan'
-    Say 'Das dauert je nach Verbindung ein bis zehn Minuten – bitte nicht abbrechen und das Fenster offen lassen.' 'Cyan'
-    if (-not (Save-Download $latest.Url $zip) -or -not (Test-Path -LiteralPath $zip)) {
-      Remove-Item -Force -LiteralPath $zip -ErrorAction SilentlyContinue
-      Fail 'Der Download von VS Code ist fehlgeschlagen. Prüfe deine Internetverbindung und versuche es dann erneut.'
-    }
-
-    Say '[2/4] Prüfe die heruntergeladene Datei ...' 'Cyan'
-    if ($latest.Sha256) {
-      $hash = (Get-FileHash -Algorithm SHA256 -LiteralPath $zip).Hash
-      if ($hash -ne $latest.Sha256) {
-        Log "SHA-256 erwartet $($latest.Sha256), erhalten $hash"
-        Remove-Item -Force -LiteralPath $zip -ErrorAction SilentlyContinue
-        Fail 'Die heruntergeladene Datei ist beschädigt (die Prüfsumme stimmt nicht). Ich habe sie gelöscht. Versuche es erneut.'
-      }
-    } else {
-      Log 'Keine Prüfsumme verfügbar (Rückfall-Weg); es bleibt die Signaturprüfung.'
-    }
+    if ($prevPath) { Say ("Installiert ist VS Code {0}; neu ist {1}." -f $previous[0].Version, $Latest.Version) }
+    $zip = Get-VsCodeZip $Latest
 
     Say '[3/4] Entpacke VS Code. Das dauert ein bis drei Minuten ...' 'Cyan'
     $prev = $ProgressPreference; $ProgressPreference = 'SilentlyContinue'
@@ -1252,83 +1739,563 @@ function Install-VsCodePack([switch]$StartFollows) {
     catch {
       Log ("Entpacken: {0}" -f $_.Exception.Message)
       Remove-Item -Recurse -Force -LiteralPath $tmp -ErrorAction SilentlyContinue
+      Remove-Item -Force -LiteralPath $zip -ErrorAction SilentlyContinue
       Fail 'Das Entpacken von VS Code ist fehlgeschlagen. Einzelheiten stehen im Protokoll.'
     } finally {
       $ProgressPreference = $prev
-      Remove-Item -Force -LiteralPath $zip -ErrorAction SilentlyContinue
     }
     $exe = Join-Path $tmp 'Code.exe'
     if (-not (Test-Path -LiteralPath $exe) -or -not (Test-MicrosoftSignature $exe)) {
       Remove-Item -Recurse -Force -LiteralPath $tmp -ErrorAction SilentlyContinue
+      Remove-Item -Force -LiteralPath $zip -ErrorAction SilentlyContinue
       Fail 'Code.exe trägt keine gültige Signatur von Microsoft. Ich habe die entpackten Dateien wieder gelöscht. Versuche es später erneut.'
     }
     Rename-Item -LiteralPath $tmp -NewName (Split-Path -Leaf $target)
     Say '[4/4] Richte VS Code ein ...' 'Cyan'
   }
 
-  if (Test-PackRunning $id) {
+  if (-not (Move-PackData $Id $target $prevPath)) {
+    # Without its data the new version must not stay: [9] would start it empty.
+    # A download of this run stays for the next try.
+    if (-not (Test-Path -LiteralPath (Join-Path $target 'data'))) {
+      Remove-Item -Recurse -Force -LiteralPath $target -ErrorAction SilentlyContinue
+    }
+    Fail "Ihre VS-Code-Daten liegen unverändert in $prevPath\data, die alte Version bleibt nutzbar. Schließen Sie alle VS-Code-Fenster und wählen Sie dann noch einmal Menüpunkt [10]."
+  }
+  if (Test-PackRunning $Id) {
     Say 'Hinweis: VS Code aus dem VSCodePack läuft gerade. Neue Einstellungen wirken nach einem Neustart von VS Code.' 'Yellow'
   }
-  Move-PackData $target $prevPath
   $failed = Install-PackExtensions $target $course.Windows
   Set-PackSettings $target $course
-  Remove-OldPacks $id
-  Set-PackShortcut $target
+  Remove-OldPacks $Id
+  Set-PackShortcut $target $course
+  if ($ownLatest) { Clear-VsCodeDownload }
   if ($failed -gt 0) {
     Say 'Nicht alle Erweiterungen ließen sich installieren. Wähle später noch einmal Menüpunkt [10].' 'Yellow'
   }
-  Say ("VSCodePack bereit: VS Code {0} in {1}" -f $latest.Version, $target) 'Green'
+  Say ("VSCodePack bereit: VS Code {0} in {1}" -f $Latest.Version, $target) 'Green'
   if (-not $StartFollows) {
-    Say 'Starten mit Menüpunkt [9] oder über „clawbook VS Code“ im Startmenü.' 'Green'
+    if ($TestMode) { Say 'Starten mit Menüpunkt [9].' 'Green' }
+    else { Say ('Starten mit Menüpunkt [9] oder über „{0}“ im Startmenü.' -f ((Get-ShortcutName $Id $course.Title) -replace '\.lnk$', '')) 'Green' }
+  }
+  return $true
+}
+
+function Remove-Pack([string]$Id) {
+  # Removes a pack completely: all versions, its data (extensions and
+  # settings) and its start menu entry. Returns $true on success.
+  if (Test-PackRunning $Id) {
+    Say 'VS Code aus diesem VSCodePack läuft noch. Schließen Sie alle Fenster dieses VS Code und versuchen Sie es dann erneut.' 'Yellow'
+    return $false
+  }
+  foreach ($l in @(Get-PackShortcuts $Id)) { Remove-Item -Force -LiteralPath $l -ErrorAction SilentlyContinue }
+  try { Remove-Item -Recurse -Force -LiteralPath (Get-CourseDir $Id) }
+  catch {
+    Log ("Pack entfernen {0}: {1}" -f $Id, $_.Exception.Message)
+    Say ('Das VSCodePack „{0}“ ließ sich nicht ganz entfernen. Schließen Sie alle VS-Code-Fenster und versuchen Sie es dann erneut.' -f $Id) 'Yellow'
+    return $false
+  }
+  Say ('Das VSCodePack „{0}“ ist entfernt.' -f $Id) 'Green'
+  return $true
+}
+
+function Remove-OrphanPacks($Courses) {
+  # Offers to remove packs whose course is no longer in the container;
+  # the base pack always stays.
+  $known = @($Courses | ForEach-Object { $_.Id })
+  foreach ($p in @(Get-InstalledPacks)) {
+    if ($p.Id -eq $DefaultCourse -or $known -contains $p.Id) { continue }
+    if (Read-YesNo ('Der Kurs „{0}“ ist im Container nicht mehr installiert. Das VSCodePack entfernen? [j/N]' -f $p.Title) $false) {
+      $null = Remove-Pack $p.Id
+    }
   }
 }
 
-function Start-VsCodePack {
-  # Menu [9] and -Action vscode: container first, then the newest pack.
-  $id = Get-CourseId
+function Install-MissingPacks([string[]]$Ids, [switch]$StartFollows) {
+  # Sets up several packs with one VS Code download; returns the number of
+  # packs that are ready.
+  if ($Ids.Count -eq 0) { return 0 }
+  Say 'Prüfe bei Microsoft, welche VS-Code-Version die neueste ist ...'
+  $latest = Get-LatestVsCode
+  if (-not $latest) { Fail 'Ich konnte bei Microsoft nicht nachsehen, welche VS-Code-Version die neueste ist. Prüfe deine Internetverbindung und versuche es dann erneut.' }
+  $ready = 0
+  foreach ($id in $Ids) {
+    Write-Host ''
+    if (Install-VsCodePack $id $latest -StartFollows:$StartFollows) { $ready++ }
+  }
+  Clear-VsCodeDownload
+  return $ready
+}
+
+function Sync-Packs([switch]$StartFollows) {
+  # Matches the packs to the courses in the container (menu [1], [9], [11]):
+  # offers missing packs and the removal of packs without a course. Runs
+  # once per run of the script.
+  if ($script:PacksSynced) { return }
+  $script:PacksSynced = $true
+  if (-not (Test-WslcAvailable) -or -not (Get-State).Running) { return }
+  if ((Get-RestoreState) -eq 'running') {
+    Say 'Im Container werden gerade die Kurse und Technikpakete wiederhergestellt. Den Abgleich mit den VSCodePacks macht das Skript beim nächsten Start von VS Code (Menüpunkt [9]).' 'Yellow'
+    return
+  }
+  $info = Get-ContainerCourses
+  if (-not $info.Ok) {
+    if ($info.Reason -eq 'old') { Show-OldImageHint }
+    return
+  }
+  $have = @(Get-InstalledPacks | ForEach-Object { $_.Id })
+  $wanted = @(foreach ($c in $info.Courses) {
+      if ($have -contains $c.Id) { continue }
+      $q = 'Im Container ist der Kurs „{0}“ ({1}) installiert, das passende VSCodePack fehlt. Jetzt einrichten? [J/n]' -f $c.Title, $c.Id
+      if (Read-YesNo $q $true) { $c.Id }
+    })
+  $null = Install-MissingPacks $wanted -StartFollows:$StartFollows
+  Sync-PackContents (@($DefaultCourse) + @($info.Courses | ForEach-Object { $_.Id }))
+  Remove-OrphanPacks $info.Courses
+}
+
+function Sync-PackContents([string[]]$Ids) {
+  # Existing packs follow a changed course description (new extensions of
+  # the base pack or of a technology package, settings) without a full
+  # update via menu [10]. Only the container is asked (never the GitHub
+  # fallback) and only for packs whose course it knows. The copy next to
+  # the pack is replaced after the extensions went in, so a failed install
+  # is tried again on the next run.
+  foreach ($p in @(Get-InstalledPacks)) {
+    if ($Ids -notcontains $p.Id) { continue }
+    $cache = Join-Path (Get-CourseDir $p.Id) 'vscode.json'
+    $old = if (Test-Path -LiteralPath $cache) { [IO.File]::ReadAllText($cache) } else { '' }
+    $text = $null
+    try { $text = Get-CourseJsonFromContainer $p.Id }
+    catch { Log ("Kursbeschreibung {0} aus dem Container nicht ladbar: {1}" -f $p.Id, $_.Exception.Message) }
+    if (-not $text -or $text -eq $old) { continue }
+    $course = ConvertFrom-CourseJson $text $p.Id
+    if (-not $course) { continue }
+    Say ('Die Beschreibung des VSCodePacks „{0}“ hat sich geändert; ich gleiche Erweiterungen und Einstellungen ab.' -f $p.Title) 'Cyan'
+    if (Test-PackRunning $p.Id) {
+      Say 'Hinweis: VS Code aus dem VSCodePack läuft gerade. Neue Einstellungen wirken nach einem Neustart von VS Code.' 'Yellow'
+    }
+    $failed = Install-PackExtensions $p.Path $course.Windows
+    Set-PackSettings $p.Path $course
+    if ($failed -gt 0) {
+      Say 'Nicht alle Erweiterungen ließen sich installieren. Ich versuche es beim nächsten Start wieder; sonst hilft Menüpunkt [10].' 'Yellow'
+      continue
+    }
+    [IO.File]::WriteAllText($cache, $text, $Utf8NoBom)
+  }
+}
+
+function Confirm-ContainerForPacks {
+  # Starts an existing, stopped container (the course descriptions come
+  # from it) and waits for a running package restore. Returns the result
+  # of Get-ContainerCourses plus Restored ($false while the restore runs).
+  $info = @{ Ok = $false; Reason = 'stopped'; Courses = @(); Restored = $false }
+  if (-not (Test-WslcAvailable)) { return $info }
+  $s = Get-State
+  if (-not $s.Running) {
+    if (-not $s.Volume) { return $info }
+    Say 'Der Container läuft nicht – ich starte ihn zuerst.' 'Yellow'
+    Start-Clawbook
+  }
+  $restored = Wait-Restore
+  $info = Get-ContainerCourses
+  $info.Restored = $restored
+  return $info
+}
+
+function Install-AllPacks([switch]$StartFollows) {
+  # Menu [10] [1] and -Action vscode-install without -Kurs: the base pack
+  # and one pack per course installed in the container.
+  $info = Confirm-ContainerForPacks
+  if (-not $info.Ok) {
+    if ($info.Reason -eq 'old') { Show-OldImageHint }
+    Say 'Ohne Kursangaben aus dem Container richtet das Skript nur das Grundpack „clawbook“ ein.' 'Yellow'
+  }
+  $ids = @($DefaultCourse) + @($info.Courses | ForEach-Object { $_.Id })
+  $ready = Install-MissingPacks $ids -StartFollows
+  if ($info.Ok -and $info.Restored) { Remove-OrphanPacks $info.Courses }
+  Write-Host ''
+  Say ('{0} von {1} VSCodePacks sind bereit.' -f $ready, $ids.Count) 'Green'
+  if (-not $StartFollows) {
+    if ($TestMode) { Say 'Starten Sie VS Code mit Menüpunkt [9].' 'Green' }
+    else { Say 'Starten Sie VS Code mit Menüpunkt [9] oder über die Einträge „clawbook VS Code …“ im Startmenü.' 'Green' }
+  }
+}
+
+function Select-Pack($Items, [string]$Prompt, [string]$DefaultId = '', [string]$ZeroLabel = 'zurück') {
+  # Numbered choice; items have Id, Title and optionally Note. Returns the
+  # chosen id, '' for 0.
+  Say $Prompt 'Cyan'
+  $def = 0
+  for ($i = 0; $i -lt $Items.Count; $i++) {
+    $note = if ($Items[$i].Note) { " – $($Items[$i].Note)" } else { '' }
+    Say ("  [{0}] {1} ({2}){3}" -f ($i + 1), $Items[$i].Title, $Items[$i].Id, $note)
+    if ($Items[$i].Id -eq $DefaultId) { $def = $i + 1 }
+  }
+  Say "  [0] $ZeroLabel"
+  while ($true) {
+    $a = if ($def) { Read-Host "Auswahl [$def]" } else { Read-Host 'Auswahl' }
+    $a = "$a".Trim()
+    if ($a -eq '' -and $def) { return $Items[$def - 1].Id }
+    if ($a -eq '0') { return '' }
+    if ($a -match '^\d+$' -and [int]$a -ge 1 -and [int]$a -le $Items.Count) { return $Items[[int]$a - 1].Id }
+    Say 'Bitte eine Zahl aus der Liste eingeben.' 'Yellow'
+  }
+}
+
+function Install-OnePack([string]$Id) {
+  # Menu [10] [2] and -Action vscode-install -Kurs <id>. Without $Id the
+  # user chooses among the base pack, the courses in the container and
+  # the packs already there. Returns the id that was set up, '' if none.
+  $info = Confirm-ContainerForPacks
+  if (-not $info.Ok -and $info.Reason -eq 'old') { Show-OldImageHint }
+  if (-not $Id) {
+    $items = New-Object Collections.ArrayList
+    $packs = @(Get-InstalledPacks)
+    $seen = @{}
+    $all = @(@{ Id = $DefaultCourse; Title = (Get-PackTitle $DefaultCourse) }) + @($info.Courses) +
+      @($packs | ForEach-Object { @{ Id = $_.Id; Title = $_.Title } })
+    foreach ($c in $all) {
+      if ($seen.ContainsKey($c.Id)) { continue }
+      $seen[$c.Id] = $true
+      $p = @($packs | Where-Object { $_.Id -eq $c.Id })
+      $note = if ($p.Count -gt 0) { "eingerichtet, VS Code $($p[0].Version)" } else { 'noch nicht eingerichtet' }
+      $title = if ($p.Count -gt 0 -and $p[0].Title -ne $c.Id) { $p[0].Title } else { $c.Title }
+      [void]$items.Add([pscustomobject]@{ Id = $c.Id; Title = $title; Note = $note })
+    }
+    $Id = Select-Pack $items.ToArray() 'Welches VSCodePack möchten Sie einrichten oder aktualisieren?'
+    if (-not $Id) { return '' }
+  }
+  if (Install-VsCodePack $Id -StartFollows) { return $Id }
+  return ''
+}
+
+function Show-PackMenu {
+  # Menu [10]: set up, update or remove VSCodePacks. Sets
+  # $script:LeaveMenu when an action ran; "zurück" returns to the main menu.
+  while ($true) {
+    Write-Host ''
+    Say 'VSCodePacks – was möchten Sie tun?' 'Cyan'
+    Say '  [1] alle passend zum Container einrichten oder aktualisieren (Vorgabe)'
+    Say '  [2] ein einzelnes VSCodePack einrichten oder aktualisieren'
+    Say '  [3] ein VSCodePack entfernen'
+    Say '  [0] zurück'
+    $a = Read-Host 'Auswahl [1]'
+    switch ("$a".Trim()) {
+      { $_ -eq '' -or $_ -eq '1' } {
+        $script:LeaveMenu = $true
+        Install-AllPacks -StartFollows
+        if (Read-YesNo 'VS Code jetzt starten und mit clawbook verbinden? [J/n]' $true) { $script:PacksSynced = $true; Start-VsCodePack }
+        elseif ($TestMode) { Say 'Starten Sie VS Code später mit Menüpunkt [9].' 'Green' }
+        else { Say 'Starten Sie VS Code später mit Menüpunkt [9] oder über die Einträge „clawbook VS Code …“ im Startmenü.' 'Green' }
+        return
+      }
+      '2' {
+        $id = Install-OnePack ''
+        if (-not $id) { continue }
+        $script:LeaveMenu = $true
+        if (Read-YesNo 'VS Code jetzt starten und mit clawbook verbinden? [J/n]' $true) { Start-VsCodePack $id }
+        elseif ($TestMode) { Say 'Starten Sie VS Code später mit Menüpunkt [9].' 'Green' }
+        else { Say ('Starten Sie VS Code später mit Menüpunkt [9] oder über „{0}“ im Startmenü.' -f ((Get-ShortcutName $id (Get-PackTitle $id)) -replace '\.lnk$', '')) 'Green' }
+        return
+      }
+      '3' {
+        $packs = @(Get-InstalledPacks)
+        if ($packs.Count -eq 0) { Say 'Es ist noch kein VSCodePack eingerichtet.' 'Yellow'; continue }
+        $items = @($packs | ForEach-Object { [pscustomobject]@{ Id = $_.Id; Title = $_.Title; Note = "VS Code $($_.Version)" } })
+        $id = Select-Pack $items 'Welches VSCodePack möchten Sie entfernen?'
+        if (-not $id) { continue }
+        $title = Get-PackTitle $id
+        if (Read-YesNo ('Das VSCodePack „{0}“ ({1}) mit seinen Erweiterungen und Einstellungen entfernen? [j/N]' -f $title, $id) $false) {
+          $null = Remove-Pack $id
+        } else { Say 'Abgebrochen.' }
+        continue
+      }
+      '0' { return }
+      default { Say 'Bitte 1, 2, 3 oder 0 eingeben.' 'Yellow' }
+    }
+  }
+}
+
+function Start-VsCodePack([string]$Id = '') {
+  # Menu [9] and -Action vscode [-Kurs <id>]: container first, then the
+  # newest version of the chosen pack. Several packs and no -Kurs: the
+  # user chooses (default: the pack started last).
   if (-not (Get-State).Running) {
     Say 'Der Container läuft nicht – ich starte ihn zuerst.' 'Yellow'
     Start-Clawbook
   } elseif (-not (Test-Path -LiteralPath $KeyFile)) {
     Set-Ssh
   }
-  $packs = @(Get-PackVersions $id)
-  if ($packs.Count -eq 0) {
-    Say 'Das VSCodePack (ein eigenes VS Code für clawbook) ist noch nicht installiert.' 'Yellow'
+  $null = Wait-Restore
+  Sync-Packs -StartFollows
+  $packs = @(Get-InstalledPacks)
+  if (-not $Id) {
+    if ($packs.Count -eq 1) { $Id = $packs[0].Id }
+    elseif ($packs.Count -gt 1) {
+      $Id = Select-Pack $packs 'Welches VS Code möchten Sie starten?' (Get-LastPack) 'abbrechen'
+      if (-not $Id) { Say 'Abgebrochen.'; return }
+    } else { $Id = $DefaultCourse }
+  }
+  if (-not (@($packs | ForEach-Object { $_.Id }) -contains $Id)) {
+    if ($Id -eq $DefaultCourse) {
+      Say 'Das VSCodePack (ein eigenes VS Code für clawbook) ist noch nicht installiert.' 'Yellow'
+    } else {
+      Say ('Das VSCodePack für den Kurs „{0}“ ist noch nicht eingerichtet.' -f $Id) 'Yellow'
+    }
     if (-not (Read-YesNo 'Jetzt installieren? Dafür lädt das Skript VS Code (etwa 150 MB) direkt bei Microsoft. [J/n]' $true)) {
       Say 'Abgebrochen.'
       return
     }
-    Install-VsCodePack -StartFollows
-    $packs = @(Get-PackVersions $id)
-    if ($packs.Count -eq 0) { Fail 'Das VSCodePack ist nach der Installation nicht zu finden.' }
+    if (-not (Install-VsCodePack $Id -StartFollows)) { return }
   }
-  $course = Read-CourseDescription $id -PreferCache
+  $versions = @(Get-PackVersions $Id)
+  if ($versions.Count -eq 0) { Fail 'Das VSCodePack ist nach der Installation nicht zu finden.' }
+  $course = Read-CourseDescription $Id -PreferCache
   $folder = if ($course) { $course.Folder } else { $DefaultFolder }
-  $exe = Join-Path $packs[0].Path 'Code.exe'
+  $title = if ($course) { $course.Title } else { $Id }
+  $exe = Join-Path $versions[0].Path 'Code.exe'
   $argLine = ConvertTo-ArgumentString @('--remote', 'ssh-remote+clawbook', $folder)
-  Say ("Starte VS Code {0} und verbinde es mit clawbook (Ordner {1}) ..." -f $packs[0].Version, $folder) 'Cyan'
+  Say ("Starte VS Code {0} ({1}) und verbinde es mit clawbook (Ordner {2}) ..." -f $versions[0].Version, $title, $folder) 'Cyan'
   Log "$exe $argLine"
-  Start-Process -FilePath $exe -ArgumentList $argLine -WorkingDirectory $packs[0].Path | Out-Null
+  Start-Process -FilePath $exe -ArgumentList $argLine -WorkingDirectory $versions[0].Path | Out-Null
+  try { [IO.File]::WriteAllText($LastPackFile, "$Id`r`n", $Utf8NoBom) } catch { Log ("zuletzt.txt: {0}" -f $_.Exception.Message) }
   Say 'VS Code öffnet sich in einem eigenen Fenster. Beim ersten Verbinden richtet es sich im Container ein; das dauert ein bis zwei Minuten.' 'Green'
 }
 
 function Show-PackStatus {
-  $id = Get-CourseId
-  $packs = @(Get-PackVersions $id)
-  Say ("VSCodePack:         Kennung {0}" -f $id)
-  if ($packs.Count -gt 0) {
-    Say ("VS Code im Pack:    {0} ({1})" -f $packs[0].Version, $packs[0].Path)
+  $packs = @(Get-InstalledPacks)
+  if ($packs.Count -eq 0) {
+    Say 'VSCodePacks:        keine (Menüpunkt [10])'
   } else {
-    Say 'VS Code im Pack:    noch nicht installiert (Menüpunkt [10])'
+    Say 'VSCodePacks:'
+    $w = ($packs | ForEach-Object { $_.Id.Length } | Measure-Object -Maximum).Maximum
+    foreach ($p in $packs) { Say ("  {0}  {1} (VS Code {2})" -f $p.Id.PadRight($w), $p.Title, $p.Version) }
   }
   # Only if Microsoft answers quickly; otherwise the line is left out.
   $latest = Get-LatestVsCode -TimeoutSec 3 -NoFallback
   if ($latest) {
     $hint = ''
-    if ($packs.Count -gt 0 -and [version]$latest.Version -gt $packs[0].Version) { $hint = ' – aktualisieren mit Menüpunkt [10]' }
+    $old = @($packs | Where-Object { [version]$latest.Version -gt $_.Version })
+    if ($old.Count -gt 0) { $hint = ' – aktualisieren mit Menüpunkt [10]' }
     Say ("Neuestes VS Code:  {0}{1}" -f $latest.Version, $hint)
   }
+}
+
+# --- tmux-helper -----------------------------------------------------------
+function ConvertTo-TagVersion([string]$Tag) {
+  # 'v2.0.0' -> [version]2.0.0; $null if the tag is no plain version.
+  if ($Tag -match '^v?(\d+\.\d+(\.\d+){0,2})$') { return [version]$Matches[1] }
+  return $null
+}
+
+function Test-TagNewer([string]$Have, [string]$Latest) {
+  # True if $Latest names a newer release than the stored $Have.
+  if (-not $Latest) { return $false }
+  if (-not $Have) { return $true }
+  $a = ConvertTo-TagVersion $Have
+  $b = ConvertTo-TagVersion $Latest
+  if ($a -and $b) { return ($b -gt $a) }
+  return ($Have -ne $Latest)
+}
+
+function Get-TmuxHelperLatestTag([int]$TimeoutSec = 10) {
+  # Tag of the newest release on GitHub, '' if unreachable. The release
+  # page redirects ".../releases/latest" to ".../releases/tag/<tag>"; that
+  # needs no API call, which matters where many machines share one address
+  # (the unauthenticated API allows few requests per hour and address).
+  Enable-Tls12
+  $loc = ''
+  try {
+    $req = [Net.HttpWebRequest]::Create("$TmuxHelperReleases/latest")
+    $req.Method = 'HEAD'
+    $req.AllowAutoRedirect = $false
+    $req.Timeout = $TimeoutSec * 1000
+    $resp = $req.GetResponse()
+    try { $loc = "$($resp.Headers['Location'])" } finally { $resp.Close() }
+  } catch [Net.WebException] {
+    if ($_.Exception.Response) { $loc = "$($_.Exception.Response.Headers['Location'])" }
+    else { Log ("tmux-helper: Release-Seite nicht erreichbar: {0}" -f $_.Exception.Message) }
+  } catch { Log ("tmux-helper: Release-Seite nicht erreichbar: {0}" -f $_.Exception.Message) }
+  if ($loc -match '/releases/tag/([A-Za-z0-9][A-Za-z0-9._-]*)$') {
+    Log "tmux-helper neueste Version: $($Matches[1]) (Weiterleitung)"
+    return $Matches[1]
+  }
+  Log "tmux-helper: keine Weiterleitung auf ein Release ('$loc'); frage die API"
+  # Fallback: the API.
+  try {
+    $j = Invoke-RestMethod -UseBasicParsing -TimeoutSec $TimeoutSec -Uri $TmuxHelperApi
+    if ("$($j.tag_name)" -match '^[A-Za-z0-9][A-Za-z0-9._-]*$') {
+      Log "tmux-helper neueste Version: $($j.tag_name)"
+      return "$($j.tag_name)"
+    }
+    Log 'tmux-helper: unerwartete Antwort von GitHub'
+  } catch { Log ("tmux-helper: GitHub nicht erreichbar: {0}" -f $_.Exception.Message) }
+  return ''
+}
+
+function Test-Sha256File([string]$File, [string]$ShaFile, [string]$Name) {
+  # Compares the file with a sha256sum-style file: "<sha256>  <name>",
+  # "<sha256> *<name>" or a bare "<sha256>" line. Guards against a broken
+  # or truncated download.
+  $text = ''
+  try { $text = [IO.File]::ReadAllText($ShaFile) } catch { $text = '' }
+  if ($text -notmatch ('(?im)^\s*([0-9a-f]{64})(\s+\*?' + [regex]::Escape($Name) + ')?\s*$')) {
+    Log "tmux-helper: Prüfsummendatei nicht lesbar: $text"
+    return $false
+  }
+  $expected = $Matches[1]
+  $hash = (Get-FileHash -Algorithm SHA256 -LiteralPath $File).Hash
+  if ($hash -ne $expected) { Log "SHA-256 erwartet $expected, erhalten $hash"; return $false }
+  return $true
+}
+
+function Install-TmuxHelper {
+  # Fetches the exe on first use and when GitHub has a newer release;
+  # offline, the stored copy is used. Returns $true if the exe is ready.
+  # An exe without a readable version.txt still counts as a stored copy:
+  # it is replaced when possible and used when not.
+  $exists = Test-Path -LiteralPath $TmuxHelperExe
+  $have = ''
+  if ($exists -and (Test-Path -LiteralPath $TmuxHelperTagFile)) {
+    try { $have = ([IO.File]::ReadAllText($TmuxHelperTagFile)).Trim() } catch { $have = '' }
+  }
+  $stored = if ($have) { "die vorhandene Fassung $have" } else { 'die vorhandene Fassung' }
+  $latest = Get-TmuxHelperLatestTag
+  if ($have -and -not (Test-TagNewer $have $latest)) { Log "tmux-helper $have ist aktuell"; return $true }
+  if (-not $latest) {
+    if ($have) { Say "GitHub ist gerade nicht erreichbar; ich nehme den gespeicherten tmux-helper $have." 'Yellow'; return $true }
+    # The download link may answer although the tag could not be read.
+    $latest = 'latest'
+  }
+  # A running exe cannot be replaced: keep it and update on a later start.
+  $newer = if ($latest -eq 'latest') { 'Die neueste Fassung' } else { "Die neue Fassung $latest" }
+  $runningHint = "tmux-helper läuft gerade; ich nehme deshalb weiter $stored. $newer kommt beim nächsten Start über Menüpunkt [12], nachdem Sie tmux-helper geschlossen haben."
+  if ($exists -and (Test-TmuxHelperRunning)) { Say $runningHint 'Yellow'; return $true }
+  $base = if ($latest -eq 'latest') { "$TmuxHelperReleases/latest/download" } else { "$TmuxHelperReleases/download/$latest" }
+  New-Item -ItemType Directory -Force -Path $TmuxHelperDir | Out-Null
+  $name = Split-Path -Leaf $TmuxHelperExe
+  $part = "$TmuxHelperExe.part"
+  $sha = "$TmuxHelperExe.sha256"
+  $label = if ($latest -eq 'latest') { '' } else { " $latest" }
+  if ($have) { Say ("Lade tmux-helper{0} von GitHub (bisher {1}, etwa 15 MB) ..." -f $label, $have) 'Cyan' }
+  else { Say ("Lade tmux-helper{0} von GitHub (etwa 15 MB, nur beim ersten Mal) ..." -f $label) 'Cyan' }
+  $ok = (Save-Download "$base/$name.sha256" $sha) -and (Save-Download "$base/$name" $part) -and (Test-Path -LiteralPath $part)
+  if (-not $ok) {
+    Remove-Item -Force -LiteralPath $part, $sha -ErrorAction SilentlyContinue
+    if ($exists) { Say "Der Download hat nicht geklappt; ich nehme $stored von tmux-helper." 'Yellow'; return $true }
+    Say 'Der Download von tmux-helper ist fehlgeschlagen. Prüfen Sie die Internetverbindung und versuchen Sie es dann erneut.' 'Yellow'
+    return $false
+  }
+  Say 'Prüfe die heruntergeladene Datei ...'
+  if (-not (Test-Sha256File $part $sha $name)) {
+    # Only the fresh download goes; a copy that worked before stays.
+    Remove-Item -Force -LiteralPath $part, $sha -ErrorAction SilentlyContinue
+    Say 'Die heruntergeladene Datei von tmux-helper ist unvollständig oder beschädigt (die Prüfsumme stimmt nicht). Ich habe sie gelöscht; versuchen Sie es später noch einmal mit Menüpunkt [12].' 'Yellow'
+    if ($exists) { Say "Die gespeicherte Fassung bleibt erhalten." 'Yellow' }
+    return $false
+  }
+  Remove-Item -Force -LiteralPath $sha -ErrorAction SilentlyContinue
+  # Started during the download, or still locked: the stored copy stays.
+  $replaced = $false
+  if (-not ($exists -and (Test-TmuxHelperRunning))) {
+    try { Move-Item -Force -LiteralPath $part -Destination $TmuxHelperExe; $replaced = $true }
+    catch { Log ("tmux-helper ersetzen: {0}" -f $_.Exception.Message) }
+  }
+  if (-not $replaced) {
+    Remove-Item -Force -LiteralPath $part -ErrorAction SilentlyContinue
+    if ($exists) {
+      Say "Die Datei von tmux-helper ließ sich nicht ersetzen (sie ist vermutlich noch in Benutzung); ich nehme weiter $stored. $newer kommt beim nächsten Start über Menüpunkt [12]." 'Yellow'
+      return $true
+    }
+    Say "tmux-helper ließ sich nicht in $TmuxHelperDir ablegen. Einzelheiten stehen im Protokoll." 'Yellow'
+    return $false
+  }
+  [IO.File]::WriteAllText($TmuxHelperTagFile, "$latest`r`n", $Utf8NoBom)
+  $label = if ($latest -eq 'latest') { '(neueste Fassung)' } else { $latest }
+  Say "tmux-helper $label liegt in $TmuxHelperDir" 'Green'
+  return $true
+}
+
+function Test-TmuxHelperRunning {
+  return (@(Get-Process -Name 'open-tmux-tabs' -ErrorAction SilentlyContinue).Count -gt 0)
+}
+
+function Add-TmuxHelperHost {
+  # Enters the SSH alias "clawbook" into tmux-helper's host list the way
+  # its own "new host" does (display name user@alias, last_used "",
+  # use_count 0); other entries stay as they are. Not while tmux-helper
+  # runs (it writes the file itself), and never a half-written file: the
+  # new text lands in a temp file that replaces the old one. The first
+  # change keeps a copy hosts.json.bak. If the list is unreadable, the user
+  # adds the host in tmux-helper with the key n.
+  $hint = 'Fügen Sie den Host dann in tmux-helper selbst hinzu: Taste n, Eingabe clawbook.'
+  $list = @()
+  $hasFile = Test-Path -LiteralPath $TmuxHelperHosts
+  if ($hasFile) {
+    try {
+      $text = ([IO.File]::ReadAllText($TmuxHelperHosts)).TrimStart([char]0xFEFF).Trim()
+      if ($text -ne '') {
+        if (-not $text.StartsWith('[')) { throw 'keine Liste' }
+        $list = @(foreach ($e in (ConvertFrom-Json -InputObject $text)) { $e })
+      }
+    } catch {
+      Log ("tmux-helper hosts.json nicht lesbar: {0}" -f $_.Exception.Message)
+      Say "Hinweis: Die Host-Liste von tmux-helper ($TmuxHelperHosts) ist nicht lesbar. $hint" 'Yellow'
+      return
+    }
+  }
+  if (@($list | Where-Object { "$($_.ssh_target)" -eq $Container }).Count -gt 0) { return }
+  if (Test-TmuxHelperRunning) {
+    Say "Hinweis: tmux-helper läuft schon; solange ändere ich seine Host-Liste nicht. Beenden Sie es vorher, oder: $hint" 'Yellow'
+    return
+  }
+  $list += [pscustomobject]@{ ssh_target = $Container; display_name = "student@$Container"; last_used = ''; use_count = 0 }
+  $dir = Split-Path -Parent $TmuxHelperHosts
+  $tmp = Join-Path $dir ('hosts.json.{0}.tmp' -f $PID)
+  try {
+    New-Item -ItemType Directory -Force -Path $dir | Out-Null
+    $bak = "$TmuxHelperHosts.bak"
+    if ($hasFile -and -not (Test-Path -LiteralPath $bak)) { Copy-Item -LiteralPath $TmuxHelperHosts -Destination $bak }
+    [IO.File]::WriteAllText($tmp, (ConvertTo-Json -InputObject @($list) -Depth 5), $Utf8NoBom)
+    Move-Item -Force -LiteralPath $tmp -Destination $TmuxHelperHosts
+    Say "Host 'clawbook' in die Host-Liste von tmux-helper eingetragen."
+  } catch {
+    Remove-Item -Force -LiteralPath $tmp -ErrorAction SilentlyContinue
+    Log ("tmux-helper hosts.json schreiben: {0}" -f $_.Exception.Message)
+    Say "Hinweis: Die Host-Liste von tmux-helper ließ sich nicht schreiben. $hint" 'Yellow'
+  }
+}
+
+function Test-SshAlias {
+  # True if the key and the host entry "clawbook" of this script are there.
+  if (-not (Test-Path -LiteralPath $KeyFile) -or -not (Test-Path -LiteralPath $SshConfig)) { return $false }
+  return ([IO.File]::ReadAllText($SshConfig) -match ('(?m)^Host ' + $Container + '\s*$'))
+}
+
+function Start-TmuxHelper {
+  # Menu [12]: container first (the sessions live there), then tmux-helper
+  # in its own window; this script does not wait for it. The question
+  # about a missing Windows Terminal comes before anything is started or
+  # downloaded.
+  if (-not (Get-Command wt.exe -ErrorAction SilentlyContinue)) {
+    Say 'Windows Terminal (wt.exe) fehlt auf diesem Rechner. tmux-helper braucht es, um die Sitzungen als Tabs zu öffnen; ohne Windows Terminal zeigt es die Sitzungen nur an.' 'Yellow'
+    Say 'Installieren Sie es aus dem Microsoft Store (https://aka.ms/terminal) oder mit:  winget install Microsoft.WindowsTerminal' 'Yellow'
+    Say 'Je nach Rechner braucht das Administrator-Rechte; auf Poolrechnern fragen Sie die IT Ihrer Hochschule.' 'Yellow'
+    if (-not (Read-YesNo 'tmux-helper trotzdem laden und starten? [j/N]' $false)) { Say 'Abgebrochen.'; return }
+  }
+  if (-not (Get-State).Running) {
+    Say 'Der Container läuft nicht – ich starte ihn zuerst.' 'Yellow'
+    Start-Clawbook
+  } elseif (-not (Test-SshAlias)) {
+    Set-Ssh
+  }
+  if (-not (Install-TmuxHelper)) { return }
+  Add-TmuxHelperHost
+  Log "Starte $TmuxHelperExe"
+  try { Start-Process -FilePath $TmuxHelperExe -WorkingDirectory $TmuxHelperDir | Out-Null }
+  catch { Log ("tmux-helper starten: {0}" -f $_.Exception.Message); Fail 'tmux-helper ließ sich nicht starten. Einzelheiten stehen im Protokoll.' }
+  Say "tmux-helper öffnet sich in einem eigenen Fenster. Wählen Sie dort den Host 'clawbook'; Enter öffnet seine tmux-Sitzungen als Tabs im Windows Terminal." 'Green'
 }
 
 function Show-Menu {
@@ -1351,22 +2318,36 @@ function Show-Menu {
     } else {
       $state = if ($s.Running) { 'läuft' } elseif ($s.Exists) { 'angehalten' } else { 'noch nicht angelegt' }
       Say "  (Container: $state)"
-      Say '  [1] starten und verbinden (Vorgabe)'
-      if ($Image -like '*:latest') { Say '  [2] auf das neueste Image aktualisieren' }
-      else { Say ("  [2] auf das Image {0} wechseln (Testmodus)" -f ($Image -replace '^.*:', '')) }
+      # Test mode (an image other than :latest): while the container still
+      # has another image, Enter switches to the requested one.
+      $testMode = $Image -notlike '*:latest'
+      $switch = Test-ImageSwitch $Image $s
+      $newTag = $Image -replace '^.*:', ''
+      if ($switch) {
+        $verb = if ($s.Running) { 'läuft noch mit' } else { 'ist noch angelegt mit' }
+        Say ("  Der Container {0} {1}; mit Enter wechseln Sie auf {2}." -f $verb, ((Get-UsedImage $s.Inspect) -replace '^.*:', ''), $newTag) 'Yellow'
+      } elseif ($testMode -and $s.Exists -and -not (ConvertTo-ImageKey (Get-UsedImage $s.Inspect))) {
+        Say ("  Welches Image der Container hat, ist nicht lesbar; mit [2] wechseln Sie auf {0}." -f $newTag)
+      }
+      $default = if ($switch) { '2' } else { '1' }
+      Say ("  [1] starten und verbinden{0}" -f $(if ($switch) { '' } else { ' (Vorgabe)' }))
+      if (-not $testMode) { Say '  [2] auf das neueste Image aktualisieren' }
+      else { Say ("  [2] auf das Image {0} wechseln (Testmodus){1}" -f ($Image -replace '^.*:', ''), $(if ($switch) { ' (Vorgabe)' } else { '' })) }
       Say '  [3] mitnehmen: Home als Sicherung speichern'
       Say '  [4] aus einer Sicherung importieren'
       Say '  [5] SSH für VS Code neu einrichten'
       Say '  [6] Status anzeigen'
       Say '  [7] anhalten'
       Say '  [8] zurücksetzen (Home neu, vorher Sicherung)'
-      Say '  [9] VS Code starten und verbinden (VSCodePack)'
-      Say ' [10] VSCodePack installieren oder aktualisieren'
+      Say '  [9] VS Code starten'
+      Say ' [10] VSCodePacks einrichten'
+      Say ' [11] Kurse und Technikpakete'
+      Say ' [12] tmux-helper starten (tmux-Sitzungen als Tabs)'
       Say '  [0] beenden'
-      $a = Read-Host 'Auswahl [1]'
+      $a = Read-Host "Auswahl [$default]"
+      if ("$a".Trim() -eq '') { $a = $default }
       switch ($a) {
-        '' { Start-Clawbook; return }
-        '1' { Start-Clawbook; return }
+        '1' { Start-Clawbook; Sync-Packs; return }
         '2' { Update-Clawbook; return }
         '3' { $null = Export-Home ''; return }
         '4' { Import-Home ''; return }
@@ -1376,10 +2357,12 @@ function Show-Menu {
         '8' { Reset-Clawbook; return }
         '9' { Start-VsCodePack; return }
         '10' {
-          Install-VsCodePack
-          if (Read-YesNo 'VS Code jetzt starten und mit clawbook verbinden? [J/n]' $true) { Start-VsCodePack }
-          return
+          $script:LeaveMenu = $false
+          Show-PackMenu
+          if ($script:LeaveMenu) { return }
         }
+        '11' { Invoke-ContainerMenu; return }
+        '12' { Start-TmuxHelper; return }
         '0' { return }
         default { Say 'Bitte eine Zahl aus dem Menü eingeben.' 'Yellow' }
       }
@@ -1391,9 +2374,15 @@ function Show-Menu {
 Log "=== clawbook.ps1 Action='$Action' Image='$Image' Ref='$Ref'"
 if ($Ref -notmatch '^[A-Za-z0-9._/-]+$') { Fail "CLAWBOOK_REF enthält unzulässige Zeichen: $Ref" }
 Say "Protokoll: $LogFile" 'DarkGray'
+# The former single course id is replaced by one pack per course.
+if (Test-Path -LiteralPath $CourseFile) {
+  Log 'kurs.txt wird nicht mehr gebraucht und entfernt'
+  Remove-Item -Force -LiteralPath $CourseFile -ErrorAction SilentlyContinue
+}
 try {
-  # Installing the VSCodePack needs neither WSL nor the container.
+  # Installing a VSCodePack works without WSL (then only the base pack).
   if ($Action -ne 'vscode-install') { Test-Wslc }
+  else { $found = Get-Wslc; if ($found) { $script:WslcPath = $found } }
   switch ($Action) {
     'start' { Start-Clawbook }
     'update' { Update-Clawbook }
@@ -1403,8 +2392,9 @@ try {
     'status' { Show-Status }
     'stop' { Stop-Clawbook }
     'reset' { Reset-Clawbook }
-    'vscode' { Start-VsCodePack }
-    'vscode-install' { Install-VsCodePack }
+    'vscode' { Start-VsCodePack $Kurs }
+    'vscode-install' { if ($Kurs) { $null = Install-OnePack $Kurs } else { Install-AllPacks } }
+    'pakete' { Invoke-ContainerMenu }
     default { Show-Menu }
   }
 } catch {

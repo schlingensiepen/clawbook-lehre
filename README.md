@@ -25,24 +25,31 @@ ein Menü: beim ersten Mal „neu einrichten", danach
 „starten", „aktualisieren", „mitnehmen" und mehr.
 Voraussetzung ist WSL ab Version 3.0.1 (`wsl --version`
 zeigt sie, `wsl --update` aktualisiert ohne
-Administrator-Rechte). Was dann passiert und wie du dich
-verbindest, steht in der [Installation](docs/installation.md).
+Administrator-Rechte). Was dann passiert und wie Sie sich
+verbinden, steht in der [Installation](docs/installation.md).
 
-> **Studierst du an der TH Ingolstadt?** In den CIP-Pools
-> sind WSL und WSLC bereits installiert. Willst du
-> clawbook woanders nutzen, folge den Hinweisen zur
+> **Studieren Sie an der TH Ingolstadt?** In den CIP-Pools
+> sind WSL und WSLC bereits installiert. Wollen Sie
+> clawbook woanders nutzen, folgen Sie den Hinweisen zur
 > [Installation zu Hause](docs/installation.md#wsl-zu-hause-installieren).
 
 ## Anleitungen
 
 - [Wegweiser](docs/README.md) — was clawbook ist, in
-  welcher Reihenfolge du die Anleitungen liest, und die
+  welcher Reihenfolge Sie die Anleitungen lesen, und die
   wichtigsten Begriffe
 - [Installation](docs/installation.md) — Voraussetzungen,
   der eine Befehl, verbinden mit Terminal, VS Code und
   Bildschirm
 - [Setup](docs/setup/README.md) — Accounts je Anbieter
   anlegen und die Werkzeuge im Container anmelden
+- [Agenten-Ausstattung](docs/agenten-ausstattung.md) —
+  MCP-Server, Skills und Hinweise kommen bei allen
+  Agenten an; Schlüssel für Stitch und Wiki.js setzen
+- [Kurse und Technikpakete](docs/kurse-und-pakete.md) —
+  Werkzeuge für eine Lehrveranstaltung hinzufügen
+  (Java, .NET, Datenbanken, ESP32 …) und je Kurs ein
+  eigenes VS Code einrichten
 - [Pflege](docs/pflege.md) — täglich starten,
   aktualisieren, sichern, auf einen anderen Rechner
   umziehen
@@ -51,7 +58,7 @@ verbindest, steht in der [Installation](docs/installation.md).
   oder Linux (nicht vom Kurs getestet)
 
 Bei Problemen hilft der Abschnitt „Wenn etwas nicht geht"
-am Ende jeder Seite — und sonst die Betreuung deiner
+am Ende jeder Seite — und sonst die Betreuung Ihrer
 Lehrveranstaltung.
 
 ## Empfehlung: tmux-helper
@@ -60,8 +67,10 @@ Agenten laufen im Container gern lange in
 tmux-Sitzungen. [tmux-helper](https://github.com/schlingensiepen/tmux-helper)
 öffnet diese Sitzungen unter Windows als Tabs im Windows
 Terminal und verbindet sie per SSH — auch mit
-`clawbook`. Er ist ein eigenes Projekt mit eigenem
-Installationsbefehl und gehört nicht zum Image.
+`clawbook`. Er ist ein eigenes Projekt und gehört nicht
+zum Image; das Verwaltungs-Skript lädt und startet ihn
+über Menüpunkt **[12]** (braucht Windows Terminal, siehe
+[Installation](docs/installation.md), Abschnitt 4).
 
 ## Was entsteht hier?
 
@@ -89,7 +98,8 @@ mitarbeiten; Studierende brauchen ihn nicht.
 - `windows/clawbook.ps1` — das Verwaltungs-Skript: Menü
   und Aktionen (starten, aktualisieren, mitnehmen,
   importieren, SSH einrichten, Status, anhalten,
-  zurücksetzen) über WSLC, dazu das VSCodePack
+  zurücksetzen) über WSLC, dazu die VSCodePacks (je Kurs
+  eines) und der Aufruf des Kurs-Menüs im Container
 - `deploy/Containerfile` — Bauanleitung des Images
 - `deploy/versions.env` — festgelegte Versionen aller
   Werkzeuge; ein wöchentlicher Workflow meldet neuere
@@ -97,8 +107,14 @@ mitarbeiten; Studierende brauchen ihn nicht.
   werden: Start-Schritt (`etc/cont-init.d`), Dienste
   SSH, Bildschirm (Weston-RDP) und Samba
   (`etc/services.d`, gestartet von s6-overlay),
-  Befehl `clawbook` (Menü, GitHub-Anmeldung, Prüfung;
-  `clawbook-check` als kurzer Aufruf), Voreinstellungen
+  Befehl `clawbook` (Menü, GitHub-Anmeldung, Prüfung,
+  Kurse und Technikpakete, Wiederherstellung nach einem
+  neuen Image, Agenten-Ausstattung; `clawbook-check` als
+  kurzer Aufruf), Einträge der Agenten-Ausstattung
+  (`usr/share/clawbook/agenten.d`, Format in
+  [Agenten-Ausstattung](docs/agenten-ausstattung.md)),
+  Paketquelle und Paket-Cache im Home (`etc/apt`),
+  Voreinstellungen
 - `deploy/smoke-test.sh`, `deploy/check-versions.sh` —
   Rauchtest des gebauten Images und Versions-Bericht
 - `.github/workflows/` — Bau mit Lint und Rauchtest,
@@ -106,6 +122,20 @@ mitarbeiten; Studierende brauchen ihn nicht.
 - `docs/` — die Anleitungen; der Anhang der
   [Installation](docs/installation.md) beschreibt einen
   Ausweichweg mit podman in einer WSL-Distribution
+
+### Paket-Repository clawbook-apt
+
+Kurse und Technikpakete sind Debian-Pakete und liegen
+nicht in diesem Repository, sondern im signierten
+apt-Repository
+[clawbook-apt](https://github.com/schlingensiepen/clawbook-apt)
+(veröffentlicht unter
+<https://schlingensiepen.github.io/clawbook-apt/>). Das
+Image kennt die Quelle und vertraut nur ihrem Schlüssel
+(`deploy/rootfs/etc/apt/sources.list.d/clawbook.sources`,
+`deploy/rootfs/usr/share/keyrings/`). Ein neuer Kurs oder
+ein neues Technikpaket entsteht dort per Pull Request;
+wie, beschreibt die README von clawbook-apt.
 
 ### Selbst bauen
 

@@ -21,8 +21,9 @@ Schreibweise in dieser Anleitung: Pfade wie
 des Windows-Explorers einfügen. In PowerShell heißt
 dasselbe `$env:USERPROFILE`. Meldungen des
 Verwaltungs-Skripts stehen hier wörtlich in
-Anführungszeichen. Das Skript spricht Sie mit „du" an; so
-steht es auch in den Zitaten.
+Anführungszeichen. Das Skript spricht Sie meist noch mit
+„du" an, in neueren Meldungen mit „Sie"; so steht es
+auch in den Zitaten.
 
 ## 1. Voraussetzungen
 
@@ -68,7 +69,7 @@ wsl --version
 
 Die erste Zeile zeigt die WSL-Version. Das Skript prüft
 später dieselbe Versionsreihe über den Befehl `wslc` und
-meldet, wenn sie nicht reicht: „Deine WSL-Version ist zu
+meldet, wenn sie nicht reicht: „Ihre WSL-Version ist zu
 alt: wslc 3.x.y, nötig ist mindestens 3.0.1." Ist die
 Version älter als 3.0.1, aktualisieren Sie WSL mit:
 
@@ -209,8 +210,10 @@ Sichern.
 
 3. Das Skript prüft WSL und den OpenSSH-Client und sagt
    Ihnen, wenn etwas fehlt (dann zurück zu Abschnitt 1).
-   Ist WSL zu alt, bietet es `wsl --update` an: mit
-   Enter bestätigen, danach den Befehl erneut ausführen.
+   Ist WSL zu alt, bietet es `wsl --update` an: Mit
+   Enter bestätigen, das Skript macht danach von selbst
+   weiter. Öffnet es dafür ein neues PowerShell-Fenster,
+   machen Sie dort weiter und schließen das alte.
 4. Es erscheint ein Menü. Beim allerersten Mal sieht es
    so aus:
 
@@ -275,22 +278,24 @@ sagt Ihnen, was es gerade tut:
 
 Am Ende zeigt das Skript einen grünen Kasten „clawbook
 läuft. So geht es weiter:" mit drei nummerierten
-Schritten: „1. Terminal: Öffne ein neues
-PowerShell-Fenster und gib ein: ssh clawbook",
-„2. VS Code: Befehl erneut ausführen, Menüpunkt [9]
-(richtet beim ersten Mal ein eigenes VS Code ein), oder im
-eigenen VS Code: Remote-SSH → clawbook → Ordner
-/home/student/source" und „3. Remotedesktop:
-mstsc /v:localhost:3390". Diesen Kasten sehen Sie bei
-jedem Start wieder; die Abschnitte 4 bis 6 erklären die
-drei Schritte ausführlich. Danach endet das Skript.
+Schritten: Terminal (`ssh clawbook` in einem neuen
+PowerShell-Fenster), VS Code und Remotedesktop
+(`mstsc /v:localhost:3390`). Beim Punkt VS Code steht,
+dass das Skript jetzt endet: Um VS Code einzurichten oder
+zu starten, starten Sie das Skript noch einmal — mit
+demselben Befehl wie eben (im selben Fenster: Pfeiltaste
+nach oben, Enter) — und wählen Menüpunkt [9]. Danach geht
+es auch über den Eintrag „clawbook VS Code" im Startmenü.
+Diesen Kasten sehen Sie bei jedem Start wieder; die
+Abschnitte 4 bis 6 erklären die drei Schritte
+ausführlich.
 
 ### Das Menü ab dem zweiten Aufruf
 
-Die Menüpunkte [9] und [10] für VS Code gibt es erst, wenn
-der erste Start aus diesem Abschnitt einmal durchgelaufen
-ist (das Home-Volume also vorhanden ist). Ab dann zeigt
-der Befehl aus Abschnitt 2 das vollständige Menü:
+Die Menüpunkte [9] bis [12] gibt es erst, wenn der erste
+Start aus diesem Abschnitt einmal durchgelaufen ist (das
+Home-Volume also vorhanden ist). Ab dann zeigt der Befehl
+aus Abschnitt 2 das vollständige Menü:
 
 ```text
 clawbook – was möchtest du tun?
@@ -303,14 +308,20 @@ clawbook – was möchtest du tun?
   [6] Status anzeigen
   [7] anhalten
   [8] zurücksetzen (Home neu, vorher Sicherung)
-  [9] VS Code starten und verbinden (VSCodePack)
- [10] VSCodePack installieren oder aktualisieren
+  [9] VS Code starten
+ [10] VSCodePacks einrichten
+ [11] Kurse und Technikpakete
+ [12] tmux-helper starten (tmux-Sitzungen als Tabs)
   [0] beenden
 Auswahl [1]
 ```
 
 Für die Installation brauchen Sie daraus nur Punkt [9]
-(Abschnitt 5); alles andere erklärt die
+(Abschnitt 5). Punkt [11] fügt Werkzeuge für eine
+Lehrveranstaltung hinzu; das erklärt
+[Kurse und Technikpakete](kurse-und-pakete.md). Punkt
+[12] öffnet die tmux-Sitzungen des Containers als Tabs
+(Abschnitt 4). Alles andere steht in der
 [Pflege-Anleitung](pflege.md).
 
 ### Was das Skript auf Ihrem Rechner eingerichtet hat
@@ -390,7 +401,7 @@ clawbook - Menü
   3  Schlüssel anzeigen
   4  Stand anzeigen
   5  Stand schreiben (~/.clawbook/stand.json)
-  6  Pakete und Kurse (noch nicht verfügbar)
+  6  Pakete und Kurse
   7  GitHub-Anmeldung prüfen
   8  Menü beim Anmelden per SSH nicht mehr zeigen
   0  Beenden
@@ -419,6 +430,34 @@ Für die tägliche Arbeit brauchen Sie dieses Terminal nicht
 unbedingt: VS Code (Abschnitt 5) bringt ein eigenes
 Terminal mit, das genauso im Container läuft.
 
+### tmux-Sitzungen als Tabs: Menüpunkt [12]
+
+Agenten laufen im Container gern lange in tmux-Sitzungen
+(`wsm` startet sie darin). **[12] tmux-helper starten**
+öffnet diese Sitzungen als Tabs im Windows Terminal:
+Das Skript startet den Container, falls nötig, lädt beim
+ersten Mal das Programm
+[tmux-helper](https://github.com/schlingensiepen/tmux-helper)
+(ein eigenes Projekt, etwa 15 MB) von GitHub nach
+`%LOCALAPPDATA%\clawbook\tmux-helper\`, prüft anhand der
+veröffentlichten Prüfsumme, ob der Download vollständig
+angekommen ist, trägt den Host
+`clawbook` in dessen Host-Liste ein und startet es in
+einem eigenen Fenster. Gibt es eine neuere Fassung, lädt
+das Skript sie beim nächsten [12]; ohne Internet nimmt es
+die gespeicherte. In tmux-helper wählen Sie den Host
+`clawbook`; Enter öffnet alle laufenden Sitzungen als
+Tabs, `n` fügt einen weiteren Host hinzu.
+
+Dafür braucht der Rechner **Windows Terminal** (`wt.exe`);
+ab Windows 11 ist es dabei. Fehlt es (etwa auf
+Poolrechnern mit Windows Server), sagt das Skript das und
+nennt den Weg: Microsoft Store (<https://aka.ms/terminal>)
+oder `winget install Microsoft.WindowsTerminal` — je nach
+Rechner mit Administrator-Rechten oder über die IT Ihrer
+Hochschule. Ohne Windows Terminal startet tmux-helper auf
+Nachfrage trotzdem, zeigt die Sitzungen aber nur an.
+
 ## 5. Verbinden mit VS Code
 
 Mit Visual Studio Code bearbeiten Sie Ihre Projekte im
@@ -431,11 +470,22 @@ Das Verwaltungs-Skript richtet dafür ein eigenes,
 fertig eingestelltes VS Code ein — das **VSCodePack**. Es
 liegt getrennt von allem, was sonst auf dem Rechner
 installiert ist, braucht keine Administrator-Rechte, hat
-die Erweiterung **Remote - SSH** schon an Bord, kennt
-`clawbook` als Linux-Rechner und sendet keine
-Nutzungsdaten an Microsoft (Telemetrie aus). Ein
+die Erweiterungen **Remote - SSH** und **tmux Sessions**
+(tmux-Sitzungen des Containers in VS Code öffnen) schon an
+Bord, kennt `clawbook` als Linux-Rechner und sendet keine
+Nutzungsdaten an Microsoft (Telemetrie aus). Im Container
+richtet es beim ersten Verbinden die Python-Werkzeuge und
+**Foam** (Notizen und Wissensbasis in Markdown) ein. Ein
 VS Code, das Sie vielleicht schon haben, bleibt
 unberührt.
+
+Zunächst gibt es ein VSCodePack, das Grundpack
+`clawbook`. Fügen Sie später einen Kurs hinzu, bekommt
+jeder Kurs ein eigenes VSCodePack mit seinen
+Erweiterungen; alle verbinden sich mit demselben
+Container. Das erklärt
+[Kurse und Technikpakete](kurse-und-pakete.md). Für die
+Installation genügt das Grundpack.
 
 Zur Lizenz: VS Code ist kostenlos, aber Microsoft gibt
 es unter eigenen Bedingungen heraus. Deshalb verteilt
@@ -458,10 +508,9 @@ PowerShell-Fenster so lange offen.
 
 1. Den Befehl aus Abschnitt 2 erneut ausführen
    (Pfeiltaste nach oben, Enter) und im Menü `9`
-   eingeben: **[9] VS Code starten und verbinden
-   (VSCodePack)**. Läuft der Container nicht, startet das
-   Skript ihn zuerst („Der Container läuft nicht – ich
-   starte ihn zuerst.").
+   eingeben: **[9] VS Code starten**. Läuft der
+   Container nicht, startet das Skript ihn zuerst („Der
+   Container läuft nicht – ich starte ihn zuerst.").
 2. Beim ersten Mal meldet das Skript „Das VSCodePack (ein
    eigenes VS Code für clawbook) ist noch nicht
    installiert." und fragt „Jetzt installieren? Dafür
@@ -481,7 +530,9 @@ PowerShell-Fenster so lange offen.
      Minuten …" — nach
      `%LOCALAPPDATA%\clawbook\vscode\clawbook\vscode-<version>`.
    - „[4/4] Richte VS Code ein …" — installiert die
-     Erweiterung Remote - SSH, setzt die Einstellungen
+     Erweiterungen Remote - SSH und tmux Sessions, setzt
+     die Einstellungen (darunter die Erweiterungen für den
+     Container, etwa Foam)
      und legt im Startmenü den Eintrag **„clawbook VS
      Code"** an: „Verknüpfung ‚clawbook VS Code' im
      Startmenü angelegt. Sie startet zuerst den Container
@@ -520,27 +571,57 @@ nächsten Mal genügt wieder Menüpunkt [9] — oder, ohne
 PowerShell, der Eintrag **„clawbook VS Code"** im
 Startmenü: Er startet den Container und dann VS Code.
 
-### Vorbereiten oder aktualisieren: Menüpunkt [10]
+Haben Sie später mehrere VSCodePacks (je Kurs eines),
+fragt [9] „Welches VS Code möchten Sie starten?" und
+schlägt das zuletzt gestartete vor; Enter übernimmt den
+Vorschlag. Im Startmenü hat dann jedes VSCodePack einen
+eigenen Eintrag „clawbook VS Code – <Titel des Kurses>".
+Nach einer Aktualisierung des Images wartet [9]
+außerdem, bis die Kurse im Container wiederhergestellt
+sind (höchstens 10 Minuten). Beides beschreibt
+[Kurse und Technikpakete](kurse-und-pakete.md).
 
-**[10] VSCodePack installieren oder aktualisieren** macht
-dieselbe Einrichtung wie Schritt 2 oben, nur ohne den
-Container — zum Beispiel, um VS Code schon vorzubereiten,
-während das Image noch lädt, oder um später eine neue
-Version zu holen. Am Ende fragt das Skript „VS Code jetzt
-starten und mit clawbook verbinden? [J/n]"; Enter startet
-VS Code wie bei [9].
+### Einrichten, aktualisieren, entfernen: Menüpunkt [10]
+
+**[10] VSCodePacks einrichten** öffnet ein Untermenü:
+
+```text
+VSCodePacks – was möchten Sie tun?
+  [1] alle passend zum Container einrichten oder aktualisieren (Vorgabe)
+  [2] ein einzelnes VSCodePack einrichten oder aktualisieren
+  [3] ein VSCodePack entfernen
+  [0] zurück
+Auswahl [1]
+```
+
+- **[1]** (Enter) richtet das Grundpack und je Kurs im
+  Container ein VSCodePack ein oder bringt vorhandene auf
+  den neuesten Stand — dieselben Schritte wie Schritt 2
+  oben. Die Kursangaben kommen aus dem Container; ein
+  angehaltener Container wird dafür gestartet. Am Ende
+  meldet das Skript „… von … VSCodePacks sind bereit."
+  und fragt „VS Code jetzt starten und mit clawbook
+  verbinden? [J/n]"; Enter startet VS Code wie bei [9].
+- **[2]** zeigt eine Liste („Welches VSCodePack möchten
+  Sie einrichten oder aktualisieren?") und richtet nur
+  das gewählte ein.
+- **[3]** entfernt ein VSCodePack samt seinen
+  Erweiterungen, Einstellungen und seinem
+  Startmenü-Eintrag. Das Skript fragt vorher nach; nur
+  `j` entfernt es.
+- **[0]** führt zurück ins Hauptmenü.
 
 Das VS Code aus dem VSCodePack aktualisiert sich nicht von
-selbst. Wählen Sie dafür gelegentlich wieder [10] — etwa,
-wenn **[6] Status anzeigen** die Zeile „Neuestes VS Code:
-… – aktualisieren mit Menüpunkt [10]" zeigt. Schließen Sie
-vorher alle VS-Code-Fenster. Das Skript lädt die neue
-Version, Ihre Erweiterungen und Einstellungen ziehen um
-(„Deine Erweiterungen und Einstellungen sind in die neue
-Version umgezogen."), und die vorige Version bleibt als
-Rückfall liegen; ältere räumt das Skript weg. Ist die
-installierte Version schon die neueste, gleicht [10] nur
-Erweiterungen und Einstellungen ab.
+selbst. Wählen Sie dafür gelegentlich [10] und dann [1] —
+etwa, wenn **[6] Status anzeigen** die Zeile „Neuestes
+VS Code: … – aktualisieren mit Menüpunkt [10]" zeigt.
+Schließen Sie vorher alle VS-Code-Fenster. Das Skript lädt
+die neue Version, Ihre Erweiterungen und Einstellungen
+ziehen um („Deine Erweiterungen und Einstellungen sind in
+die neue Version umgezogen."), und die vorige Version
+bleibt als Rückfall liegen; ältere räumt das Skript weg.
+Ist die installierte Version schon die neueste, gleicht
+[10] nur Erweiterungen und Einstellungen ab.
 
 ### Ausweichweg: VS Code selbst installieren
 
@@ -595,10 +676,13 @@ Mal reichen Schritt 3 und „Datei → Zuletzt verwendet
 öffnen (Open Recent)". Denken Sie daran, den Container
 vorher zu starten (Befehl aus Abschnitt 2, Enter).
 
-Sieht Ihr Kurs weitere Erweiterungen vor (zum Beispiel
-für Java), nennt sie die Anleitung Ihres Kurses. Mit dem
-VSCodePack kommen sie automatisch; auf diesem Ausweichweg
-installieren Sie sie selbst.
+Haben Sie einen Kurs installiert, der weitere
+Erweiterungen vorsieht (zum Beispiel für Java), kommen
+sie mit dem VSCodePack des Kurses automatisch; auf diesem
+Ausweichweg installieren Sie sie selbst. Welche
+Werkzeuge ein Kurs mitbringt, steht in
+[Kurse und Technikpakete](kurse-und-pakete.md),
+Abschnitt 8.
 
 ## 6. Den Bildschirm des Containers sehen
 
@@ -678,12 +762,17 @@ Zusatz öffnet er das Menü aus Abschnitt 4 (bei
   im Container installiert ist; das Verwaltungs-Skript
   speichert diesen Stand beim Sichern selbst (siehe
   [Pflege](pflege.md)).
-- **6 Pakete und Kurse** — kommt mit einer späteren
-  Version.
+- **6 Pakete und Kurse** — Werkzeuge für eine
+  Lehrveranstaltung hinzufügen oder entfernen, siehe
+  [Kurse und Technikpakete](kurse-und-pakete.md).
 - **7 GitHub anmelden** bzw. **GitHub-Anmeldung
   prüfen** — je nachdem, ob Sie schon angemeldet sind.
 - **8** — das Menü beim Anmelden per SSH ab- oder
   wieder einschalten.
+- **9 NotebookLM-Anmeldung prüfen** — ob Sie bei
+  NotebookLM angemeldet sind; repariert eine
+  unvollständige Anmeldung (siehe
+  [Setup: Google](setup/google.md)).
 
 Prüfen Sie zuerst, ob alle Werkzeuge da sind: Menüpunkt
 2 oder direkt
@@ -754,13 +843,21 @@ lesen können.
   eingeschaltet, prüfen Sie, ob die Virtualisierung im
   BIOS/UEFI eingeschaltet ist. Einzelheiten in
   Abschnitt 1, „WSL zu Hause installieren".
-- **„Deine WSL-Version ist zu alt: wslc …, nötig ist
+- **„Ihre WSL-Version ist zu alt: wslc …, nötig ist
   mindestens 3.0.1."** — das Skript fragt „Jetzt mit
   ‚wsl --update' aktualisieren? Das geht ohne
-  Administrator-Rechte. [J/n]": Bestätigen Sie mit Enter
-  und führen Sie danach den Befehl aus Abschnitt 2 erneut
-  aus. Dasselbe gilt für „WSL ist installiert, aber zu
-  alt: Das Werkzeug wslc (WSL-Container) fehlt noch."
+  Administrator-Rechte. [J/n]": Bestätigen Sie mit Enter,
+  das Skript macht danach von selbst weiter (wenn nicht,
+  siehe der nächste Eintrag). Dasselbe gilt für „WSL ist
+  installiert, aber zu alt: Das Werkzeug wslc
+  (WSL-Container) fehlt noch."
+- **Das Skript meldet nach `wsl --update` weiter, WSL sei
+  zu alt, oder `wsl --update` sagt, die neueste Version
+  sei bereits installiert** — ein schon offenes
+  PowerShell-Fenster kennt neu installierte Programme oft
+  noch nicht. Das Skript öffnet dann selbst ein neues
+  Fenster; erscheint keines, öffnen Sie selbst eines und
+  führen Sie den Befehl aus Abschnitt 2 dort aus.
 - **„Der OpenSSH-Client (Befehl ssh) fehlt auf diesem
   Rechner."** — fügen Sie den OpenSSH-Client hinzu, siehe
   Abschnitt 1.
@@ -884,7 +981,12 @@ Das Verwaltungs-Skript und sein Menü nutzen Sie dann
 nicht; Sie geben alle Befehle selbst ein, und die
 [Pflege-Anleitung](pflege.md) gilt nur sinngemäß. Auch das
 VSCodePack gibt es auf diesem Weg nicht; für VS Code
-nehmen Sie den Ausweichweg aus Abschnitt 5. Für den
+nehmen Sie den Ausweichweg aus Abschnitt 5. Kurse und
+Technikpakete fügen Sie hier nur im Container hinzu,
+mit `clawbook pakete` (nach `ssh clawbook`); Menüpunkt
+[11] und VSCodePacks je Kurs gibt es auf diesem Weg
+nicht, die Erweiterungen eines Kurses installieren Sie
+selbst ([Kurse und Technikpakete](kurse-und-pakete.md)). Für den
 Normalfall gilt die Anleitung oben. Wenn Sie unsicher
 sind, fragen Sie die Betreuung Ihrer Lehrveranstaltung,
 bevor Sie hier anfangen.
