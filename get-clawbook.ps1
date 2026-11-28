@@ -40,8 +40,29 @@
   }
   Write-Host 'clawbook: lade das Verwaltungs-Skript ...'
   $tmp = "$target.download"
-  Invoke-WebRequest -UseBasicParsing -Uri "$base/clawbook.ps1" -OutFile $tmp
-  Move-Item -Force $tmp $target
+  # The download replaces the present copy only if it is the script: not
+  # empty, no HTML error page (proxy, login portal), complete (it parses).
+  $why = ''
+  try {
+    Invoke-WebRequest -UseBasicParsing -Uri "$base/clawbook.ps1" -OutFile $tmp
+    $text = [IO.File]::ReadAllText($tmp)
+    $tokens = $null; $errors = $null
+    [void][Management.Automation.Language.Parser]::ParseInput($text, [ref]$tokens, [ref]$errors)
+    if ($text.Trim().Length -lt 10000) { $why = 'die Datei ist leer oder zu kurz' }
+    elseif ($text -match '(?i)^\W*<(!doctype|html)') { $why = 'statt des Skripts kam eine Webseite (Proxy oder Anmeldeseite?)' }
+    elseif ($text -notmatch 'clawbook-lehre' -or $text -notmatch '(?m)^param\(') { $why = 'die Datei ist nicht das Skript' }
+    elseif ($errors -and $errors.Count -gt 0) { $why = "die Datei ist unvollst$([char]0xE4)ndig" }
+  } catch { $why = $_.Exception.Message }
+  if ($why) {
+    Remove-Item -Force $tmp -ErrorAction SilentlyContinue
+    if (-not (Test-Path -LiteralPath $target)) {
+      throw "clawbook: Das Verwaltungs-Skript lie$([char]0xDF) sich nicht laden ($why). Pr$([char]0xFC)fen Sie die Internetverbindung und versuchen Sie es erneut."
+    }
+    Write-Host "clawbook: Das Verwaltungs-Skript lie$([char]0xDF) sich nicht laden ($why)." -ForegroundColor Yellow
+    Write-Host 'clawbook: Es startet die vorhandene Fassung.' -ForegroundColor Yellow
+  } else {
+    Move-Item -Force $tmp $target
+  }
 
   # Process-scoped bypass: works without administrator rights and does not
   # change the machine's execution policy.

@@ -61,6 +61,9 @@ $VolumeBytes = '100000000000'
 $SshPort = 2222
 $RdpPort = 3390
 $HelperImage = 'debian:trixie-slim'
+# The container gets its name as fixed host name (wslc run --hostname).
+# CLAWBOOK_HOSTNAME=0 switches that off, should a wslc version refuse it.
+$FixedHostName = ($env:CLAWBOOK_HOSTNAME -ne '0')
 $MinWslc = [version]'3.0.1'
 
 $AppDir = Join-Path $env:LOCALAPPDATA 'clawbook'
@@ -138,9 +141,10 @@ $LongWaitHint = 'Das kann einige Minuten dauern – bitte nicht abbrechen.'
 foreach ($d in @($AppDir, $LogDir, $UserDir, $ExchangeDir, $BackupDir, $SshDir)) {
   New-Item -ItemType Directory -Force -Path $d | Out-Null
 }
-# One log file per run (date and time in the name); together with the
-# file of this run the newest 30 remain.
-$LogFile = Join-Path $LogDir ("clawbook-{0}.log" -f (Get-Date -Format 'yyyyMMdd-HHmm'))
+# One log file per run (date and time to the second in the name, so two
+# runs within a minute do not mix); together with the file of this run the
+# newest 30 remain.
+$LogFile = Join-Path $LogDir ("clawbook-{0}.log" -f (Get-Date -Format 'yyyyMMdd-HHmmss'))
 Get-ChildItem -LiteralPath $LogDir -Filter 'clawbook-*.log' -ErrorAction SilentlyContinue |
   Sort-Object LastWriteTime -Descending | Select-Object -Skip 29 |
   Remove-Item -Force -ErrorAction SilentlyContinue
@@ -279,7 +283,15 @@ function Get-ContinueCmd {
   if ($Image -notmatch '^[A-Za-z0-9._/:@-]+\z' -or $Ref -notmatch '^[A-Za-z0-9._/-]+\z') { return $null }
   $call = '"%SystemRoot%\System32\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -NoExit -ExecutionPolicy Bypass -File "%LOCALAPPDATA%\clawbook\' + $ScriptName + '"'
   $call += " -Image $Image"
-  if ($Action -and -not $File) { $call += " -Action $Action" }
+  if ($Action) {
+    $call += " -Action $Action"
+    if ($File) {
+      # The path lands in a batch file: plain characters only (no %, ^, &
+      # or quotes, and ASCII). A trailing backslash would escape the quote.
+      if ($File -notmatch '^[A-Za-z0-9 ._:\\/()+~-]+\z') { return $null }
+      $call += ' -File "{0}"' -f ($File -replace '(\\+)$', '$1$1')
+    }
+  }
   if ($Kurs) { $call += " -Kurs $Kurs" }
   $lines = @('@echo off', 'set CLAWBOOK_NEWWINDOW=1')
   if ($TestMode) { $lines += "set CLAWBOOK_REF=$Ref" }
@@ -425,6 +437,25 @@ function Wait-Ssh {
   Fail $TimeoutHint
 }
 
+function Test-ResolvConfBroken([string]$Text) {
+  # True if a resolv.conf names 0.0.0.0 as name server: the sign that the
+  # WSL VM lost its network after a VPN change.
+  return ("$Text" -match '(?m)^\s*nameserver\s+0\.0\.0\.0\s*$')
+}
+
+function Test-VmDnsBroken {
+  # Looks at /etc/resolv.conf of the WSL container VM after a failed pull:
+  # first in the session VM itself, then (if an image is there already) in
+  # a helper container. Never fails; unknown counts as not broken.
+  try {
+    $r = Invoke-Wslc system session run cat /etc/resolv.conf
+    if ($r.Out -notmatch 'nameserver' -and (Invoke-Wslc image inspect $HelperImage).Code -eq 0) {
+      $r = Invoke-Wslc run --rm $HelperImage cat /etc/resolv.conf
+    }
+    return (Test-ResolvConfBroken $r.Out)
+  } catch { Log ("resolv.conf prüfen: {0}" -f $_.Exception.Message); return $false }
+}
+
 function Invoke-Pull($Name) {
   # Registry connections from inside WSL sometimes time out on the first
   # attempt, so try a few times before giving up.
@@ -451,6 +482,10 @@ function Invoke-Pull($Name) {
     $clean = $lastOut -replace '\x1b\[[0-9;?]*[A-Za-z]', ''
     $tail = ($clean -split '[\r\n]+' | Where-Object { $_.Trim() } | Select-Object -Last 5) -join "`n"
     Write-Host ("Meldung von wslc:`n" + $tail) -ForegroundColor DarkGray
+  }
+  if (Test-VmDnsBroken) {
+    Say 'Erkannt: Die WSL-Umgebung hat gerade keine Namensauflösung (nameserver 0.0.0.0). Das passiert nach einem VPN-Wechsel, zum Beispiel mit WireGuard.' 'Yellow'
+    Say 'Abhilfe: Trennen Sie das VPN und prüfen Sie seine Konfiguration (Sperre für Verkehr außerhalb des Tunnels). Hilft das nicht, starten Sie Windows neu und versuchen Sie es erneut.' 'Yellow'
   }
   Say 'Mögliche Ursachen: keine Internetverbindung, ein aktives VPN, ein Proxy oder eine Firewall der Hochschule.' 'Yellow'
   Say 'Prüfen kannst du die Verbindung mit:  curl.exe -sI https://ghcr.io/v2/   (kommt eine Antwort wie „HTTP/1.1 401“ oder „405“, ist ghcr.io erreichbar).' 'Yellow'
@@ -484,14 +519,37 @@ function Ensure-Volume($FailHint = '') {
   }
 }
 
-function New-Container {
-  Ensure-Image
+function Get-RunArguments([string]$UseImage, [bool]$WithHostName) {
+  # Arguments of "wslc run" for the container. The fixed host name keeps
+  # lock files in the home (e.g. of Chromium) valid when the container is
+  # created anew: without it every new container gets another host name
+  # and such locks look like those of a foreign computer.
+  $list = @('run', '-d', '--name', $Container)
+  if ($WithHostName) { $list += @('--hostname', $Container) }
+  $list += @(
+    '-p', "127.0.0.1:${SshPort}:22", '-p', "127.0.0.1:${RdpPort}:3389",
+    '-v', "${Volume}:/home/student", '-v', "${ExchangeDir}:/home/student/austausch",
+    '-e', "CLAWBOOK_SSH_PORT=$SshPort", '-e', "CLAWBOOK_RDP_PORT=$RdpPort",
+    '-e', 'CLAWBOOK_SAMBA=0', '-e', 'CLAWBOOK_RUNTIME=wslc',
+    $UseImage)
+  return $list
+}
+
+function New-Container([string]$UseImage = '') {
+  # $UseImage: another image than the wanted one (a container that is only
+  # created anew keeps the image it had).
+  if (-not $UseImage -or $UseImage -eq $Image) { $UseImage = $Image; Ensure-Image }
+  else { Ensure-HelperImage }
   Ensure-Volume
-  $r = Invoke-Wslc run -d --name $Container `
-    -p "127.0.0.1:${SshPort}:22" -p "127.0.0.1:${RdpPort}:3389" `
-    -v "${Volume}:/home/student" -v "${ExchangeDir}:/home/student/austausch" `
-    -e "CLAWBOOK_SSH_PORT=$SshPort" -e "CLAWBOOK_RDP_PORT=$RdpPort" -e 'CLAWBOOK_SAMBA=0' -e 'CLAWBOOK_RUNTIME=wslc' `
-    $Image
+  $runArgs = @(Get-RunArguments $UseImage $FixedHostName)
+  $r = Invoke-Wslc @runArgs
+  if ($r.Code -ne 0 -and $FixedHostName -and $r.Out -match '(?i)hostname') {
+    # A wslc that does not know --hostname: go on without it.
+    Log 'wslc run kennt --hostname nicht; neuer Versuch ohne festen Rechnernamen'
+    $null = Invoke-Wslc rm -f $Container
+    $runArgs = @(Get-RunArguments $UseImage $false)
+    $r = Invoke-Wslc @runArgs
+  }
   if ($r.Code -ne 0) { Fail "Der Container ließ sich nicht anlegen:`n$($r.Out)" }
 }
 
@@ -730,6 +788,36 @@ function Save-Stand {
   else { Say 'Hinweis: Der Stand (~/.clawbook/stand.json) ließ sich nicht speichern. Es geht trotzdem weiter.' 'Yellow' }
 }
 
+function Get-AccessPrincipals([string]$Sid, [string]$Domain, [string]$User) {
+  # Names for "icacls /grant", best first: the SID (unambiguous also for a
+  # domain account), then DOMAIN\user, then the bare user name.
+  $list = @()
+  if ($Sid -match '^S-1-[0-9-]+$') { $list += "*$Sid" }
+  if ($Domain -and $User) { $list += "$Domain\$User" }
+  if ($User) { $list += $User }
+  return $list
+}
+
+function Set-KeyFileAccess([string]$Path, [string]$Right, [bool]$Exclusive) {
+  # Grants the current user $Right on the file; with $Exclusive nobody
+  # else keeps access (inheritance removed). Tries the principals in turn
+  # and checks the result of icacls. Returns $true on success.
+  $sid = ''
+  try { $sid = [Security.Principal.WindowsIdentity]::GetCurrent().User.Value } catch { $sid = '' }
+  foreach ($who in @(Get-AccessPrincipals $sid $env:USERDOMAIN $env:USERNAME)) {
+    $list = @($Path)
+    if ($Exclusive) { $list += '/inheritance:r' }
+    $list += @('/grant:r', "${who}:$Right")
+    $prev = $ErrorActionPreference; $ErrorActionPreference = 'Continue'
+    try { $out = & icacls @list 2>&1 | ForEach-Object { "$_" } | Out-String; $code = $LASTEXITCODE }
+    catch { $out = $_.Exception.Message; $code = -1 }
+    $ErrorActionPreference = $prev
+    Log ("icacls {0} -> {1}`n{2}" -f ($list -join ' '), $code, "$out".Trim())
+    if ($code -eq 0) { return $true }
+  }
+  return $false
+}
+
 function Set-Ssh {
   # Private key via the CLI; older images: read the file directly.
   $privateKey = $null
@@ -748,12 +836,12 @@ function Set-Ssh {
   }
   # Readable only by the current user (OpenSSH for Windows refuses keys
   # that others can read).
-  if (Test-Path $KeyFile) {
-    & icacls $KeyFile /grant:r "$($env:USERNAME):(F)" | Out-Null
-    Remove-Item -Force $KeyFile
+  if (Test-Path -LiteralPath $KeyFile) {
+    $null = Set-KeyFileAccess $KeyFile '(F)' $false
+    Remove-Item -Force -LiteralPath $KeyFile
   }
   [IO.File]::WriteAllText($KeyFile, (($privateKey -replace "`r`n", "`n").Trim() + "`n"))
-  & icacls $KeyFile /inheritance:r /grant:r "$($env:USERNAME):(R)" | Out-Null
+  $keyProtected = Set-KeyFileAccess $KeyFile '(R)' $true
 
   $block = @(
     $MarkBegin,
@@ -769,10 +857,16 @@ function Set-Ssh {
   ) -join "`n"
   $text = if (Test-Path $SshConfig) { [IO.File]::ReadAllText($SshConfig) } else { '' }
   $pattern = '(?s)' + [regex]::Escape($MarkBegin) + '.*?' + [regex]::Escape($MarkEnd)
-  if ($text -match $pattern) { $text = [regex]::Replace($text, $pattern, $block) }
+  # In a replacement text "$" is special; doubled it stands for itself.
+  if ($text -match $pattern) { $text = [regex]::Replace($text, $pattern, $block.Replace('$', '$$')) }
   else { $text = ($text.TrimEnd() + "`n`n" + $block + "`n").TrimStart() }
   [IO.File]::WriteAllText($SshConfig, $text)
-  Say "SSH eingerichtet: Schlüssel $KeyFile, Host 'clawbook' in $SshConfig" 'Green'
+  if ($keyProtected) {
+    Say "SSH eingerichtet: Schlüssel $KeyFile, Host 'clawbook' in $SshConfig" 'Green'
+  } else {
+    Say "SSH eingerichtet (Schlüssel $KeyFile, Host 'clawbook' in $SshConfig), aber die Zugriffsrechte der Schlüsseldatei ließen sich nicht setzen." 'Yellow'
+    Say 'Lehnt ssh den Schlüssel ab („UNPROTECTED PRIVATE KEY FILE“ oder „bad permissions“), wenden Sie sich mit dem Protokoll an die Kursbetreuung.' 'Yellow'
+  }
 }
 
 function Show-Connect {
@@ -843,6 +937,10 @@ function Show-Status {
       Say ("Build:              {0}" -f (($b.Out -split "`n") -join ', '))
     }
   }
+  if ($s.Running) {
+    $df = ConvertFrom-DfOutput (Invoke-Wslc exec $Container df -B1 --output=used,size /home/student).Out
+    if ($df) { Say ("Home belegt:        {0:N1} von {1:N1} GB" -f ($df.Used / 1GB), ($df.Size / 1GB)) }
+  }
   $files = @(Get-ChildItem -Path $BackupDir -Filter 'home-*.tar' -ErrorAction SilentlyContinue)
   if ($files.Count -eq 0) { Say ("Sicherungen:        keine (Ordner {0})" -f $BackupDir) }
   else {
@@ -850,6 +948,12 @@ function Show-Status {
     Say ("Sicherungen:        {0} Datei(en), zusammen {1:N1} GB (Ordner {2})" -f $files.Count, ($sum / 1GB), $BackupDir)
   }
   Show-PackStatus
+}
+
+function ConvertFrom-DfOutput([string]$Text) {
+  # "df -B1 --output=used,size": @{ Used; Size } in bytes, $null if unreadable.
+  if ("$Text" -match '(?m)^\s*(\d+)\s+(\d+)\s*$') { return @{ Used = [int64]$Matches[1]; Size = [int64]$Matches[2] } }
+  return $null
 }
 
 function Get-FreeBytes($Path) {
@@ -870,17 +974,99 @@ function Restart-AfterFailure([bool]$WasRunning) {
   else { Say "Der Container ließ sich nicht wieder starten. Wähle im Menü [1] ‚starten und verbinden‘." 'Yellow' }
 }
 
+function Resolve-BackupTarget([string]$Target, [bool]$IsFolder, [string]$DefaultDir, [string]$FileName) {
+  # Full path of the backup file. No target: the default folder. A folder
+  # (existing, or written with a trailing slash): a new file in it.
+  if (-not $Target) { return (Join-Path $DefaultDir $FileName) }
+  if ($IsFolder -or $Target -match '[\\/]$') { return (Join-Path $Target $FileName) }
+  return $Target
+}
+
+function Test-PathInside([string]$Path, [string]$Root) {
+  # True if $Path is $Root or lies below it (compared as text, any case).
+  $r = "$Root".TrimEnd('\', '/')
+  if (-not $r -or -not $Path) { return $false }
+  $p = "$Path".TrimEnd('\', '/')
+  return ($p.Equals($r, [StringComparison]::OrdinalIgnoreCase) -or
+    $p.StartsWith($r + '\', [StringComparison]::OrdinalIgnoreCase) -or
+    $p.StartsWith($r + '/', [StringComparison]::OrdinalIgnoreCase))
+}
+
+function Get-DriveFormat([string]$Path) {
+  # File system of the drive ('NTFS', 'exFAT', 'FAT32' ...); '' if unknown.
+  try {
+    $root = [IO.Path]::GetPathRoot($Path)
+    if ($root -match '^[A-Za-z]:') { return "$((New-Object IO.DriveInfo $root).DriveFormat)" }
+  } catch { $null = $_ }
+  return ''
+}
+
+function Get-RemovableDrives {
+  # Removable drives that are ready (USB sticks): @{ Root; Label; Free }.
+  $list = @()
+  try {
+    foreach ($d in [IO.DriveInfo]::GetDrives()) {
+      if ("$($d.DriveType)" -ne 'Removable' -or -not $d.IsReady) { continue }
+      $list += @{ Root = $d.RootDirectory.FullName; Label = "$($d.VolumeLabel)"; Free = [int64]$d.AvailableFreeSpace }
+    }
+  } catch { Log ("Laufwerke: {0}" -f $_.Exception.Message) }
+  return $list
+}
+
+function Read-BackupTarget {
+  # Menu [3]: asks where the backup goes. Enter keeps the backup folder; a
+  # number picks a removable drive; anything else is a folder or file path.
+  # Returns '' for the default.
+  $drives = @(Get-RemovableDrives)
+  Say 'Wohin soll die Sicherung?' 'Cyan'
+  Say "  [Enter] $BackupDir"
+  for ($i = 0; $i -lt $drives.Count; $i++) {
+    $label = if ($drives[$i].Label) { " $($drives[$i].Label)" } else { '' }
+    Say ("  [{0}] {1}{2} (Wechsellaufwerk, {3:N1} GB frei)" -f ($i + 1), $drives[$i].Root, $label, ($drives[$i].Free / 1GB))
+  }
+  $a = Read-Host 'Enter, Nummer oder Ordner (z. B. E:\)'
+  $a = "$a".Trim().Trim('"')
+  if ($a -match '^\d+$' -and [int]$a -ge 1 -and [int]$a -le $drives.Count) { return (Join-Path $drives[[int]$a - 1].Root 'clawbook\') }
+  # Asked for a folder: everything but a file name ending in .tar is one.
+  if ($a -and $a -notmatch '(?i)\.tar$' -and $a -notmatch '[\\/]$') { $a += '\' }
+  return $a
+}
+
+function Select-OldBackups($Files, [int]$Keep) {
+  # The backups beyond the newest $Keep (by time of the last change).
+  return @($Files | Sort-Object LastWriteTime -Descending | Select-Object -Skip $Keep)
+}
+
+function Remove-OldBackups([int]$Keep = 3) {
+  # Menu [3]: offers to delete older backups in the backup folder.
+  $all = @(Get-ChildItem -LiteralPath $BackupDir -Filter 'home-*.tar' -ErrorAction SilentlyContinue)
+  $old = @(Select-OldBackups $all $Keep)
+  if ($old.Count -eq 0) { return }
+  $sum = ($old | Measure-Object -Property Length -Sum).Sum
+  Say ("In {0} liegen {1} Sicherungen. Die {2} ältesten belegen {3:N1} GB." -f $BackupDir, $all.Count, $old.Count, ($sum / 1GB)) 'Yellow'
+  if (-not (Read-YesNo ("Die {0} ältesten löschen (die neuesten {1} bleiben)? [j/N]" -f $old.Count, $Keep) $false)) { return }
+  foreach ($f in $old) {
+    try { Remove-Item -Force -LiteralPath $f.FullName; Say "Gelöscht: $($f.Name)" }
+    catch { Log ("Sicherung löschen {0}: {1}" -f $f.FullName, $_.Exception.Message); Say "Nicht gelöscht: $($f.Name)" 'Yellow' }
+  }
+}
+
 function Export-Home($Target, [switch]$NoRestart) {
   $s = Get-State
   if (-not $s.Volume) { Fail 'Es gibt noch kein Home-Volume, das sich sichern ließe.' }
   Ensure-HelperImage
+  $fileName = "home-{0}.tar" -f (Get-Date -Format 'yyyy-MM-dd-HHmmss')
+  $Target = "$Target".Trim().Trim('"')
   if ($Target) {
-    $Target = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath("$Target".Trim().Trim('"'))
+    $asFolder = $Target -match '[\\/]$'
+    $Target = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($Target)
+    $Target = Resolve-BackupTarget $Target ($asFolder -or (Test-Path -LiteralPath $Target -PathType Container)) $BackupDir $fileName
   } else {
-    $Target = Join-Path $BackupDir ("home-{0}.tar" -f (Get-Date -Format 'yyyy-MM-dd-HHmmss'))
+    $Target = Resolve-BackupTarget '' $false $BackupDir $fileName
   }
   $dir = Split-Path -Parent $Target
-  New-Item -ItemType Directory -Force -Path $dir | Out-Null
+  try { New-Item -ItemType Directory -Force -Path $dir -ErrorAction Stop | Out-Null }
+  catch { Fail "Der Zielordner $dir ließ sich nicht anlegen. Ihr Home ist unverändert." }
   # tar writes to "<name>.part" next to the target; an existing backup of
   # that name is only replaced once the new one is complete.
   $name = (Split-Path -Leaf $Target) + '.part'
@@ -895,11 +1081,18 @@ function Export-Home($Target, [switch]$NoRestart) {
   $free = Get-FreeBytes $dir
   if ($need -gt 0 -and $free -ge 0 -and $need * 1.1 -gt $free) {
     Restart-AfterFailure $wasRunning
-    Fail ("Zu wenig Platz in {0}: nötig sind etwa {1:N1} GB, frei sind {2:N1} GB. Schaffe Platz und versuche es dann erneut." -f $dir, ($need / 1GB), ($free / 1GB))
+    Fail ("Zu wenig Platz in {0}: nötig sind etwa {1:N1} GB, frei sind {2:N1} GB. Schaffen Sie Platz und versuchen Sie es dann erneut." -f $dir, ($need / 1GB), ($free / 1GB))
+  }
+  if ($need -ge 4GB -and (Get-DriveFormat $dir) -eq 'FAT32') {
+    Restart-AfterFailure $wasRunning
+    Fail ("Das Laufwerk von {0} ist mit FAT32 formatiert und fasst keine Datei über 4 GB; die Sicherung braucht etwa {1:N1} GB. Nehmen Sie ein Laufwerk mit exFAT oder NTFS." -f $dir, ($need / 1GB))
   }
   Say ("Sichere das Home (etwa {0:N1} GB) nach {1}." -f ($need / 1GB), $Target) 'Cyan'
   Say $LongWaitHint 'Cyan'
-  $r = Invoke-WslcWithDots run --rm -v "${Volume}:/h" -v "${dir}:/out" $HelperImage tar -C /h -cpf "/out/$name" .
+  # The state file goes in first (and once more at its normal place), so an
+  # import finds it at the start of the archive instead of reading through it.
+  $sh = 'first=""; [ -f /h/.clawbook/stand.json ] && first=./.clawbook/stand.json; exec tar -C /h -cpf "/out/$1" $first .'
+  $r = Invoke-WslcWithDots run --rm -v "${Volume}:/h" -v "${dir}:/out" $HelperImage sh -c $sh sh $name
   $done = ($r.Code -eq 0 -and (Test-Path -LiteralPath $part))
   if ($done) {
     try { Move-Item -Force -LiteralPath $part -Destination $Target }
@@ -916,6 +1109,9 @@ function Export-Home($Target, [switch]$NoRestart) {
     Fail 'Die Sicherung ist fehlgeschlagen. Einzelheiten stehen im Protokoll.'
   }
   Say "Sicherung geschrieben: $Target" 'Green'
+  if (Test-PathInside $Target $env:USERPROFILE) {
+    Say 'Achtung: Die Sicherung liegt in Ihrem Windows-Profil. Viele Poolrechner löschen das Profil beim Abmelden – kopieren Sie die Datei dort vorher auf einen USB-Stick oder ein anderes Laufwerk.' 'Yellow'
+  }
   if ($wasRunning -and -not $NoRestart) { Start-Clawbook }
   return $Target
 }
@@ -941,8 +1137,10 @@ function Select-Backup {
 function Test-Archive($Dir, $Name) {
   # Readable tar with a clawbook home inside (./.ssh or ./source at top level)?
   # Returns @{ Result = 'ok', 'unreadable' or 'foreign'; Stand = contents of
-  # ./.clawbook/stand.json or $null (older backups have none) }. Only that
-  # one file is read from the archive.
+  # ./.clawbook/stand.json or $null (older backups have none) }. One pass
+  # lists the archive (tar skips over the file contents); the state file is
+  # then read up to its first occurrence, which backups of this version put
+  # at the very start.
   $sh = 'if ! tar -tf "/in/$1" > /tmp/list 2> /tmp/err; then echo CLAWBOOK_UNREADABLE; head -n 5 /tmp/err; ' +
     'elif grep -qE "^(\./)?(\.ssh|source)(/|$)" /tmp/list; then echo CLAWBOOK_OK; ' +
     'm=$(grep -m 1 -E "^(\./)?\.clawbook/stand\.json$" /tmp/list); ' +
@@ -1750,6 +1948,23 @@ function Install-VsCodePack([string]$Id, $Latest = $null, [switch]$StartFollows)
       Remove-Item -Force -LiteralPath $zip -ErrorAction SilentlyContinue
       Fail 'Code.exe trägt keine gültige Signatur von Microsoft. Ich habe die entpackten Dateien wieder gelöscht. Versuche es später erneut.'
     }
+    if (Test-Path -LiteralPath $target) {
+      # Left over from an interrupted run: a folder of this version without
+      # Code.exe. Its data\ (settings, extensions) moves into the fresh copy.
+      $leftData = Join-Path $target 'data'
+      try {
+        if (Test-Path -LiteralPath $leftData) { [IO.Directory]::Move($leftData, (Join-Path $tmp 'data')) }
+        Remove-Item -Recurse -Force -LiteralPath $target
+      } catch {
+        Log ("Rest von {0}: {1}" -f $target, $_.Exception.Message)
+        $tmpData = Join-Path $tmp 'data'
+        if ((Test-Path -LiteralPath $tmpData) -and -not (Test-Path -LiteralPath $leftData)) {
+          try { [IO.Directory]::Move($tmpData, $leftData) } catch { Log ("data zurück: {0}" -f $_.Exception.Message) }
+        }
+        if (-not (Test-Path -LiteralPath (Join-Path $tmp 'data'))) { Remove-Item -Recurse -Force -LiteralPath $tmp -ErrorAction SilentlyContinue }
+        Fail "Der unvollständige Ordner $target aus einem früheren Lauf ließ sich nicht ersetzen. Schließen Sie alle VS-Code- und Explorer-Fenster in diesem Ordner und versuchen Sie es dann erneut."
+      }
+    }
     Rename-Item -LiteralPath $tmp -NewName (Split-Path -Leaf $target)
     Say '[4/4] Richte VS Code ein ...' 'Cyan'
   }
@@ -2349,7 +2564,7 @@ function Show-Menu {
       switch ($a) {
         '1' { Start-Clawbook; Sync-Packs; return }
         '2' { Update-Clawbook; return }
-        '3' { $null = Export-Home ''; return }
+        '3' { $null = Export-Home (Read-BackupTarget); Remove-OldBackups; return }
         '4' { Import-Home ''; return }
         '5' { Update-Ssh; return }
         '6' { Show-Status }
@@ -2372,7 +2587,8 @@ function Show-Menu {
 
 # --- Main --------------------------------------------------------------
 Log "=== clawbook.ps1 Action='$Action' Image='$Image' Ref='$Ref'"
-if ($Ref -notmatch '^[A-Za-z0-9._/-]+$') { Fail "CLAWBOOK_REF enthält unzulässige Zeichen: $Ref" }
+if ($Ref -notmatch '^[A-Za-z0-9._/-]+\z') { Fail "CLAWBOOK_REF enthält unzulässige Zeichen: $Ref" }
+if ($Image -notmatch '^[A-Za-z0-9][A-Za-z0-9._/:@-]*\z') { Fail "Der Image-Name enthält unzulässige Zeichen: $Image" }
 Say "Protokoll: $LogFile" 'DarkGray'
 # The former single course id is replaced by one pack per course.
 if (Test-Path -LiteralPath $CourseFile) {
