@@ -218,7 +218,7 @@ Sichern.
    so aus:
 
    ```text
-   clawbook – was möchtest du tun?
+   clawbook – was möchten Sie tun?
      [1] neu einrichten (Vorgabe)
      [2] aus einer Sicherung importieren
      [0] beenden
@@ -242,8 +242,8 @@ VS Code eingerichtet ist, gibt es außerdem den Eintrag
 in einem Zug startet (Abschnitt 5).
 
 Erscheint stattdessen eine **rote Fehlermeldung**: nicht
-schließen — das Skript wartet mit „Drücke Enter, um zu
-beenden", damit Sie den Text lesen können. Schauen Sie in
+schließen — das Skript wartet mit „Zum Beenden Enter
+drücken", damit Sie den Text lesen können. Schauen Sie in
 den Abschnitt „Wenn etwas nicht geht" am Ende dieser
 Seite.
 
@@ -298,7 +298,7 @@ Home-Volume also vorhanden ist). Ab dann zeigt der Befehl
 aus Abschnitt 2 das vollständige Menü:
 
 ```text
-clawbook – was möchtest du tun?
+clawbook – was möchten Sie tun?
   (Container: läuft)
   [1] starten und verbinden (Vorgabe)
   [2] auf das neueste Image aktualisieren
@@ -312,6 +312,7 @@ clawbook – was möchtest du tun?
  [10] VSCodePacks einrichten
  [11] Kurse und Technikpakete
  [12] tmux-helper starten (tmux-Sitzungen als Tabs)
+ [13] Buch wechseln oder neues Buch anlegen
   [0] beenden
 Auswahl [1]
 ```
@@ -321,7 +322,9 @@ Für die Installation brauchen Sie daraus nur Punkt [9]
 Lehrveranstaltung hinzu; das erklärt
 [Kurse und Technikpakete](kurse-und-pakete.md). Punkt
 [12] öffnet die tmux-Sitzungen des Containers als Tabs
-(Abschnitt 4). Alles andere steht in der
+(Abschnitt 4). Punkt [13] ist für mehrere clawbooks auf
+einem Rechner gedacht ([Pflege](pflege.md), Abschnitt 11).
+Alles andere steht in der
 [Pflege-Anleitung](pflege.md).
 
 ### Was das Skript auf Ihrem Rechner eingerichtet hat
@@ -339,13 +342,14 @@ Lehrveranstaltung hinzu; das erklärt
   Schlüssel es nehmen soll. Der Eintrag steht zwischen
   zwei Markierungszeilen; das Skript pflegt ihn selbst,
   ändern Sie ihn nicht von Hand.
-- **Den Austauschordner** `%USERPROFILE%\clawbook\austausch`.
+- **Den Austauschordner**
+  `%USERPROFILE%\clawbook\standard\austausch`.
   Er ist im Container als `~/austausch` sichtbar — der
   einzige Ordner, den Windows und Container gemeinsam
   sehen (Abschnitt 7). `~` ist im Container die Abkürzung
   für Ihr Home-Verzeichnis `/home/student`.
 - **Den Ordner für Sicherungen**
-  `%USERPROFILE%\clawbook\sicherungen` (siehe
+  `%USERPROFILE%\clawbook\standard\sicherungen` (siehe
   [Pflege](pflege.md)).
 
 Das eigene VS Code (Abschnitt 5) kommt erst mit
@@ -439,13 +443,14 @@ Das Skript startet den Container, falls nötig, lädt beim
 ersten Mal das Programm
 [tmux-helper](https://github.com/schlingensiepen/tmux-helper)
 (ein eigenes Projekt, etwa 15 MB) von GitHub nach
-`%LOCALAPPDATA%\clawbook\tmux-helper\`, prüft anhand der
-veröffentlichten Prüfsumme, ob der Download vollständig
-angekommen ist, trägt den Host
+`%LOCALAPPDATA%\clawbook\tmux-helper\`, prüft die Datei
+gegen die Prüfsumme (SHA-256), die im Skript selbst für
+genau diese Fassung hinterlegt ist, trägt den Host
 `clawbook` in dessen Host-Liste ein und startet es in
-einem eigenen Fenster. Gibt es eine neuere Fassung, lädt
-das Skript sie beim nächsten [12]; ohne Internet nimmt es
-die gespeicherte. In tmux-helper wählen Sie den Host
+einem eigenen Fenster. Welche Fassung von tmux-helper
+gilt, legt das Skript fest; eine neuere kommt mit einer
+neuen Fassung des Skripts. Ohne Internet nimmt es die
+gespeicherte. In tmux-helper wählen Sie den Host
 `clawbook`; Enter öffnet alle laufenden Sitzungen als
 Tabs, `n` fügt einen weiteren Host hinzu.
 
@@ -729,8 +734,8 @@ weiter.
 
 ## 7. Der Austauschordner
 
-`%USERPROFILE%\clawbook\austausch` unter Windows ist im
-Container `~/austausch`. Was Sie dort ablegen, sehen beide
+`%USERPROFILE%\clawbook\standard\austausch` unter
+Windows ist im Container `~/austausch`. Was Sie dort ablegen, sehen beide
 Seiten — in beide Richtungen. Er ist gedacht für
 gelegentliche Übergaben: eine PDF für den Agenten, ein
 Ergebnis für eine Abgabe. Löschen Sie den Windows-Ordner
@@ -817,7 +822,7 @@ privaten Schlüssel schwärzt es darin („[privater Schlüssel
 entfernt]"), Sie dürfen das Protokoll also an die
 Betreuung schicken — werfen Sie trotzdem vorher kurz einen
 Blick hinein. Bei einem Fehler bleibt das Fenster offen
-(„Drücke Enter, um zu beenden"), damit Sie die Meldung
+(„Zum Beenden Enter drücken"), damit Sie die Meldung
 lesen können.
 
 ### Start und Verbindung
@@ -861,8 +866,8 @@ lesen können.
 - **„Der OpenSSH-Client (Befehl ssh) fehlt auf diesem
   Rechner."** — fügen Sie den OpenSSH-Client hinzu, siehe
   Abschnitt 1.
-- **„Der Container braucht länger als sonst. Warte eine
-  Minute und wähle dann im Menü [1] ‚starten und
+- **„Der Container braucht länger als sonst. Warten Sie
+  eine Minute und wählen Sie dann im Menü [1] ‚starten und
   verbinden'."** — tun Sie genau das: eine Minute warten,
   den Befehl erneut ausführen, Enter. Der Container läuft
   im Hintergrund meist schon an. Bleibt die Meldung beim
@@ -870,13 +875,23 @@ lesen können.
   Betreuung.
 - **„Port 2222 ist schon von einem anderen Programm
   belegt. clawbook braucht die Ports 2222 (SSH) und 3390
-  (Remotedesktop). Beende das andere Programm oder starte
-  Windows neu und versuche es dann erneut."** (oder
+  (Remotedesktop). Beenden Sie das andere Programm oder
+  starten Sie Windows neu und versuchen Sie es dann
+  erneut."** (oder
   dasselbe für Port 3390) — ein anderes Programm oder ein
   zweiter Benutzer auf demselben Rechner nutzt den Port.
   Beenden Sie die anderen Programme oder starten Sie
   Windows neu und versuchen Sie es dann erneut; hilft das
   nicht, fragen Sie die Betreuung.
+- **„Erkannt: Die WSL-Umgebung hat gerade keine
+  Namensauflösung (nameserver 0.0.0.0)."** — erscheint,
+  wenn der Download des Images scheitert und die
+  WSL-Umgebung nach einem VPN-Wechsel (zum Beispiel mit
+  WireGuard) kein Netz mehr hat. Trennen Sie das VPN und
+  prüfen Sie seine Konfiguration (eine Sperre für Verkehr
+  außerhalb des Tunnels blockiert auch WSL). Hilft das
+  nicht, starten Sie Windows neu und führen Sie den Befehl
+  aus Abschnitt 2 erneut aus.
 - **`ssh clawbook` meldet „Connection refused"** — der
   Container läuft nicht. Führen Sie den Befehl aus
   Abschnitt 2 aus und drücken Sie Enter. Nach dem
@@ -918,11 +933,11 @@ lesen können.
   VSCodePack bekommt). GitHub ist gerade nicht erreichbar;
   versuchen Sie es später erneut.
 - **„Die heruntergeladene Datei ist beschädigt (die
-  Prüfsumme stimmt nicht). Ich habe sie gelöscht."** —
+  Prüfsumme stimmt nicht). Sie wurde gelöscht."** —
   der Download ist unterwegs kaputtgegangen. Wählen Sie
   einfach noch einmal [9] oder [10].
 - **„Code.exe trägt keine gültige Signatur von Microsoft.
-  Ich habe die entpackten Dateien wieder gelöscht."** —
+  Die entpackten Dateien wurden wieder gelöscht."** —
   die entpackte Datei stammt nicht nachweislich von
   Microsoft; das Skript installiert sie absichtlich
   nicht. Versuchen Sie es später erneut. Kommt die
@@ -946,7 +961,7 @@ lesen können.
   VS Code."** — kein Fehler: Schließen Sie VS Code einmal
   und starten Sie es wieder.
 - **„Nicht alle Erweiterungen ließen sich installieren.
-  Wähle später noch einmal Menüpunkt [10]."** — der
+  Wählen Sie später noch einmal Menüpunkt [10]."** — der
   Marktplatz von VS Code war nicht erreichbar. Wiederholen
   Sie [10] später; ohne Remote - SSH kommt keine
   Verbindung zustande. Bleibt es dabei, ist der

@@ -24,7 +24,8 @@ Inhalt:
 9. [Auf Hochschul- und Poolrechnern](#9-auf-hochschul--und-poolrechnern)
 10. [Status, SSH und Protokolle](#10-status-ssh-und-protokolle)
 11. [Für Fortgeschrittene](#11-für-fortgeschrittene) — ohne
-    Menü, andere Image-Version, Testmodus, Mutagen
+    Menü, mehrere clawbooks (Bücher), andere Image-Version,
+    Testmodus, Mutagen
 12. [Wenn etwas nicht geht](#wenn-etwas-nicht-geht)
 
 Kurse und Technikpakete (Menüpunkt [11]) haben eine
@@ -45,7 +46,7 @@ normal nach einem Zurücksetzen und heißt nicht, dass Ihre
 Daten fehlen; die liegen im Volume.
 
 ```text
-clawbook – was möchtest du tun?
+clawbook – was möchten Sie tun?
   (Container: angehalten)
   [1] starten und verbinden (Vorgabe)
   [2] auf das neueste Image aktualisieren
@@ -58,6 +59,8 @@ clawbook – was möchtest du tun?
   [9] VS Code starten
  [10] VSCodePacks einrichten
  [11] Kurse und Technikpakete
+ [12] tmux-helper starten (tmux-Sitzungen als Tabs)
+ [13] Buch wechseln oder neues Buch anlegen
   [0] beenden
 Auswahl [1]
 ```
@@ -72,7 +75,11 @@ clawbook, die VSCodePacks; die
 [Installation](installation.md), Abschnitt 5, erklärt
 beide ausführlich. Punkt [11] öffnet das Menü für Kurse
 und Technikpakete im Container; das beschreibt
-[Kurse und Technikpakete](kurse-und-pakete.md).
+[Kurse und Technikpakete](kurse-und-pakete.md). Punkt
+[12] steht in der [Installation](installation.md),
+Abschnitt 4. Punkt [13] brauchen Sie nur, wenn Sie auf
+einem Rechner mehrere clawbooks nebeneinander führen
+wollen (Abschnitt 11, „Mehrere clawbooks: Bücher").
 
 ## 1. Täglich starten
 
@@ -134,7 +141,7 @@ ein neues Image gibt.
    beenden (`/exit`), die SSH-Verbindung mit `exit`
    verlassen. Das Skript erinnert Sie noch einmal daran:
    „Laufende Programme im Container werden beendet.
-   Speichere offene Dateien und beende Agenten." und
+   Speichern Sie offene Dateien und beenden Sie Agenten." und
    fragt „Jetzt aktualisieren? [J/n]" — Enter bestätigt.
 2. Eine Sicherung schreiben (Menüpunkt [3], Abschnitt 5).
    Beim Aktualisieren bleibt Ihr Home erhalten; eine
@@ -234,7 +241,8 @@ den Weg in Abschnitt 5.
 Zugriff auf Ihre Dateien von Windows aus haben Sie über
 **VS Code** (Menüpunkt [9], siehe
 [Installation](installation.md), Abschnitt 5), über den
-**Austauschordner** `%USERPROFILE%\clawbook\austausch` für
+**Austauschordner**
+`%USERPROFILE%\clawbook\standard\austausch` für
 einzelne Dateien und — als Zusatz — über Mutagen
 (Abschnitt 11).
 
@@ -270,16 +278,27 @@ Menüpunkt **[3] mitnehmen: Home als Sicherung speichern**:
 4. Es schreibt Ihr komplettes Home in die Datei
 
    ```text
-   %USERPROFILE%\clawbook\sicherungen\home-<datum>.tar
+   %USERPROFILE%\clawbook\standard\sicherungen\home-<datum>.tar
    ```
 
    zum Beispiel `home-2026-10-12-143012.tar` (Datum,
-   Uhrzeit mit Sekunden). Solange es schreibt, zeigt es
+   Uhrzeit mit Sekunden). Im Menü fragt das Skript
+   vorher „Wohin soll die Sicherung?": Enter nimmt diesen
+   Ordner, eine Nummer ein angestecktes Wechsellaufwerk
+   (USB-Stick; die Sicherung kommt dort in den Ordner
+   `clawbook`), oder Sie geben einen Ordner ein, zum
+   Beispiel `E:\`. Solange es schreibt, zeigt es
    alle fünf Sekunden einen Punkt — bei einem Home von
    einigen Gigabyte dauert das ein paar Minuten. Nicht
    abbrechen. Am Ende steht „Sicherung geschrieben: …".
+   Liegt die Datei in Ihrem Windows-Profil, erinnert das
+   Skript daran, dass viele Poolrechner das Profil beim
+   Abmelden löschen (Abschnitt 9).
 5. Lief der Container vorher, startet das Skript ihn
    wieder — auch, wenn die Sicherung scheitert.
+6. Liegen mehr als drei Sicherungen im Ordner, bietet das
+   Skript an, die ältesten zu löschen; die neuesten drei
+   bleiben. Enter lässt alle liegen.
 
 Ein `.tar` ist ein Archiv, das Dateien samt ihren
 Linux-Rechten enthält — deshalb dieses Format und nicht
@@ -345,7 +364,7 @@ Alternative für später.
    Beispiel `E:\home-2026-10-12-143012.tar`.
    Anführungszeichen (etwa vom Explorer-Befehl „Als Pfad
    kopieren") stören nicht. Oder: die Datei vorher nach
-   `%USERPROFILE%\clawbook\sicherungen\` legen — den Ordner
+   `%USERPROFILE%\clawbook\standard\sicherungen\` legen — den Ordner
    legt das Skript beim ersten Aufruf an, also einmal den
    Befehl ausführen, mit `0` beenden, Datei kopieren,
    Befehl erneut ausführen — dann erscheint sie in der
@@ -394,7 +413,7 @@ auch, wenn auf dem Rechner schon ein Home-Volume existiert —
 etwa um zu einem früheren Stand zurückzukehren.
 
 Das Skript prüft die Datei und zeigt ihren Stand wie in
-Abschnitt 6. Dann fragt es: „Dein jetziges Home wird durch
+Abschnitt 6. Dann fragt es: „Ihr jetziges Home wird durch
 die Sicherung ersetzt. Es wird vorher automatisch
 gesichert. Weiter? [j/N]" — nur `j` setzt fort, Enter
 bricht ab. Es **sichert dann zuerst automatisch das
@@ -476,10 +495,12 @@ die Sicherungen, der Schlüssel, das VSCodePack). Deshalb:
    findet ihn der Import später in einer Liste. Der
    Befehl startet die gespeicherte Fassung des Skripts
    ohne Menü (mehr dazu in Abschnitt 11) und tut sonst
-   dasselbe wie Menüpunkt [3]. Alternativ: Menüpunkt [3]
-   und die Datei danach aus
-   `%USERPROFILE%\clawbook\sicherungen\` auf den Stick
-   verschieben.
+   dasselbe wie Menüpunkt [3]. Geben Sie statt einer
+   Datei einen Ordner an (`-File "E:\clawbook\"`), wählt
+   das Skript den Dateinamen selbst. Einfacher:
+   Menüpunkt [3] und bei „Wohin soll die Sicherung?" die
+   Nummer des Sticks wählen. Ein FAT32-Laufwerk erkennt
+   das Skript, bevor es schreibt.
 3. **Löschen Sie alte Sicherungen** im Profil regelmäßig
    (Abschnitt 5) und bewahren Sie den Stick sicher auf —
    er enthält Ihre Logins.
@@ -517,7 +538,7 @@ aktualisieren mit Menüpunkt [2])", ist das Image älter als
 das Skript. Das Skript arbeitet trotzdem; aktualisieren
 Sie bei Gelegenheit mit [2] (Abschnitt 3). Dasselbe sagt
 die Meldung „Hinweis: Das Image im Container ist älter als
-dieses Skript. Aktualisiere es mit Menüpunkt [2]."
+dieses Skript. Aktualisieren Sie es mit Menüpunkt [2]."
 
 Die Zeile „Neuestes VS Code:" fehlt, wenn Microsoft nicht
 schnell genug antwortet; das ist kein Fehler.
@@ -561,7 +582,7 @@ nicht, sagt das Skript „Der Container läuft nicht – ich
 starte ihn zuerst." und startet ihn.
 
 **Protokolle:** Jeder Lauf des Skripts schreibt in
-`%LOCALAPPDATA%\clawbook\logs\clawbook-JJJJMMTT-HHMM.log`
+`%LOCALAPPDATA%\clawbook\logs\clawbook-JJJJMMTT-HHMMSS.log`
 (eine Datei pro Lauf, die neuesten 30 bleiben); den Pfad
 nennt es am Anfang und bei jedem Fehler. Scheitert der
 Download des Images, steht die Meldung von `wslc` (aus dem
@@ -613,6 +634,77 @@ powershell -ExecutionPolicy Bypass -File "$env:LOCALAPPDATA\clawbook\clawbook.ps
 
 Beachten Sie: So läuft die **gespeicherte** Fassung. Der
 Befehl von der Startseite holt vorher immer die neueste.
+
+### Mehrere clawbooks: Bücher
+
+Ein **Buch** ist ein eigenständiges clawbook: eigener
+Container, eigenes Home, eigener Austauschordner, eigene
+Sicherungen. Mehrere Bücher auf einem Rechner trennen
+zum Beispiel zwei Lehrveranstaltungen oder geben einem
+Experiment einen Ort, den Sie danach wegwerfen. Wer nur
+ein clawbook braucht, merkt von Büchern nichts.
+
+Ihr clawbook ist das Buch **standard**. Jedes Buch hat
+einen Ordner:
+
+```text
+%USERPROFILE%\clawbook\<name>\
+    austausch\      im Container ~/austausch
+    sicherungen\    die Sicherungen dieses Buchs
+    buch.json       Steckbrief: Container, Volume, Ports, SSH-Host
+```
+
+| | Buch `standard` | Buch `<name>` |
+|---|---|---|
+| Container | `clawbook` | `clawbook-<name>` |
+| Home-Volume | `clawbook-home` | `clawbook-home-<name>` |
+| SSH | `ssh clawbook` (Port 2222) | `ssh clawbook-<name>` (nächster freier Port ab 2223) |
+| Remotedesktop | Port 3390 | nächster freier Port ab 3391 |
+| Sicherung | `home-<datum>.tar` | `home-<name>-<datum>.tar` |
+
+**Umzug beim ersten Start.** Vor den Büchern lagen
+`austausch` und `sicherungen` direkt in
+`%USERPROFILE%\clawbook\`. Das Skript fragt einmal
+„Jetzt umziehen? [J/n]" und verschiebt beide nach
+`standard\`. Weil der Austauschordner in den Container
+eingebunden ist, legt es den Container danach einmal neu
+an; Ihr Home bleibt, laufende Programme im Container
+enden. Lässt sich ein Ordner nicht verschieben (eine
+Datei darin ist geöffnet), bleibt er, wo er ist, das
+Skript arbeitet damit weiter und fragt beim nächsten
+Start wieder. Mit `n` bleibt alles am alten Ort.
+
+**[13] Buch wechseln oder neues Buch anlegen** zeigt die
+Bücher und „neues Buch anlegen". Ein Name besteht aus
+Kleinbuchstaben, Ziffern und Bindestrichen (höchstens
+24 Zeichen). Das neue Buch ist zunächst leer: Das Menü
+bietet „neu einrichten" oder „aus einer Sicherung
+importieren" an — dort erscheinen auch die Sicherungen
+des Buchs `standard`, so zieht ein Home von Buch zu
+Buch.
+
+Sobald es zwei Bücher gibt, fragt das Skript beim Start
+„Welches Buch möchten Sie öffnen?" (Enter nimmt das
+zuletzt benutzte) und nennt das aktive Buch in der
+Kopfzeile des Menüs. Mehrere Bücher dürfen gleichzeitig
+laufen. Die VSCodePacks gelten für alle Bücher; [9]
+verbindet VS Code mit dem aktiven Buch. Ein Eintrag im
+Startmenü fragt bei mehreren Büchern ebenfalls nach dem
+Buch.
+
+**[14] dieses Buch wegwerfen** erscheint nur in anderen
+Büchern als `standard`. Es löscht Container, Home,
+SSH-Eintrag und den Ordner des Buchs samt Austauschordner
+und Sicherungen. Vorher verlangt es den Namen des Buchs
+als Bestätigung und bietet eine Sicherung an; sie kommt
+in den Ordner `sicherungen` des Buchs `standard`. Das
+Buch `standard` lässt sich nicht wegwerfen, nur
+zurücksetzen (Abschnitt 8).
+
+Ohne Frage wählt die Variable `CLAWBOOK_BUCH` ein Buch,
+zum Beispiel `$env:CLAWBOOK_BUCH = 'standard'` vor dem
+gewohnten Befehl (beim direkten Start des Skripts:
+`-Buch standard`).
 
 ### Eine andere Image-Version benutzen (Testmodus)
 
