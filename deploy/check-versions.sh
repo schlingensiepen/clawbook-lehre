@@ -14,7 +14,17 @@ FILE=${1:-deploy/versions.env}
 
 npm_latest()  { npm view "$1" version 2>/dev/null; }
 pypi_latest() { curl -fsSL "https://pypi.org/pypi/$1/json" | jq -r .info.version; }
-gh_latest()   { curl -fsSL "https://api.github.com/repos/$1/releases/latest" | jq -r .tag_name | sed 's/^v//'; }
+# GitHub API with the token of the workflow (GH_TOKEN or GITHUB_TOKEN) when
+# there is one: without it the shared runners soon hit the rate limit and
+# the report says "nicht ermittelbar".
+gh_latest() {
+  local auth=()
+  if [ -n "${GH_TOKEN:-${GITHUB_TOKEN:-}}" ]; then
+    auth=(-H "Authorization: Bearer ${GH_TOKEN:-${GITHUB_TOKEN:-}}")
+  fi
+  curl -fsSL "${auth[@]}" -H "Accept: application/vnd.github+json" \
+    "https://api.github.com/repos/$1/releases/latest" | jq -r .tag_name | sed 's/^v//'
+}
 node22_latest() {
   curl -fsSL https://nodejs.org/dist/index.json \
     | jq -r '[.[] | select(.version | startswith("v22."))][0].version' | sed 's/^v//'

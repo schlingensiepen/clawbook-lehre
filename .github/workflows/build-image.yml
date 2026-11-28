@@ -35,13 +35,26 @@ jobs:
             [void][System.Management.Automation.Language.Parser]::ParseFile((Resolve-Path $f).Path, [ref]$t, [ref]$e)
             foreach ($x in $e) { Write-Host "::error file=$f,line=$($x.Extent.StartLineNumber)::$($x.Message)"; $bad++ }
           }
-          Install-Module PSScriptAnalyzer -Scope CurrentUser -Force
+          # Fixed version: a new release of the analyzer must not turn an
+          # unchanged script red. Raise it on purpose.
+          Install-Module PSScriptAnalyzer -RequiredVersion 1.25.0 -Scope CurrentUser -Force
+          Import-Module PSScriptAnalyzer -RequiredVersion 1.25.0
           foreach ($f in $files) {
             foreach ($r in (Invoke-ScriptAnalyzer -Path $f -Settings ./PSScriptAnalyzerSettings.psd1 -Severity Error,Warning)) {
               Write-Host "::error file=$f,line=$($r.Line)::$($r.RuleName): $($r.Message)"; $bad++
             }
           }
           exit $bad
+      - name: Test PowerShell scripts
+        # The tests of the Windows script (Pester) start through
+        # windows/tests/run.ps1; a tree without that file has none.
+        shell: pwsh
+        run: |
+          if (Test-Path -LiteralPath windows/tests/run.ps1) {
+            pwsh -File windows/tests/run.ps1
+            exit $LASTEXITCODE
+          }
+          Write-Host 'windows/tests/run.ps1 not found - no PowerShell tests in this tree.'
       - name: Lint shell scripts
         run: |
           shellcheck deploy/rootfs/etc/cont-init.d/10-clawbook \
@@ -50,18 +63,34 @@ jobs:
                      deploy/rootfs/usr/local/bin/wsm \
                      deploy/rootfs/etc/profile.d/zz-clawbook-menu.sh \
                      deploy/rootfs/etc/profile.d/clawbook-secrets.sh \
+                     deploy/rootfs/etc/profile.d/clawbook-path.sh \
                      deploy/check-versions.sh \
                      deploy/smoke-test.sh
       - name: Check Python scripts
         run: PYTHONPYCACHEPREFIX="${RUNNER_TEMP}/pycache" python3 -m py_compile deploy/rootfs/usr/local/bin/clawbook
       - name: No internal project references
-        # The product must stand on its own: no decision or requirement
-        # numbers from the maintainers' private notes.
+        # The product must stand on its own and everything in it is public:
+        # no decision or requirement numbers from the maintainers' private
+        # notes (three or more digits), no wiki links, no private key, no
+        # host name of a private network (as a pattern - the names
+        # themselves do not belong here either).
         run: |
-          if git grep -nIE '\b(DEC|REQ|REP|IDEA|BR|REC)-[0-9]{3}\b' -- . ':!.github' \
-             || git grep -nF '[[' -- '*.md'; then
-            echo "::error::internal references found"; exit 1
+          bad=0
+          if git grep -nIE '\b(DEC|REQ|REP|IDEA|BR|REC)-[0-9]{3,}\b' -- . ':!.github'; then
+            echo "::error::internal reference numbers found"; bad=1
           fi
+          if git grep -nF '[[' -- '*.md'; then
+            echo "::error::wiki links found"; bad=1
+          fi
+          # A key starts a line with its header; the scripts only look for
+          # the marker inside a line.
+          if git grep -nIE '^[[:space:]]*-----BEGIN [A-Z0-9 ]*PRIVATE KEY' -- .; then
+            echo "::error::header line of a private key found"; bad=1
+          fi
+          if git grep -nIE '\b[a-z0-9-]+\.(home|lan|corp|fritz\.box)\b([^(]|$)' -- .; then
+            echo "::error::host name of a private network found"; bad=1
+          fi
+          exit "${bad}"
 
   build:
     needs: lint
@@ -122,6 +151,22 @@ jobs:
             echo "EOF"
           } >> "$GITHUB_OUTPUT"
 
+      # Before the first build: the tested image and the published one get
+      # the same labels (and so are the same image).
+      - name: Compute tags and labels
+        id: meta
+        uses: docker/metadata-action@v6
+        with:
+          images: ${{ env.IMAGE }}
+          tags: |
+            type=ref,event=branch
+            type=ref,event=tag
+            type=sha,format=long
+            type=raw,value=latest,enable={{is_default_branch}}
+          labels: |
+            org.opencontainers.image.title=clawbook-lehre
+            org.opencontainers.image.description=Arbeitsrechner für die Arbeit mit KI-Agenten
+
       - name: Build for the smoke test
         uses: docker/build-push-action@v7
         with:
@@ -129,6 +174,7 @@ jobs:
           file: deploy/Containerfile
           load: true
           tags: clawbook-lehre:smoke
+          labels: ${{ steps.meta.outputs.labels }}
           build-args: ${{ steps.versions.outputs.args }}
 
       - name: Smoke test
@@ -144,20 +190,6 @@ jobs:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
-
-      - name: Compute tags and labels
-        id: meta
-        uses: docker/metadata-action@v6
-        with:
-          images: ${{ env.IMAGE }}
-          tags: |
-            type=ref,event=branch
-            type=ref,event=tag
-            type=sha,format=long
-            type=raw,value=latest,enable={{is_default_branch}}
-          labels: |
-            org.opencontainers.image.title=clawbook-lehre
-            org.opencontainers.image.description=Arbeitsrechner für die Arbeit mit KI-Agenten
 
       # Same daemon, same build args: this build comes from the cache and
       # pushes exactly the image that passed the smoke test.
