@@ -70,6 +70,10 @@ RUN test -n "${NODE_VERSION}" \
       | grep " node-v${NODE_VERSION}-linux-x64.tar.xz\$" | sha256sum -c - \
  && tar -xJf "node-v${NODE_VERSION}-linux-x64.tar.xz" -C /usr/local --strip-components=1 \
       --exclude='*/CHANGELOG.md' --exclude='*/LICENSE' --exclude='*/README.md' \
+ && mkdir -p /usr/local/share/doc/node \
+ && tar -xJf "node-v${NODE_VERSION}-linux-x64.tar.xz" -C /usr/local/share/doc/node \
+      --strip-components=1 "node-v${NODE_VERSION}-linux-x64/LICENSE" \
+ && test -s /usr/local/share/doc/node/LICENSE \
  && rm "node-v${NODE_VERSION}-linux-x64.tar.xz" \
  && node --version && npm --version
 
@@ -109,12 +113,16 @@ RUN curl -fsSL https://antigravity.google/cli/install.sh | bash -s -- --dir /usr
  && test -x /usr/local/bin/agy
 
 # --- Further tools -----------------------------------------------------------
-# Browsers for every Playwright copy in the image live in one shared place.
-# playwright-cli and Playwright-MCP use Chrome by default, which the image
-# does not have; PLAYWRIGHT_MCP_BROWSER (read by both) switches them to the
-# Chromium that Playwright installs.
-ENV PLAYWRIGHT_BROWSERS_PATH=/opt/ms-playwright \
-    PLAYWRIGHT_MCP_BROWSER=chromium \
+# The only browser in the image is Chromium from Debian (package chromium,
+# base system above). The browser builds that Playwright downloads itself
+# (Chrome for Testing, its headless shell, ffmpeg) are not installed: their
+# licence does not allow passing them on in an image. playwright-cli and
+# Playwright-MCP use Chrome by default; PLAYWRIGHT_MCP_BROWSER and
+# PLAYWRIGHT_MCP_EXECUTABLE_PATH (read by both) point them to the Debian
+# Chromium. /usr/bin/chromium is a wrapper script; Playwright needs the
+# binary itself.
+ENV PLAYWRIGHT_MCP_BROWSER=chromium \
+    PLAYWRIGHT_MCP_EXECUTABLE_PATH=/usr/lib/chromium/chromium \
     UV_TOOL_DIR=/opt/uv-tools \
     UV_TOOL_BIN_DIR=/usr/local/bin
 
@@ -122,49 +130,33 @@ ARG PLAYWRIGHT_VERSION
 ARG PLAYWRIGHT_CLI_VERSION
 ARG PLAYWRIGHT_MCP_VERSION
 ARG WIKIJS_MCP_VERSION
-# playwright-cli and Playwright-MCP bring their own playwright-core, often
-# a newer one that expects another Chromium revision: install Chromium for
-# every copy (without the extra headless shell, which they do not use).
+# No "playwright install": nothing is downloaded from the browser CDN
+# (PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD guards the npm install as well).
 RUN test -n "${PLAYWRIGHT_VERSION}" -a -n "${PLAYWRIGHT_CLI_VERSION}" \
          -a -n "${PLAYWRIGHT_MCP_VERSION}" -a -n "${WIKIJS_MCP_VERSION}" \
- && npm install -g --omit=dev \
+ && test -x /usr/lib/chromium/chromium \
+ && PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 npm install -g --omit=dev \
       "playwright@${PLAYWRIGHT_VERSION}" \
       "@playwright/cli@${PLAYWRIGHT_CLI_VERSION}" \
       "@playwright/mcp@${PLAYWRIGHT_MCP_VERSION}" \
       "@cahaseler/wikijs-mcp@${WIKIJS_MCP_VERSION}" \
  && npm cache clean --force \
- && playwright install --with-deps chromium \
- && find /usr/local/lib/node_modules -type f \
-      -path '*/node_modules/playwright-core/package.json' -printf '%h\n' \
-    | while read -r core; do \
-        node "${core}/cli.js" install --with-deps --no-shell chromium || exit 1; \
-      done \
- && chmod -R a+rX /opt/ms-playwright \
- && rm -rf /var/lib/apt/lists/*
+ && test -d /usr/local/lib/node_modules/@playwright/cli/skills/playwright-cli
 
-# notebooklm-py with its browser extra: "clawbook notebooklm anmelden" (and
-# "notebooklm login") open Chromium through the Python Playwright, pinned to a release whose Chromium is
-# already in /opt/ms-playwright.
+# notebooklm-py with its browser extra: "clawbook notebooklm anmelden" opens
+# the Debian Chromium through the Python Playwright (executable_path). No
+# browser is installed for it.
 ARG GRAPHIFY_VERSION
 ARG NOTEBOOKLM_VERSION
 ARG PLAYWRIGHT_PYTHON_VERSION
 RUN test -n "${GRAPHIFY_VERSION}" -a -n "${NOTEBOOKLM_VERSION}" \
          -a -n "${PLAYWRIGHT_PYTHON_VERSION}" \
  && uv tool install "graphifyy==${GRAPHIFY_VERSION}" \
- && uv tool install "notebooklm-py[browser]==${NOTEBOOKLM_VERSION}" \
+ && PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 \
+      uv tool install "notebooklm-py[browser]==${NOTEBOOKLM_VERSION}" \
       --with "playwright==${PLAYWRIGHT_PYTHON_VERSION}" \
- && /opt/uv-tools/notebooklm-py/bin/python -m playwright install chromium \
  && chmod -R a+rX /opt/uv-tools \
  && uv cache clean
-
-# Every Playwright "install" (also "playwright-cli install --skills" for an
-# already present browser) takes a lock in the browser directory and notes
-# its own path under .links. Only these two places become writable for the
-# group "student"; the installed browsers stay read-only.
-RUN chgrp student /opt/ms-playwright \
- && chgrp -R student /opt/ms-playwright/.links \
- && chmod 2775 /opt/ms-playwright /opt/ms-playwright/.links \
- && find /opt/ms-playwright/.links -type f -exec chmod g+w {} +
 
 # WorkspaceManager from the vendored wheel, checksum pinned in versions.env.
 # Its entry point goes to /opt/clawbook/tool-bin: /usr/local/bin/wsm is a

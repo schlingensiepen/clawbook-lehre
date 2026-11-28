@@ -13,8 +13,12 @@ sofern nicht anders gewünscht.
   Agenten in tmux; `wsm update` wandelt Dokumente aus `raw/` nach `input/`.
 - Playwright: `playwright-cli` steuert Chromium von der Kommandozeile
   (Skill `playwright-cli`, sparsam im Kontext); der MCP-Server `playwright`
-  bietet dasselbe als Werkzeuge an. Chromium liegt im Image, ein Fenster
-  gibt es nur auf dem Remotedesktop.
+  bietet dasselbe als Werkzeuge an. Der einzige Browser im Image ist das
+  Chromium von Debian; ein Fenster gibt es nur auf dem Remotedesktop.
+  Eigene Playwright-Skripte müssen ihn angeben, sonst findet
+  `chromium.launch()` keinen Browser: `executablePath:
+  '/usr/lib/chromium/chromium'` (Python: `executable_path=…`). Nicht
+  `playwright install` aufrufen.
 - NotebookLM: `notebooklm` (Skill `notebooklm`). Anmeldung macht die
   Nutzerin oder der Nutzer selbst mit `clawbook notebooklm` (Chromium auf
   dem Remotedesktop; nicht `notebooklm login`).

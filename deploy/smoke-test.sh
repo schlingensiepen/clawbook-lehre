@@ -343,7 +343,7 @@ json_ok "${out}" 'all(r["agenten"][a] == "eingetragen" for r in d["eintraege"] i
   || fail "clawbook agenten status: unexpected after the start: ${out}"
 # shellcheck disable=SC2016 # expands on the container side
 ssh_run 'set -e
-  claude mcp list </dev/null | grep -q "^playwright: playwright-mcp --headless"
+  claude mcp list </dev/null | grep -q "^playwright: playwright-mcp --headless --user-data-dir /home/student/.cache/ms-playwright-mcp/profile-claude"
   codex mcp list --json </dev/null | python3 -c "import json,sys; sys.exit(0 if any(s[\"name\"] == \"playwright\" for s in json.load(sys.stdin)) else 1)"
   copilot mcp list --json </dev/null | python3 -c "import json,sys; sys.exit(0 if \"playwright\" in json.load(sys.stdin)[\"mcpServers\"] else 1)"
   timeout 120 opencode mcp list </dev/null 2>&1 | grep -q "playwright"
@@ -365,6 +365,33 @@ out=$(ssh_run 'clawbook agenten sync') || fail "clawbook agenten sync failed: ${
 if ! has 'Alles aktuell, nichts geändert' || ! has 'stitch .*fehlt STITCH_API_KEY' || ! has 'clawbook agenten schluessel STITCH_API_KEY'; then
   fail "clawbook agenten sync: expected no change and the missing Stitch key: ${out}"
 fi
+# A shared Playwright-MCP profile of an older image is copied into an agent
+# profile that does not exist yet: without locks and caches, the newest by
+# its cookie file; the source stays as it is.
+# shellcheck disable=SC2016 # expands on the container side
+ssh_run 'set -e; b=~/.cache/ms-playwright-mcp
+  rm -rf "$b/profile-codex" "$b"/mcp-*
+  mkdir -p "$b/mcp-chromium-abc1234/Default" "$b/mcp-chromium-abc1234/Cache" "$b/mcp-chrome-for-testing-0000000/Default"
+  echo alt > "$b/mcp-chrome-for-testing-0000000/Default/Cookies"
+  touch -d "2 days ago" "$b/mcp-chrome-for-testing-0000000/Default/Cookies"
+  echo smoke-cookie > "$b/mcp-chromium-abc1234/Default/Cookies"
+  touch "$b/mcp-chromium-abc1234/Cache/x"
+  ln -s "oldhost-4711" "$b/mcp-chromium-abc1234/SingletonLock"
+  touch -d "3 days ago" "$b/mcp-chromium-abc1234"
+  mkdir "$b/.neu-codex-smoke"' || fail "could not prepare an old Playwright-MCP profile"
+out=$(ssh_run 'clawbook agenten sync') || fail "clawbook agenten sync (profile adoption) failed: ${out}"
+has 'Browser-Profil des Playwright-MCP übernommen \(mcp-chromium-abc1234 -> profile-codex\)' \
+  || fail "clawbook agenten sync did not adopt the old Playwright-MCP profile: ${out}"
+# shellcheck disable=SC2016 # expands on the container side
+ssh_run 'set -e; b=~/.cache/ms-playwright-mcp
+  grep -qx smoke-cookie "$b/profile-codex/Default/Cookies"
+  test -z "$(find "$b/profile-codex" -name "Singleton*" -o -name Cache)"
+  test ! -e "$b/.neu-codex-smoke"
+  grep -qx smoke-cookie "$b/mcp-chromium-abc1234/Default/Cookies"
+  test -L "$b/mcp-chromium-abc1234/SingletonLock" && test -f "$b/mcp-chromium-abc1234/Cache/x"
+  rm -rf "$b"/mcp-*' || fail "adopted Playwright-MCP profile: wrong content, or the source was changed"
+out=$(ssh_run 'clawbook agenten sync') || fail "clawbook agenten sync failed: ${out}"
+has 'Alles aktuell, nichts geändert' || fail "clawbook agenten sync after the profile adoption is not idle: ${out}"
 # Own entries with other names survive (also comments in Codex' TOML and
 # OpenCode's JSONC); then the key for Stitch, given on stdin.
 # shellcheck disable=SC2016 # expands on the container side
@@ -467,16 +494,20 @@ echo "rdp ok"
 # Browsers as student, without root and without internet (data: URLs):
 # playwright-cli (skills, headless, on display :0), Playwright-MCP over
 # stdio, and the Python Playwright of notebooklm (headless and on :0).
+# All of them drive the Chromium of Debian (/usr/lib/chromium/chromium).
 # shellcheck disable=SC2016 # expands on the container side
 ssh_run 'set -e; d=$(mktemp -d); cd "$d"
   # "open" starts a background daemon: its output goes to a file (the ssh
   # channel must not stay open), and every exit closes all its browsers.
   trap '"'"'rc=$?; [ $rc = 0 ] || cat "$d/cli.log" 2>/dev/null
     timeout 30 playwright-cli close-all >/dev/null 2>&1; cd /; rm -rf "$d"; exit $rc'"'"' EXIT
-  timeout 120 playwright-cli install --skills >>"$d/cli.log" 2>&1
+  # The documented manual way; it must not fetch a browser.
+  PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 timeout 120 playwright-cli install --skills >>"$d/cli.log" 2>&1
   test -f .claude/skills/playwright-cli/SKILL.md
+  test "$PLAYWRIGHT_MCP_EXECUTABLE_PATH" = /usr/lib/chromium/chromium
   timeout 90 playwright-cli open "data:text/html,<title>cli-smoke</title>ok" >>"$d/cli.log" 2>&1 </dev/null
   timeout 30 playwright-cli eval document.title 2>>"$d/cli.log" | grep -q cli-smoke
+  pgrep -u student -f "^/usr/lib/chromium/chromium .*--remote-debugging-pipe" >/dev/null
   timeout 30 playwright-cli close >>"$d/cli.log" 2>&1
   timeout 90 playwright-cli open --headed "data:text/html,<title>cli-headed</title>ok" >>"$d/cli.log" 2>&1 </dev/null
   timeout 30 playwright-cli eval document.title 2>>"$d/cli.log" | grep -q cli-headed
@@ -503,9 +534,14 @@ try:
     p.stdin.write(json.dumps({"jsonrpc": "2.0", "method": "notifications/initialized"}) + "\n")
     r = call(2, "tools/call", {"name": "browser_navigate",
                                "arguments": {"url": "data:text/html,<title>mcp-smoke</title>ok"}})
-    call(3, "tools/call", {"name": "browser_close", "arguments": {}})
     if "mcp-smoke" not in json.dumps(r) or r.get("result", {}).get("isError"):
         sys.exit(json.dumps(r)[:600])
+    # The browser must be the Chromium of Debian.
+    if subprocess.run(["pgrep", "-u", "student", "-f",
+                       "^/usr/lib/chromium/chromium .*--remote-debugging-pipe"],
+                      stdout=subprocess.DEVNULL).returncode != 0:
+        sys.exit("playwright-mcp does not run /usr/lib/chromium/chromium")
+    call(3, "tools/call", {"name": "browser_close", "arguments": {}})
 finally:
     # Not ending on EOF is no failure: end the server and its Chromium.
     try:
@@ -522,7 +558,7 @@ ssh_run 'timeout 120 /opt/uv-tools/notebooklm-py/bin/python -' <<'PY' || fail "n
 from playwright.sync_api import sync_playwright
 with sync_playwright() as p:
     for headless in (True, False):
-        b = p.chromium.launch(headless=headless)
+        b = p.chromium.launch(headless=headless, executable_path="/usr/lib/chromium/chromium")
         page = b.new_page()
         page.goto("data:text/html,<title>nlm-smoke</title>ok")
         assert page.title() == "nlm-smoke"
@@ -610,6 +646,16 @@ ssh_run 'rm -rf ~/.notebooklm'
 docker exec "${NAME}" rm -f /run/clawbook-nlm-test
 echo "notebooklm login ok"
 
+# No browser from Playwright's own downloads (Chrome for Testing, headless
+# shell, ffmpeg): neither in the image nor fetched by the tests above.
+# shellcheck disable=SC2016 # expands on the container side
+docker exec "${NAME}" sh -c 'test ! -e /opt/ms-playwright \
+  && test -z "$(find / -xdev \( -path "*/ms-playwright/chrom*" -o -path "*/ms-playwright/ffmpeg*" \
+       -o -name chrome-headless-shell \) -print -quit 2>/dev/null)" \
+  && test -z "$(ls -d /home/student/.cache/ms-playwright/chrom* /home/student/.cache/ms-playwright/ffmpeg* 2>/dev/null)"' \
+  || fail "a browser download of Playwright is in the image or was fetched by a test"
+echo "no playwright browser download ok"
+
 # Samba: share "student" is writable with the password the start shows.
 smb_pw=$(docker exec "${NAME}" cat /home/student/.clawbook/samba-password)
 grep -qF "Passwort ${smb_pw}" <<<"${logs}" \
@@ -629,9 +675,27 @@ docker cp "${NAME}:/home/student/.ssh/id_ed25519" "${WORK}/key" >/dev/null
 second=$(ssh-keygen -lf "${WORK}/key")
 [ "${first}" = "${second}" ] || fail "SSH key changed after recreating the container"
 ssh_run true || fail "SSH login failed after recreating the container"
+# Stale Chromium profile locks (left by a former container) go at the start;
+# a regular file of that name and links in other places stay.
+# shellcheck disable=SC2016 # expands on the container side
+ssh_run 'set -e
+  for d in ~/.config/chromium ~/.notebooklm/profiles/default/browser_profile ~/.cache/ms-playwright-mcp/profile-claude ~/smoke-lock; do
+    mkdir -p "$d"; ln -sfn "oldhost-4711" "$d/SingletonLock"; ln -sfn "12345" "$d/SingletonCookie"
+    ln -sfn "/tmp/gone/SingletonSocket" "$d/SingletonSocket"
+  done
+  mkdir -p ~/.cache/ms-playwright-mcp/profile-codex && touch ~/.cache/ms-playwright-mcp/profile-codex/SingletonLock' \
+  || fail "could not prepare stale profile locks"
 # A deleted sample must not come back.
 ssh_run 'rm -rf ~/source/samples' && docker restart "${NAME}" >/dev/null && wait_healthy
 ssh_run 'test ! -e ~/source/samples' || fail "sample project was recreated after deletion"
+# shellcheck disable=SC2016 # expands on the container side
+ssh_run 'set -e
+  for d in ~/.config/chromium ~/.notebooklm/profiles/default/browser_profile ~/.cache/ms-playwright-mcp/profile-claude; do
+    for n in SingletonLock SingletonCookie SingletonSocket; do test ! -L "$d/$n"; done
+  done
+  test -f ~/.cache/ms-playwright-mcp/profile-codex/SingletonLock && test -L ~/smoke-lock/SingletonLock
+  rm -rf ~/smoke-lock ~/.cache/ms-playwright-mcp/profile-codex/SingletonLock' \
+  || fail "stale Chromium profile locks were not removed at the start (or too much was)"
 echo "recreate ok"
 
 # clawbook key new: new key pair, the new key logs in, the old one no longer.

@@ -17,6 +17,7 @@
 #    "clawbook agenten sync") and ~/.clawbook/agenten.d (own entries). The
 #    sync itself runs in the service clawbook-restore after the restore,
 #    so SSH does not wait for it.
+# 7. Removes stale Chromium profile locks left by a former container.
 #
 # Settings (environment variables, shown only):
 #   CLAWBOOK_SSH_PORT  host port mapped to SSH port 22   (default 2222)
@@ -147,3 +148,25 @@ if [ -e "${STATE_DIR}/secrets" ]; then
   chown "${USER_NAME}:${USER_NAME}" "${STATE_DIR}/secrets"
   chmod 0600 "${STATE_DIR}/secrets"
 fi
+
+# 7. Stale Chromium profile locks. A container created anew (update, other
+#    image) gets a new host name while the home volume stays. If Chromium
+#    ran when the old container stopped, its profile still holds
+#    SingletonLock -> "<old host>-<pid>", and Chromium refuses to start
+#    ("profile appears to be in use by another computer", no window). No
+#    browser runs at this point, so every such lock is stale. Only the
+#    known profiles, only links and sockets with exactly these names, and
+#    as the user, so a prepared link cannot reach beyond the home.
+shopt -s nullglob
+PROFILES=("${USER_HOME}/.config/chromium"
+  "${USER_HOME}/.notebooklm/browser_profile"
+  "${USER_HOME}"/.notebooklm/profiles/*/browser_profile
+  "${USER_HOME}"/.cache/ms-playwright-mcp/*)
+shopt -u nullglob
+for PROFILE in "${PROFILES[@]}"; do
+  [ -d "${PROFILE}" ] && [ ! -L "${PROFILE}" ] || continue
+  runuser -u "${USER_NAME}" -- find "${PROFILE}" -mindepth 1 -maxdepth 1 \
+    \( -type l -o -type s \) \
+    \( -name SingletonLock -o -name SingletonCookie -o -name SingletonSocket \) \
+    -delete 2>/dev/null || true
+done

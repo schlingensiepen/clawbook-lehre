@@ -92,6 +92,12 @@ $DefaultFolder = '/home/student/source'
 # Branch or tag for raw downloads (tests); checked in the main part.
 $Ref = if ($env:CLAWBOOK_REF) { "$env:CLAWBOOK_REF".Trim() } else { 'main' }
 $RawBase = "https://raw.githubusercontent.com/schlingensiepen/clawbook-lehre/$Ref"
+# Test mode (another branch or tag): get-clawbook.ps1 keeps that copy of
+# this script in its own file, and the start menu entries stay untouched,
+# so the normal installation keeps starting the normal version.
+$TestMode = ($Ref -ne 'main')
+$ScriptName = if ($TestMode) { 'clawbook-test.ps1' } else { 'clawbook.ps1' }
+$ShortcutHinted = $false
 $CourseWebBase = "$RawBase/windows/vscodepack"
 $VsCodeApi = 'https://update.code.visualstudio.com/api/update/win32-x64-archive/stable/latest'
 $VsCodeLatest = 'https://update.code.visualstudio.com/latest/win32-x64-archive/stable'
@@ -271,12 +277,12 @@ function Get-ContinueCmd {
   # the same image, branch and action; $null if that is not safe. ASCII only:
   # cmd.exe would misread other characters, so the path uses %LOCALAPPDATA%.
   if ($Image -notmatch '^[A-Za-z0-9._/:@-]+\z' -or $Ref -notmatch '^[A-Za-z0-9._/-]+\z') { return $null }
-  $call = '"%SystemRoot%\System32\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -NoExit -ExecutionPolicy Bypass -File "%LOCALAPPDATA%\clawbook\clawbook.ps1"'
+  $call = '"%SystemRoot%\System32\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -NoExit -ExecutionPolicy Bypass -File "%LOCALAPPDATA%\clawbook\' + $ScriptName + '"'
   $call += " -Image $Image"
   if ($Action -and -not $File) { $call += " -Action $Action" }
   if ($Kurs) { $call += " -Kurs $Kurs" }
   $lines = @('@echo off', 'set CLAWBOOK_NEWWINDOW=1')
-  if ($Ref -ne 'main') { $lines += "set CLAWBOOK_REF=$Ref" }
+  if ($TestMode) { $lines += "set CLAWBOOK_REF=$Ref" }
   return (($lines + $call) -join "`r`n") + "`r`n"
 }
 
@@ -285,7 +291,7 @@ function Open-NewWindow {
   # would inherit the outdated environment of this one. Returns $true if the
   # start went through. Only once, so a persisting problem cannot chain windows.
   if ($env:CLAWBOOK_NEWWINDOW -eq '1' -or $env:CLAWBOOK_NOPAUSE -eq '1') { return $false }
-  if (-not (Test-Path -LiteralPath (Join-Path $AppDir 'clawbook.ps1'))) { return $false }
+  if (-not (Test-Path -LiteralPath (Join-Path $AppDir $ScriptName))) { return $false }
   $text = Get-ContinueCmd
   if (-not $text) { return $false }
   try {
@@ -875,7 +881,10 @@ function Export-Home($Target, [switch]$NoRestart) {
   }
   $dir = Split-Path -Parent $Target
   New-Item -ItemType Directory -Force -Path $dir | Out-Null
-  $name = Split-Path -Leaf $Target
+  # tar writes to "<name>.part" next to the target; an existing backup of
+  # that name is only replaced once the new one is complete.
+  $name = (Split-Path -Leaf $Target) + '.part'
+  $part = Join-Path $dir $name
   $wasRunning = $s.Running
   if ($wasRunning) { Save-Stand }
   Stop-Clawbook
@@ -891,9 +900,18 @@ function Export-Home($Target, [switch]$NoRestart) {
   Say ("Sichere das Home (etwa {0:N1} GB) nach {1}." -f ($need / 1GB), $Target) 'Cyan'
   Say $LongWaitHint 'Cyan'
   $r = Invoke-WslcWithDots run --rm -v "${Volume}:/h" -v "${dir}:/out" $HelperImage tar -C /h -cpf "/out/$name" .
-  if ($r.Code -ne 0 -or -not (Test-Path -LiteralPath $Target)) {
-    # Never leave a half-written archive that looks like a valid backup.
-    Remove-Item -Force -LiteralPath $Target -ErrorAction SilentlyContinue
+  $done = ($r.Code -eq 0 -and (Test-Path -LiteralPath $part))
+  if ($done) {
+    try { Move-Item -Force -LiteralPath $part -Destination $Target }
+    catch {
+      Log ("Sicherung umbenennen: {0}" -f $_.Exception.Message)
+      $done = $false
+    }
+  }
+  if (-not $done) {
+    # Never leave a half-written archive; a former backup under the target
+    # name stays as it was.
+    Remove-Item -Force -LiteralPath $part -ErrorAction SilentlyContinue
     Restart-AfterFailure $wasRunning
     Fail 'Die Sicherung ist fehlgeschlagen. Einzelheiten stehen im Protokoll.'
   }
@@ -1595,6 +1613,15 @@ function Set-PackShortcut($Pack, $Course) {
   # Start menu entry of the current user; no administrator rights needed.
   # It runs this script with -Action vscode -Kurs <id>, so the container
   # starts first. Normal window: questions and error messages stay visible.
+  if ($TestMode) {
+    # A test version never creates or changes start menu entries: they
+    # belong to the normal installation and keep starting clawbook.ps1.
+    if (-not $script:ShortcutHinted) {
+      $script:ShortcutHinted = $true
+      Say 'Testmodus: Die Einträge im Startmenü bleiben unverändert und starten weiter die normale Fassung. Starten Sie VS Code hier über Menüpunkt [9].' 'Yellow'
+    }
+    return
+  }
   $name = Get-ShortcutName $Course.Id $Course.Title
   try {
     New-Item -ItemType Directory -Force -Path $StartMenuDir | Out-Null
@@ -1748,7 +1775,8 @@ function Install-VsCodePack([string]$Id, $Latest = $null, [switch]$StartFollows)
   }
   Say ("VSCodePack bereit: VS Code {0} in {1}" -f $Latest.Version, $target) 'Green'
   if (-not $StartFollows) {
-    Say ('Starten mit Menüpunkt [9] oder über „{0}“ im Startmenü.' -f ((Get-ShortcutName $Id $course.Title) -replace '\.lnk$', '')) 'Green'
+    if ($TestMode) { Say 'Starten mit Menüpunkt [9].' 'Green' }
+    else { Say ('Starten mit Menüpunkt [9] oder über „{0}“ im Startmenü.' -f ((Get-ShortcutName $Id $course.Title) -replace '\.lnk$', '')) 'Green' }
   }
   return $true
 }
@@ -1889,7 +1917,8 @@ function Install-AllPacks([switch]$StartFollows) {
   Write-Host ''
   Say ('{0} von {1} VSCodePacks sind bereit.' -f $ready, $ids.Count) 'Green'
   if (-not $StartFollows) {
-    Say 'Starten Sie VS Code mit Menüpunkt [9] oder über die Einträge „clawbook VS Code …“ im Startmenü.' 'Green'
+    if ($TestMode) { Say 'Starten Sie VS Code mit Menüpunkt [9].' 'Green' }
+    else { Say 'Starten Sie VS Code mit Menüpunkt [9] oder über die Einträge „clawbook VS Code …“ im Startmenü.' 'Green' }
   }
 }
 
@@ -1957,6 +1986,7 @@ function Show-PackMenu {
         $script:LeaveMenu = $true
         Install-AllPacks -StartFollows
         if (Read-YesNo 'VS Code jetzt starten und mit clawbook verbinden? [J/n]' $true) { $script:PacksSynced = $true; Start-VsCodePack }
+        elseif ($TestMode) { Say 'Starten Sie VS Code später mit Menüpunkt [9].' 'Green' }
         else { Say 'Starten Sie VS Code später mit Menüpunkt [9] oder über die Einträge „clawbook VS Code …“ im Startmenü.' 'Green' }
         return
       }
@@ -1965,6 +1995,7 @@ function Show-PackMenu {
         if (-not $id) { continue }
         $script:LeaveMenu = $true
         if (Read-YesNo 'VS Code jetzt starten und mit clawbook verbinden? [J/n]' $true) { Start-VsCodePack $id }
+        elseif ($TestMode) { Say 'Starten Sie VS Code später mit Menüpunkt [9].' 'Green' }
         else { Say ('Starten Sie VS Code später mit Menüpunkt [9] oder über „{0}“ im Startmenü.' -f ((Get-ShortcutName $id (Get-PackTitle $id)) -replace '\.lnk$', '')) 'Green' }
         return
       }
@@ -2069,8 +2100,29 @@ function Test-TagNewer([string]$Have, [string]$Latest) {
 }
 
 function Get-TmuxHelperLatestTag([int]$TimeoutSec = 10) {
-  # Tag of the newest release on GitHub (unauthenticated), '' if unreachable.
+  # Tag of the newest release on GitHub, '' if unreachable. The release
+  # page redirects ".../releases/latest" to ".../releases/tag/<tag>"; that
+  # needs no API call, which matters where many machines share one address
+  # (the unauthenticated API allows few requests per hour and address).
   Enable-Tls12
+  $loc = ''
+  try {
+    $req = [Net.HttpWebRequest]::Create("$TmuxHelperReleases/latest")
+    $req.Method = 'HEAD'
+    $req.AllowAutoRedirect = $false
+    $req.Timeout = $TimeoutSec * 1000
+    $resp = $req.GetResponse()
+    try { $loc = "$($resp.Headers['Location'])" } finally { $resp.Close() }
+  } catch [Net.WebException] {
+    if ($_.Exception.Response) { $loc = "$($_.Exception.Response.Headers['Location'])" }
+    else { Log ("tmux-helper: Release-Seite nicht erreichbar: {0}" -f $_.Exception.Message) }
+  } catch { Log ("tmux-helper: Release-Seite nicht erreichbar: {0}" -f $_.Exception.Message) }
+  if ($loc -match '/releases/tag/([A-Za-z0-9][A-Za-z0-9._-]*)$') {
+    Log "tmux-helper neueste Version: $($Matches[1]) (Weiterleitung)"
+    return $Matches[1]
+  }
+  Log "tmux-helper: keine Weiterleitung auf ein Release ('$loc'); frage die API"
+  # Fallback: the API.
   try {
     $j = Invoke-RestMethod -UseBasicParsing -TimeoutSec $TimeoutSec -Uri $TmuxHelperApi
     if ("$($j.tag_name)" -match '^[A-Za-z0-9][A-Za-z0-9._-]*$') {
@@ -2101,17 +2153,25 @@ function Test-Sha256File([string]$File, [string]$ShaFile, [string]$Name) {
 function Install-TmuxHelper {
   # Fetches the exe on first use and when GitHub has a newer release;
   # offline, the stored copy is used. Returns $true if the exe is ready.
+  # An exe without a readable version.txt still counts as a stored copy:
+  # it is replaced when possible and used when not.
+  $exists = Test-Path -LiteralPath $TmuxHelperExe
   $have = ''
-  if ((Test-Path -LiteralPath $TmuxHelperExe) -and (Test-Path -LiteralPath $TmuxHelperTagFile)) {
+  if ($exists -and (Test-Path -LiteralPath $TmuxHelperTagFile)) {
     try { $have = ([IO.File]::ReadAllText($TmuxHelperTagFile)).Trim() } catch { $have = '' }
   }
+  $stored = if ($have) { "die vorhandene Fassung $have" } else { 'die vorhandene Fassung' }
   $latest = Get-TmuxHelperLatestTag
   if ($have -and -not (Test-TagNewer $have $latest)) { Log "tmux-helper $have ist aktuell"; return $true }
   if (-not $latest) {
     if ($have) { Say "GitHub ist gerade nicht erreichbar; ich nehme den gespeicherten tmux-helper $have." 'Yellow'; return $true }
-    # The release page may answer although the API does not.
+    # The download link may answer although the tag could not be read.
     $latest = 'latest'
   }
+  # A running exe cannot be replaced: keep it and update on a later start.
+  $newer = if ($latest -eq 'latest') { 'Die neueste Fassung' } else { "Die neue Fassung $latest" }
+  $runningHint = "tmux-helper läuft gerade; ich nehme deshalb weiter $stored. $newer kommt beim nächsten Start über Menüpunkt [12], nachdem Sie tmux-helper geschlossen haben."
+  if ($exists -and (Test-TmuxHelperRunning)) { Say $runningHint 'Yellow'; return $true }
   $base = if ($latest -eq 'latest') { "$TmuxHelperReleases/latest/download" } else { "$TmuxHelperReleases/download/$latest" }
   New-Item -ItemType Directory -Force -Path $TmuxHelperDir | Out-Null
   $name = Split-Path -Leaf $TmuxHelperExe
@@ -2123,7 +2183,7 @@ function Install-TmuxHelper {
   $ok = (Save-Download "$base/$name.sha256" $sha) -and (Save-Download "$base/$name" $part) -and (Test-Path -LiteralPath $part)
   if (-not $ok) {
     Remove-Item -Force -LiteralPath $part, $sha -ErrorAction SilentlyContinue
-    if ($have) { Say "Der Download hat nicht geklappt; ich nehme den gespeicherten tmux-helper $have." 'Yellow'; return $true }
+    if ($exists) { Say "Der Download hat nicht geklappt; ich nehme $stored von tmux-helper." 'Yellow'; return $true }
     Say 'Der Download von tmux-helper ist fehlgeschlagen. Prüfen Sie die Internetverbindung und versuchen Sie es dann erneut.' 'Yellow'
     return $false
   }
@@ -2132,13 +2192,28 @@ function Install-TmuxHelper {
     # Only the fresh download goes; a copy that worked before stays.
     Remove-Item -Force -LiteralPath $part, $sha -ErrorAction SilentlyContinue
     Say 'Die heruntergeladene Datei von tmux-helper ist unvollständig oder beschädigt (die Prüfsumme stimmt nicht). Ich habe sie gelöscht; versuchen Sie es später noch einmal mit Menüpunkt [12].' 'Yellow'
-    if ($have) { Say "Die gespeicherte Fassung $have bleibt erhalten." 'Yellow' }
+    if ($exists) { Say "Die gespeicherte Fassung bleibt erhalten." 'Yellow' }
     return $false
   }
   Remove-Item -Force -LiteralPath $sha -ErrorAction SilentlyContinue
-  Move-Item -Force -LiteralPath $part -Destination $TmuxHelperExe
+  # Started during the download, or still locked: the stored copy stays.
+  $replaced = $false
+  if (-not ($exists -and (Test-TmuxHelperRunning))) {
+    try { Move-Item -Force -LiteralPath $part -Destination $TmuxHelperExe; $replaced = $true }
+    catch { Log ("tmux-helper ersetzen: {0}" -f $_.Exception.Message) }
+  }
+  if (-not $replaced) {
+    Remove-Item -Force -LiteralPath $part -ErrorAction SilentlyContinue
+    if ($exists) {
+      Say "Die Datei von tmux-helper ließ sich nicht ersetzen (sie ist vermutlich noch in Benutzung); ich nehme weiter $stored. $newer kommt beim nächsten Start über Menüpunkt [12]." 'Yellow'
+      return $true
+    }
+    Say "tmux-helper ließ sich nicht in $TmuxHelperDir ablegen. Einzelheiten stehen im Protokoll." 'Yellow'
+    return $false
+  }
   [IO.File]::WriteAllText($TmuxHelperTagFile, "$latest`r`n", $Utf8NoBom)
-  Say "tmux-helper $latest liegt in $TmuxHelperDir" 'Green'
+  $label = if ($latest -eq 'latest') { '(neueste Fassung)' } else { $latest }
+  Say "tmux-helper $label liegt in $TmuxHelperDir" 'Green'
   return $true
 }
 
@@ -2200,7 +2275,15 @@ function Test-SshAlias {
 
 function Start-TmuxHelper {
   # Menu [12]: container first (the sessions live there), then tmux-helper
-  # in its own window; this script does not wait for it.
+  # in its own window; this script does not wait for it. The question
+  # about a missing Windows Terminal comes before anything is started or
+  # downloaded.
+  if (-not (Get-Command wt.exe -ErrorAction SilentlyContinue)) {
+    Say 'Windows Terminal (wt.exe) fehlt auf diesem Rechner. tmux-helper braucht es, um die Sitzungen als Tabs zu öffnen; ohne Windows Terminal zeigt es die Sitzungen nur an.' 'Yellow'
+    Say 'Installieren Sie es aus dem Microsoft Store (https://aka.ms/terminal) oder mit:  winget install Microsoft.WindowsTerminal' 'Yellow'
+    Say 'Je nach Rechner braucht das Administrator-Rechte; auf Poolrechnern fragen Sie die IT Ihrer Hochschule.' 'Yellow'
+    if (-not (Read-YesNo 'tmux-helper trotzdem laden und starten? [j/N]' $false)) { Say 'Abgebrochen.'; return }
+  }
   if (-not (Get-State).Running) {
     Say 'Der Container läuft nicht – ich starte ihn zuerst.' 'Yellow'
     Start-Clawbook
@@ -2208,12 +2291,6 @@ function Start-TmuxHelper {
     Set-Ssh
   }
   if (-not (Install-TmuxHelper)) { return }
-  if (-not (Get-Command wt.exe -ErrorAction SilentlyContinue)) {
-    Say 'Windows Terminal (wt.exe) fehlt auf diesem Rechner. tmux-helper braucht es, um die Sitzungen als Tabs zu öffnen; ohne Windows Terminal zeigt es die Sitzungen nur an.' 'Yellow'
-    Say 'Installieren Sie es aus dem Microsoft Store (https://aka.ms/terminal) oder mit:  winget install Microsoft.WindowsTerminal' 'Yellow'
-    Say 'Je nach Rechner braucht das Administrator-Rechte; auf Poolrechnern fragen Sie die IT Ihrer Hochschule.' 'Yellow'
-    if (-not (Read-YesNo 'tmux-helper trotzdem starten? [j/N]' $false)) { Say 'Abgebrochen.'; return }
-  }
   Add-TmuxHelperHost
   Log "Starte $TmuxHelperExe"
   try { Start-Process -FilePath $TmuxHelperExe -WorkingDirectory $TmuxHelperDir | Out-Null }

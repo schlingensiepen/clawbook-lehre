@@ -198,6 +198,12 @@ Angebote ändern sich; jede Anbieter-Seite nennt Quelle
 und Datum — prüfen Sie vor einer Zahlung die Seite des
 Anbieters.
 
+**Weitere Agenten** können Sie selbst in Ihr
+Home-Verzeichnis nachinstallieren. Ein Beispiel ist
+[pi](pi.md): Er ist nicht im Image, und er führt Befehle
+ohne Rückfrage aus — lesen Sie dort zuerst die
+Sicherheitshinweise.
+
 Wenn Sie etwas Kostenpflichtiges abschließen, gilt auf
 allen Seiten dasselbe:
 

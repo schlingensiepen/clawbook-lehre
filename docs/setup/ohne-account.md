@@ -53,8 +53,12 @@ Projektordner):
 
 ```bash
 cd ~                       # oder: cd ~/source/<Bereich>/<Projekt>
-playwright-cli install --skills
+PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 playwright-cli install --skills
 ```
+
+Die Variable davor verhindert, dass der Befehl nebenbei
+einen eigenen Browser aus dem Netz lädt; den brauchen
+Sie nicht (siehe „Welcher Browser“ unten).
 
 Danach reicht es, den Agenten zu bitten: „Öffne mit
 playwright-cli die Seite … und sag mir, was dort
@@ -72,7 +76,12 @@ zwischen Schritten halten muss.
 
 **Das erledigt clawbook:** Es trägt den Server
 `playwright` bei allen Agenten ein, als
-`playwright-mcp --headless`.
+`playwright-mcp --headless` mit einem eigenen
+Browser-Profil je Agent (`--user-data-dir`). So können
+mehrere Agenten gleichzeitig den Browser benutzen, und
+Anmeldungen auf Webseiten bleiben je Agent erhalten;
+Einzelheiten in der
+[Agenten-Ausstattung](../agenten-ausstattung.md).
 
 **Falls die Automatik nicht geht**, für Claude Code von
 Hand (die anderen Agenten: siehe
@@ -90,10 +99,82 @@ Remote-Desktop nützlich. Dasselbe gilt für
 auf dem Bildschirm des Containers (siehe
 [Installation](../installation.md), Abschnitt 6).
 
-Beide Werkzeuge nähmen von sich aus Google Chrome, das
-im Image fehlt. Die Variable
-`PLAYWRIGHT_MCP_BROWSER=chromium` (im Image gesetzt)
-stellt sie auf das mitgelieferte Chromium um.
+**Welcher Browser:** Im Image gibt es genau einen
+Browser, das Chromium von Debian
+(`/usr/lib/chromium/chromium`). Die Browser, die
+Playwright sonst selbst herunterlädt („Chrome for
+Testing“), sind nicht enthalten: Ihre Lizenz erlaubt es
+nicht, sie in einem Image weiterzugeben. Beide Werkzeuge
+nähmen von sich aus Google Chrome; die Variablen
+`PLAYWRIGHT_MCP_BROWSER=chromium` und
+`PLAYWRIGHT_MCP_EXECUTABLE_PATH=/usr/lib/chromium/chromium`
+(im Image gesetzt) stellen sie auf das Chromium von
+Debian um.
+
+### Playwright in eigenen Skripten
+
+Schreiben Sie selbst ein Skript mit Playwright, findet
+ein schlichtes `chromium.launch()` keinen Browser
+(„Executable doesn't exist … please run playwright
+install“). Geben Sie den Browser des Images an. Die
+Variablen oben gelten nur für `playwright-cli` und den
+MCP-Server, nicht für eigene Skripte.
+
+Node.js (im Projekt: `npm install playwright`):
+
+```js
+const { chromium } = require('playwright');
+
+(async () => {
+  const browser = await chromium.launch({
+    executablePath: '/usr/lib/chromium/chromium',
+  });
+  const page = await browser.newPage();
+  await page.goto('https://example.org');
+  console.log(await page.title());
+  await browser.close();
+})();
+```
+
+Python (im Projekt: `uv add playwright`):
+
+```python
+from playwright.sync_api import sync_playwright
+
+with sync_playwright() as p:
+    browser = p.chromium.launch(executable_path="/usr/lib/chromium/chromium")
+    page = browser.new_page()
+    page.goto("https://example.org")
+    print(page.title())
+    browser.close()
+```
+
+Für Tests mit `@playwright/test` steht die Angabe einmal
+in `playwright.config.js`:
+
+```js
+module.exports = {
+  use: { launchOptions: { executablePath: '/usr/lib/chromium/chromium' } },
+};
+```
+
+Nehmen Sie den Pfad `/usr/lib/chromium/chromium`, nicht
+`/usr/bin/chromium`: Das zweite ist ein Startskript, mit
+dem Playwright nicht zurechtkommt. Ein Fenster sehen Sie
+mit `headless: false` (Python: `headless=False`) auf dem
+Bildschirm des Containers.
+
+Zwei Grenzen: Videoaufnahmen (`recordVideo`) brauchen
+ein Hilfsprogramm, das Playwright zusammen mit seinen
+eigenen Browsern lädt; es fehlt im Image. Und Firefox
+oder WebKit gibt es im Image nicht. Brauchen Sie das,
+können Sie die Browser von Playwright selbst
+nachinstallieren (`npx playwright install chromium`
+bzw. `firefox`, `webkit`). Sie landen dann in Ihrem
+Home-Verzeichnis unter `~/.cache/ms-playwright`; für
+„Chrome for Testing“ gelten die Bedingungen von Google.
+Fehlen danach Systembibliotheken, meldet Playwright,
+welche.
 
 ### Graphify: Wissensgraph aus Code und Dokumenten
 
@@ -282,16 +363,16 @@ In Claude Code zeigt `/mcp` den Playwright-Server und
   Server neu ein.
 - **Der Browser startet nicht („Executable doesn't
   exist", „is not installed" oder „Chromium
-  distribution 'chrome' is not found")** → Chromium für
-  Playwright liegt im Image unter `/opt/ms-playwright`.
-  `env | grep PLAYWRIGHT` prüfen:
-  `PLAYWRIGHT_BROWSERS_PATH` muss `/opt/ms-playwright`
-  sein, `PLAYWRIGHT_MCP_BROWSER` muss `chromium` sein.
-  Fehlt die zweite Variable oder meldet
-  `playwright-cli install --skills` „permission denied"
-  für `/opt/ms-playwright`, ist das Image älter als die
-  Korrektur dieses Fehlers: Image aktualisieren
-  ([Pflege](../pflege.md), Abschnitt 3).
+  distribution 'chrome' is not found")** → Bei
+  `playwright-cli` und dem MCP-Server: `env | grep
+  PLAYWRIGHT` prüfen. `PLAYWRIGHT_MCP_BROWSER` muss
+  `chromium` sein, `PLAYWRIGHT_MCP_EXECUTABLE_PATH` muss
+  `/usr/lib/chromium/chromium` sein. Fehlt eine der
+  beiden, ist das Image älter als diese Anleitung: Image
+  aktualisieren ([Pflege](../pflege.md), Abschnitt 3).
+  Danach `clawbook agenten sync`. In einem eigenen
+  Skript: `executablePath` angeben, siehe „Playwright in
+  eigenen Skripten“.
 - **`/graphify` fehlt in Claude Code** → Claude Code
   lief schon, als clawbook den Skill eingerichtet hat.
   Claude Code beenden (`/exit`) und neu starten. Zeigt

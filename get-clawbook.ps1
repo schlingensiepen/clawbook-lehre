@@ -16,6 +16,8 @@
 # its own download links (e.g. course descriptions) from it as well. To test
 # a branch, also fetch this file from it:
 #   irm https://raw.githubusercontent.com/schlingensiepen/clawbook-lehre/<ref>/get-clawbook.ps1 | iex
+# A ref other than main is a test: its script goes to clawbook-test.ps1, so
+# clawbook.ps1 and the start menu entries that start it stay as they are.
 
 & {
   $ErrorActionPreference = 'Stop'
@@ -28,10 +30,14 @@
   }
   $base = "https://raw.githubusercontent.com/schlingensiepen/clawbook-lehre/$ref/windows"
   $dir = Join-Path $env:LOCALAPPDATA 'clawbook'
-  $target = Join-Path $dir 'clawbook.ps1'
+  $name = if ($ref -ne 'main') { 'clawbook-test.ps1' } else { 'clawbook.ps1' }
+  $target = Join-Path $dir $name
   New-Item -ItemType Directory -Force -Path $dir | Out-Null
 
-  if ($ref -ne 'main') { Write-Host "clawbook: Testmodus, lade aus $ref" -ForegroundColor Yellow }
+  if ($ref -ne 'main') {
+    Write-Host "clawbook: Testmodus, lade aus $ref" -ForegroundColor Yellow
+    Write-Host "clawbook: Die normale Fassung und ihre Eintr$([char]0xE4)ge im Startmen$([char]0xFC) bleiben unver$([char]0xE4)ndert." -ForegroundColor Yellow
+  }
   Write-Host 'clawbook: lade das Verwaltungs-Skript ...'
   $tmp = "$target.download"
   Invoke-WebRequest -UseBasicParsing -Uri "$base/clawbook.ps1" -OutFile $tmp

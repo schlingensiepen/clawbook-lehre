@@ -57,6 +57,7 @@ exec run as root): files in the home directory always belong to "student".
 
 import concurrent.futures
 import datetime
+import errno
 import fcntl
 import getpass
 import glob
@@ -125,6 +126,11 @@ WSM_CREATE = ("from wsm.config import default_config_path, ensure_default_config
 NOTEBOOKLM_STORAGE = (".notebooklm/profiles/default/storage_state.json",
                       ".notebooklm/storage_state.json")
 
+# The browser of every Playwright copy in the image: Chromium of Debian
+# (the binary; /usr/bin/chromium is a wrapper script). The image holds no
+# browser of Playwright's own.
+CHROMIUM_BIN = "/usr/lib/chromium/chromium"
+
 # Tools checked by "clawbook check": (name, command). Same checks and order
 # as the former shell script clawbook-check.
 TOOLS = [
@@ -151,7 +157,7 @@ TOOLS = [
     ("notebooklm", ["notebooklm", "--version"]),
     ("wsm", ["bash", "-c", 'uv tool list | grep "^wsm "']),
     ("cookie-fix", ["bash", "-c", "command -v notebooklm-fix-cookies"]),
-    ("chromium-pw", ["bash", "-c", "ls -d /opt/ms-playwright/chromium* | head -n 1"]),
+    ("chromium-pw", ["bash", "-c", f"test -x {CHROMIUM_BIN} && echo {CHROMIUM_BIN}"]),
     ("chromium", ["chromium", "--version"]),
     ("weston", ["weston", "--version"]),
     ("samba", ["dpkg-query", "-W", "-f=samba ${Version}", "samba"]),
@@ -2230,6 +2236,8 @@ START_URL = ("https://accounts.google.com/ServiceLogin?continue="
 TARGET_URL = "https://notebook.google.com/"
 TARGET_HOST = "notebook.google.com"
 TEST_MARKER = "/run/clawbook-nlm-test"
+# Chromium of Debian: the image holds no browser of Playwright's own.
+CHROMIUM = "/usr/lib/chromium/chromium"
 GOOGLE_DOMAIN = re.compile(r"(?:[a-z0-9-]+\.)*google\.(?:com|[a-z]{2}|co\.[a-z]{2}|com\.[a-z]{2})")
 
 
@@ -2456,7 +2464,7 @@ def main():
     with sync_playwright() as p:
         try:
             context = p.chromium.launch_persistent_context(
-                user_data_dir=str(profile), headless=False,
+                user_data_dir=str(profile), headless=False, executable_path=CHROMIUM,
                 args=["--disable-blink-features=AutomationControlled",
                       "--password-store=basic"],
                 ignore_default_args=["--enable-automation"])
@@ -2740,7 +2748,7 @@ def nlm_as_user(cmd, env=()):
 def nlm_script_cmd(args, test=""):
     """The login helper (NLM_LOGIN_SCRIPT) in the Python of notebooklm, as
     the student, on the display of the container."""
-    env = [f"DISPLAY={NLM_DISPLAY}", "PLAYWRIGHT_BROWSERS_PATH=/opt/ms-playwright"]
+    env = [f"DISPLAY={NLM_DISPLAY}"]
     if test:
         env.append(f"{NLM_TEST_ENV}={test}")
     return nlm_as_user([NLM_PYTHON, "-I", "-c", NLM_LOGIN_SCRIPT] + args, env)
@@ -3057,7 +3065,10 @@ Ich warte, bis die Anmeldung erkannt ist (höchstens {nlm_duration(limit)}; Abbr
 #    "reihenfolge": 50}
 #   {"name": "x", "aus": true}            switches an entry off
 # Optional for all: "agenten": ["claude", "codex", ...] (default: all),
-# "beschreibung". Values only refer to keys as ${NAME}; the keys live in
+# "beschreibung". In "args" and the values of "env" of a stdio server the
+# text {agent} stands for the id of the agent the entry is written for
+# (claude, codex, copilot, opencode, agy), e.g. one browser profile per
+# agent. Values only refer to keys as ${NAME}; the keys live in
 # ~/.clawbook/secrets (KEY=VALUE, 0600), which /etc/profile.d/
 # clawbook-secrets.sh exports into every shell (login shells, interactive
 # shells via /etc/bash.bashrc, other bash via BASH_ENV). An entry whose
@@ -3102,6 +3113,13 @@ ENTRY_NAME_RE = re.compile(r"^[a-z0-9][a-z0-9._-]{0,63}$")
 SECRET_NAME_RE = re.compile(r"^[A-Z][A-Z0-9_]{0,63}$")
 ENV_NAME_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
 VAR_RE = re.compile(r"\$\{([A-Za-z_][A-Za-z0-9_]*)\}")
+AGENT_PLACEHOLDER = "{agent}"
+# Browser profiles of the Playwright-MCP (in the home): one per agent,
+# "profile-<agent>"; before that one shared profile per working directory,
+# which Playwright-MCP names "mcp-<browser or channel>-<hash>".
+PW_PROFILE_DIR = ".cache/ms-playwright-mcp"
+PW_PROFILE_SKIP = ("Singleton*", "DevToolsActivePort", "Cache", "Code Cache", "GPUCache",
+                   "GrShaderCache", "ShaderCache", "GraphiteDawnCache", "Crashpad")
 # Variables that switch an agent's login or billing: exported into every
 # shell they would act everywhere, so clawbook does not store them.
 SECRET_REFUSED = {
@@ -3481,6 +3499,85 @@ def mcp_agy(e, secrets):
 
 MCP_BUILDERS = {"claude": mcp_claude, "codex": mcp_codex, "copilot": mcp_copilot,
                 "opencode": mcp_opencode, "agy": mcp_agy}
+
+
+def mcp_build(agent, e, secrets):
+    """Configuration of entry e for one agent; {agent} in the arguments and
+    environment values of a stdio server becomes the agent's id. The stored
+    configuration holds the resolved text, so the comparison in sync
+    stays stable."""
+    if e["transport"] == "stdio":
+        e = dict(e, args=[a.replace(AGENT_PLACEHOLDER, agent) for a in e["args"]],
+                 env={k: v.replace(AGENT_PLACEHOLDER, agent) for k, v in e["env"].items()})
+    return MCP_BUILDERS[agent](e, secrets)
+
+
+def profile_last_used(path):
+    """Time a Chromium profile was last used: the newest of its cookie and
+    preference files. The folder itself is no measure (removing a stale
+    lock at the start of the container changes its time); it only counts
+    when those files are missing."""
+    times = []
+    for rel in ("Default/Cookies", "Default/Preferences"):
+        try:
+            times.append(os.path.getmtime(os.path.join(path, rel)))
+        except OSError:
+            pass
+    return max(times) if times else os.path.getmtime(path)
+
+
+def adopt_playwright_profile(agent, desired, report, hints):
+    """First sync with a profile per agent: the profile of the agent starts
+    as a copy of the shared profile used so far (the one used last), so
+    logins stay. Only when an entry uses the profile and it does not exist
+    yet; never while a Chromium uses the old profile (the next sync tries
+    again). The old folders stay. Never raises."""
+    base = home_path(PW_PROFILE_DIR)
+    target = os.path.join(base, f"profile-{agent}")
+    try:
+        # Half-copied folders of an interrupted sync (sync holds its lock,
+        # so none of them is in use).
+        for stale in glob.glob(os.path.join(glob.escape(base), f".neu-{agent}-*")):
+            shutil.rmtree(stale, ignore_errors=True)
+        if os.path.lexists(target) or target not in json.dumps(desired):
+            return
+        old = [d for d in glob.glob(os.path.join(glob.escape(base), "mcp-*"))
+               if os.path.isdir(d) and not os.path.islink(d)]
+        if not old:
+            return
+        source = max(old, key=profile_last_used)
+        if nlm_profile_procs(source):
+            hint = ("Browser-Profil des Playwright-MCP noch nicht übernommen: Das bisherige "
+                    "Profil ist in Benutzung (der nächste Abgleich versucht es wieder).")
+            if hint not in hints:
+                hints.append(hint)
+            return
+        tmp = tempfile.mkdtemp(prefix=f".neu-{agent}-", dir=base)
+        try:
+            shutil.copytree(source, tmp, symlinks=True, dirs_exist_ok=True,
+                            ignore=shutil.ignore_patterns(*PW_PROFILE_SKIP))
+            os.rename(tmp, target)
+        except BaseException:
+            shutil.rmtree(tmp, ignore_errors=True)
+            raise
+        report["aenderungen"].append(
+            f"Browser-Profil des Playwright-MCP übernommen ({os.path.basename(source)} "
+            f"-> profile-{agent})")
+    except (OSError, CliError) as e:
+        # copytree collects its errors as (source, target, text) entries.
+        first = e.args[0][0] if isinstance(e, shutil.Error) and e.args and e.args[0] else None
+        text = str(first[2]) if isinstance(first, (tuple, list)) and len(first) == 3 else str(e)
+        if getattr(e, "errno", None) in (errno.ENOSPC, errno.EDQUOT) \
+                or "No space left" in text or "Errno 28" in text:
+            cause = f"kein Platz im Home ({text})"
+        elif isinstance(e, PermissionError) or "Permission denied" in text:
+            cause = f"keine Schreibrechte ({text})"
+        else:
+            cause = text
+        report["fehler"].append(
+            f"Browser-Profil des Playwright-MCP nicht übernommen: {cause}. Das bisherige "
+            f"Profil bleibt in ~/{PW_PROFILE_DIR}; der nächste Abgleich versucht es "
+            "wieder, solange der Agent seinen Browser noch nicht benutzt hat")
 
 
 def mcp_norm(agent, conf):
@@ -4357,10 +4454,11 @@ def agenten_sync_locked():
         desired, plain = {}, False
         for n, e in usable.items():
             if e["art"] == "mcp" and agent in e["agenten"]:
-                conf, is_plain = MCP_BUILDERS[agent](e, secrets)
+                conf, is_plain = mcp_build(agent, e, secrets)
                 desired[n] = conf
                 plain = plain or is_plain
         managed = set(verwaltet["mcp"].get(agent, []))
+        adopt_playwright_profile(agent, desired, report, result["hinweise"])
         new_verwaltet["mcp"][agent] = sync_mcp(agent, desired, plain, managed, report)
         if agent == "agy" and plain and any(a.startswith("MCP") for a in report["aenderungen"]):
             result["hinweise"].append(
@@ -4596,7 +4694,7 @@ def collect_agenten_status():
                 state = "schluessel_fehlt"
             elif e["art"] == "mcp":
                 current = (servers[agent] or {}).get(name)
-                wanted, _ = MCP_BUILDERS[agent](e, secrets)
+                wanted, _ = mcp_build(agent, e, secrets)
                 state = ("fehlt" if current is None else
                          "eingetragen" if mcp_equal(agent, current, wanted) else "abweichend")
             elif e["art"] == "skill":
@@ -4978,6 +5076,14 @@ def menu_pakete():
 
 
 def interactive():
+    if os.geteuid() == 0:
+        # The menu works on the home of the working user (agent equipment,
+        # GitHub login, settings) and reaches root through sudo where it
+        # must - as every login of the student does. Run it as student, so
+        # nothing in the home ends up owned by root.
+        sys.stdout.flush()
+        cmd = as_user_env([sys.executable, "-I", os.path.abspath(__file__)] + ARGV)
+        os.execvp(cmd[0], cmd)
     terminal = is_terminal()
     github = github_state() if terminal else {"angemeldet": False, "benutzer": None,
                                               "geprueft": False}

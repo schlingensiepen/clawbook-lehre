@@ -71,6 +71,33 @@ mitbringen (siehe [Kurse und
 Technikpakete](kurse-und-pakete.md)). Sie kommen auf
 demselben Weg bei allen Agenten an.
 
+**Der Browser des Playwright-MCP hat je Agent ein eigenes
+Profil.** Es liegt in
+`~/.cache/ms-playwright-mcp/profile-<agent>` (zum
+Beispiel `profile-claude`, `profile-codex`) und bleibt
+erhalten: Meldet sich ein Agent auf einer Webseite an,
+ist er dort beim nächsten Mal noch angemeldet. Weil jeder
+Agent sein eigenes Profil hat, können verschiedene
+Agenten gleichzeitig mit dem Browser arbeiten. Die
+Grenze: Zwei Sitzungen **desselben** Agenten teilen sich
+ein Profil. Die zweite meldet dann „Browser is already
+in use“; beenden Sie den Browser in der ersten Sitzung
+oder lassen Sie die zweite mit einem anderen Agenten
+arbeiten. Anmeldungen aus einem Agenten gelten nicht für
+die anderen. Gab es vorher schon ein gemeinsames Profil
+(Ordner `mcp-…` am selben Ort), kopiert der Abgleich das
+zuletzt benutzte einmal in jedes neue Agenten-Profil,
+damit Anmeldungen erhalten bleiben; die alten Ordner
+bleiben liegen und können gelöscht werden, wenn alles
+läuft. Startet der Browser eines Agenten nach einem
+Update nicht mehr, weil sein Profil aus einer neueren
+Chromium-Version stammt, löschen Sie den Profilordner
+dieses Agenten (`rm -rf
+~/.cache/ms-playwright-mcp/profile-<agent>`, zum Beispiel
+`profile-claude`); der Agent beginnt dann mit einem
+leeren Profil, und die Anmeldungen auf Webseiten müssen
+Sie dort wiederholen.
+
 ## Das tun Sie selbst: Schlüssel für Stitch und Wiki.js
 
 Den Schlüssel erzeugt der Anbieter: für Stitch Google
@@ -352,6 +379,14 @@ Die Felder im Überblick:
   Kleinbuchstaben, Ziffern, `.`, `_`, `-`.
 - `agenten` (optional): nur für diese Agenten, aus
   `claude`, `codex`, `copilot`, `opencode`, `agy`.
+- `{agent}` in `args` und in den Werten von `env` eines
+  `stdio`-Servers ersetzt clawbook durch die Kennung des
+  Agenten, für den es den Eintrag schreibt (`claude`,
+  `codex`, `copilot`, `opencode`, `agy`). So bekommt
+  jeder Agent zum Beispiel einen eigenen Datenordner:
+  `"args": ["--user-data-dir", "/home/student/.cache/mein-server/{agent}"]`.
+  Pfade schreiben Sie dabei aus; `~` wird in `args` nicht
+  aufgelöst.
 - Schlüssel nur als Verweis `${NAME}`; der Wert kommt
   aus `~/.clawbook/secrets` (`clawbook agenten
   schluessel NAME`). Fehlt ein Name aus `benoetigt`,
@@ -381,6 +416,22 @@ Wege, hier am Beispiel Playwright-MCP und Stitch.
 Einträge mit denselben Namen übernimmt der nächste
 automatische Abgleich; soll er das nicht, schalten Sie
 den Eintrag ab (siehe oben, `"aus": true`).
+
+Die Beispiele zeigen den Playwright-MCP in der kürzesten
+Form. Der automatische Abgleich hängt zusätzlich
+`--user-data-dir
+/home/student/.cache/ms-playwright-mcp/profile-<agent>`
+an (eigenes Browser-Profil je Agent, siehe „Was
+ankommt“). Ohne diese Option teilen sich alle so
+eingetragenen Agenten ein Profil, und nur einer kann den
+Browser gleichzeitig benutzen. Außerdem gibt der Abgleich
+dem Server die Variablen `PLAYWRIGHT_MCP_BROWSER=chromium`
+und
+`PLAYWRIGHT_MCP_EXECUTABLE_PATH=/usr/lib/chromium/chromium`
+mit, damit er das Chromium des Images benutzt. Von Hand
+eingetragen, erbt der Server sie aus Ihrem Terminal; nur
+die Copilot CLI reicht sie nicht weiter — dort beide mit
+`--env NAME=WERT` vor dem Namen angeben.
 
 **Vorab zum Schlüssel:** Bei Claude Code und
 Antigravity landet der Stitch-Schlüssel auf diesem Weg
@@ -426,7 +477,9 @@ X-Goog-Api-Key = "STITCH_API_KEY"
 lassen `${STITCH_API_KEY}` als Verweis stehen):
 
 ```bash
-copilot mcp add playwright -- playwright-mcp --headless
+copilot mcp add --env PLAYWRIGHT_MCP_BROWSER=chromium \
+  --env PLAYWRIGHT_MCP_EXECUTABLE_PATH=/usr/lib/chromium/chromium \
+  playwright -- playwright-mcp --headless
 copilot mcp add --transport http \
   --header 'X-Goog-Api-Key: ${STITCH_API_KEY}' \
   stitch https://stitch.googleapis.com/mcp
@@ -458,7 +511,7 @@ Befehle in einem leeren Ordner aufrufen, denn manche
 legen zusätzlich Dateien im aktuellen Ordner an:
 
 ```bash
-cd ~ && playwright-cli install --skills    # ~/.claude/skills
+cd ~ && PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 playwright-cli install --skills    # ~/.claude/skills
 cd "$(mktemp -d)"
 notebooklm skill install                   # ~/.claude/skills und ~/.agents/skills
 graphify install --platform agents         # oder claude, antigravity

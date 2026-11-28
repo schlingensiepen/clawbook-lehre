@@ -215,13 +215,10 @@ Fortgeschrittene): von Hand mit dem Werkzeug selbst.
 
 1. Fenster B öffnen (siehe oben).
 2. In Fenster A Chromium mit dem Browserprofil von
-   `notebooklm` auf der Google-Anmeldung öffnen (die
-   erste Zeile sucht das Chromium, das `notebooklm`
-   benutzt):
+   `notebooklm` auf der Google-Anmeldung öffnen:
 
    ```bash
-   CHROME=$(/opt/uv-tools/notebooklm-py/bin/python -c 'from playwright.sync_api import sync_playwright as s; p = s().start(); print(p.chromium.executable_path); p.stop()')
-   DISPLAY=:0 "$CHROME" \
+   DISPLAY=:0 chromium \
      --user-data-dir="$HOME/.notebooklm/profiles/default/browser_profile" \
      https://accounts.google.com/
    ```
@@ -231,6 +228,13 @@ Fortgeschrittene): von Hand mit dem Werkzeug selbst.
 4. In Fenster A `notebooklm login` aufrufen; danach
    `notebooklm-fix-cookies` und zur Prüfung
    `clawbook notebooklm`.
+
+Beachten Sie: `notebooklm login` benutzt nicht das
+Chromium des Images, sondern lädt beim ersten Aufruf
+einen eigenen Browser („Chrome for Testing“ von Google,
+etwa 170 MB) nach `~/.cache/ms-playwright`. Im Image ist
+er aus Lizenzgründen nicht enthalten. `clawbook
+notebooklm anmelden` braucht ihn nicht.
 
 ### Stitch für alle Agenten
 

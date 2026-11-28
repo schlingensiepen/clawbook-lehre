@@ -4,6 +4,7 @@
   "beschreibung": "Playwright-MCP: Browser (Chromium, ohne Fenster) für den Agenten",
   "transport": "stdio",
   "command": "playwright-mcp",
-  "args": ["--headless"],
-  "env": {"PLAYWRIGHT_MCP_BROWSER": "chromium"}
+  "args": ["--headless", "--user-data-dir", "/home/student/.cache/ms-playwright-mcp/profile-{agent}"],
+  "env": {"PLAYWRIGHT_MCP_BROWSER": "chromium",
+          "PLAYWRIGHT_MCP_EXECUTABLE_PATH": "/usr/lib/chromium/chromium"}
 }

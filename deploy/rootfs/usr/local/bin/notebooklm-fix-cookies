@@ -57,35 +57,42 @@ def fix_cookies(path):
         data = json.load(f)
 
     cookies = data.get("cookies", [])
-    nb = {c["name"]: c for c in cookies if c.get("domain") == "notebook.google.com"}
+    nb = {c["name"]: c for c in cookies
+          if c.get("domain") == "notebook.google.com" and "name" in c and "value" in c}
 
     if not nb:
         print("No notebook.google.com cookies found - run `clawbook notebooklm anmelden` first.")
         return False
 
-    updated = 0
+    # Every cookie of the source ends up on the old domain: refresh the
+    # ones that exist there, add the others.
+    seen = set()
     for c in cookies:
-        if c.get("domain") == "notebooklm.google.com" and c["name"] in nb:
-            c["value"] = nb[c["name"]]["value"]
-            c["expires"] = nb[c["name"]].get("expires", c.get("expires"))
-            updated += 1
-
-    if not updated:
-        for name, src in nb.items():
+        if c.get("domain") == "notebooklm.google.com" and c.get("name") in nb:
+            src = nb[c["name"]]
+            c["value"] = src["value"]
+            c["expires"] = src.get("expires", c.get("expires"))
+            seen.add(c["name"])
+    added = 0
+    for name, src in nb.items():
+        if name not in seen:
             clone = dict(src)
             clone["domain"] = "notebooklm.google.com"
             cookies.append(clone)
-            updated += 1
+            added += 1
+    updated = len(seen) + added
 
-    origins = data.get("origins", [])
+    # localStorage of the old origin: always the fresh one of the source.
+    origins = data.setdefault("origins", [])
     nb_origin = next((o for o in origins if o.get("origin") == "https://notebook.google.com"), None)
     nlm_origin = next((o for o in origins if o.get("origin") == "https://notebooklm.google.com"), None)
 
-    if nb_origin and not nlm_origin:
-        origins.append({
-            "origin": "https://notebooklm.google.com",
-            "localStorage": list(nb_origin.get("localStorage", []))
-        })
+    if nb_origin:
+        storage = list(nb_origin.get("localStorage", []))
+        if nlm_origin:
+            nlm_origin["localStorage"] = storage
+        else:
+            origins.append({"origin": "https://notebooklm.google.com", "localStorage": storage})
 
     write_atomic(Path(path), data)
 

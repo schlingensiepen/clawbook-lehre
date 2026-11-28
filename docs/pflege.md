@@ -645,7 +645,15 @@ irm https://raw.githubusercontent.com/schlingensiepen/clawbook-lehre/<ref>/get-c
 ```
 
 Das Skript meldet dann „clawbook: Testmodus, lade aus
-<ref>". Zurück zum Normalfall: `Remove-Item
+<ref>". Ihre normale Installation bleibt dabei, wie sie
+ist: Die Testfassung liegt in einer eigenen Datei
+(`%LOCALAPPDATA%\clawbook\clawbook-test.ps1`), und die
+Einträge „clawbook VS Code …" im Startmenü legt sie weder
+an, noch ändert sie sie — sie starten weiter die normale
+Fassung. Einzige Ausnahme: Entfernen Sie im Testmodus ein
+VSCodePack, verschwindet auch dessen Eintrag, weil er
+sonst auf ein gelöschtes Pack zeigte. VS Code starten Sie
+im Testmodus über Menüpunkt [9]. Zurück zum Normalfall: `Remove-Item
 Env:CLAWBOOK_REF` oder ein neues PowerShell-Fenster.
 `CLAWBOOK_REF` und `CLAWBOOK_IMAGE` lassen sich
 kombinieren.
