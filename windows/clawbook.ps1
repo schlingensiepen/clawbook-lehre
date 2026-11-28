@@ -138,7 +138,7 @@ $MinInterfaceCourses = 2
 $OldImageHinted = $false
 
 # Shown whenever the container does not come up in time.
-$TimeoutHint = "Der Container braucht länger als sonst. Warte eine Minute und wähle dann im Menü [1] ‚starten und verbinden‘."
+$TimeoutHint = "Der Container braucht länger als sonst. Warten Sie eine Minute und wählen Sie dann im Menü [1] ‚starten und verbinden‘."
 $LongWaitHint = 'Das kann einige Minuten dauern – bitte nicht abbrechen.'
 
 foreach ($d in @($AppDir, $LogDir, $UserDir, $ExchangeDir, $BackupDir, $SshDir)) {
@@ -176,7 +176,7 @@ function Wait-BeforeExit {
   if (-not [Environment]::UserInteractive) { return }
   try { if ([Console]::IsInputRedirected -or [Console]::IsOutputRedirected) { return } }
   catch { return }
-  $null = Read-Host 'Drücke Enter, um zu beenden'
+  $null = Read-Host 'Zum Beenden Enter drücken'
 }
 function Exit-WithError { Log '=== exit 1'; Wait-BeforeExit; exit 1 }
 function Fail($Text) { Say "FEHLER: $Text" 'Red'; Say "Protokoll: $LogFile" 'Red'; Exit-WithError }
@@ -362,8 +362,8 @@ function Test-Wslc {
   }
   if (-not (Get-Command ssh -ErrorAction SilentlyContinue)) {
     Say 'Hinweis: Der OpenSSH-Client (Befehl ssh) fehlt auf diesem Rechner. Ohne ihn klappen ssh clawbook und VS Code nicht.' 'Yellow'
-    Say 'Installiere ihn über Einstellungen → System → Optionale Features → OpenSSH-Client.' 'Yellow'
-    Say 'Geht das nicht (fehlende Rechte), frag die IT deiner Hochschule.' 'Yellow'
+    Say 'Installieren Sie ihn über Einstellungen → System → Optionale Features → OpenSSH-Client.' 'Yellow'
+    Say 'Geht das nicht (fehlende Rechte), fragen Sie die IT Ihrer Hochschule.' 'Yellow'
   }
 }
 
@@ -409,7 +409,7 @@ function Assert-PortsFree {
     }
     if ($busy) {
       $fmt = 'Port {0} ist schon von einem anderen Programm belegt. clawbook braucht die Ports {1} (SSH) und {2} (Remotedesktop). ' +
-        'Beende das andere Programm oder starte Windows neu und versuche es dann erneut.'
+        'Beenden Sie das andere Programm oder starten Sie Windows neu und versuchen Sie es dann erneut.'
       Fail ($fmt -f $port, $SshPort, $RdpPort)
     }
   }
@@ -491,9 +491,9 @@ function Invoke-Pull($Name) {
     Say 'Abhilfe: Trennen Sie das VPN und prüfen Sie seine Konfiguration (Sperre für Verkehr außerhalb des Tunnels). Hilft das nicht, starten Sie Windows neu und versuchen Sie es erneut.' 'Yellow'
   }
   Say 'Mögliche Ursachen: keine Internetverbindung, ein aktives VPN, ein Proxy oder eine Firewall der Hochschule.' 'Yellow'
-  Say 'Prüfen kannst du die Verbindung mit:  curl.exe -sI https://ghcr.io/v2/   (kommt eine Antwort wie „HTTP/1.1 401“ oder „405“, ist ghcr.io erreichbar).' 'Yellow'
-  Say 'Für den ersten Download brauchst du eine stabile Verbindung – WLAN im Zug oder ein Handy-Hotspot reichen oft nicht.' 'Yellow'
-  Fail "Das Image $Name ließ sich nicht laden. Prüfe deine Internetverbindung und versuche es dann erneut."
+  Say 'Prüfen können Sie die Verbindung mit:  curl.exe -sI https://ghcr.io/v2/   (kommt eine Antwort wie „HTTP/1.1 401“ oder „405“, ist ghcr.io erreichbar).' 'Yellow'
+  Say 'Für den ersten Download brauchen Sie eine stabile Verbindung – WLAN im Zug oder ein Handy-Hotspot reichen oft nicht.' 'Yellow'
+  Fail "Das Image $Name ließ sich nicht laden. Prüfen Sie die Internetverbindung und versuchen Sie es dann erneut."
 }
 
 function Ensure-HelperImage {
@@ -633,7 +633,7 @@ function Get-CliStatus {
 function Show-OldImageHint {
   if ($script:OldImageHinted) { return }
   $script:OldImageHinted = $true
-  Say 'Hinweis: Das Image im Container ist älter als dieses Skript. Aktualisiere es mit Menüpunkt [2].' 'Yellow'
+  Say 'Hinweis: Das Image im Container ist älter als dieses Skript. Aktualisieren Sie es mit Menüpunkt [2].' 'Yellow'
 }
 
 function Test-WslcAvailable {
@@ -883,8 +883,13 @@ function Show-Connect {
   Say '       ssh clawbook'
   Say ' 2. VS Code: Skript noch einmal starten (hier Pfeiltaste nach oben,'
   Say '    dann Enter) und Menüpunkt [9] wählen. Beim ersten Mal richtet das'
-  Say '    ein eigenes VS Code ein. Später geht es auch über das Startmenü:'
-  Say '    „clawbook VS Code“.'
+  # A test version leaves the start menu alone, so it does not name it.
+  if ($script:TestMode) {
+    Say '    ein eigenes VS Code ein.'
+  } else {
+    Say '    ein eigenes VS Code ein. Später geht es auch über das Startmenü:'
+    Say '    „clawbook VS Code“.'
+  }
   Say '    Mit eigenem VS Code: Remote-SSH → clawbook → /home/student/source'
   Say " 3. Remotedesktop: mstsc /v:localhost:$RdpPort"
   Say '    Ohne Passwort. Fragt Windows nach dem Zertifikat: „Ja“ wählen.'
@@ -974,7 +979,7 @@ function Restart-AfterFailure([bool]$WasRunning) {
   Say 'Starte den Container wieder ...'
   $r = Invoke-Wslc start $Container
   if ($r.Code -eq 0) { Say 'Der Container läuft wieder.' 'Green' }
-  else { Say "Der Container ließ sich nicht wieder starten. Wähle im Menü [1] ‚starten und verbinden‘." 'Yellow' }
+  else { Say "Der Container ließ sich nicht wieder starten. Wählen Sie im Menü [1] ‚starten und verbinden‘." 'Yellow' }
 }
 
 function Resolve-BackupTarget([string]$Target, [bool]$IsFolder, [string]$DefaultDir, [string]$FileName) {
@@ -1078,7 +1083,7 @@ function Export-Home($Target, [switch]$NoRestart) {
   if ($wasRunning) { Save-Stand }
   Stop-Clawbook
   # Size check: home size (approx.) against free space.
-  Say 'Prüfe, wie groß dein Home ist und ob genug Platz frei ist ...'
+  Say 'Prüfe, wie groß Ihr Home ist und ob genug Platz frei ist ...'
   $du = Invoke-WslcWithDots run --rm -v "${Volume}:/h" $HelperImage du -sb /h
   $need = if ($du.Out -match '^(\d+)') { [int64]$Matches[1] } else { 0 }
   $free = Get-FreeBytes $dir
@@ -1191,14 +1196,14 @@ function Import-Home($Source) {
   Say '[1/5] Prüfe die Sicherung ...' 'Cyan'
   Say $LongWaitHint 'Cyan'
   $check = Test-Archive $dir $name
-  if ($check.Result -eq 'unreadable') { Fail "Die Datei ist keine lesbare Sicherung: $Source`nDein Home ist unverändert." }
-  if ($check.Result -eq 'foreign') { Fail "Die Datei sieht nicht wie eine clawbook-Sicherung aus (kein .ssh oder source darin): $Source`nDein Home ist unverändert." }
+  if ($check.Result -eq 'unreadable') { Fail "Die Datei ist keine lesbare Sicherung: $Source`nIhr Home ist unverändert." }
+  if ($check.Result -eq 'foreign') { Fail "Die Datei sieht nicht wie eine clawbook-Sicherung aus (kein .ssh oder source darin): $Source`nIhr Home ist unverändert." }
   Show-BackupStand $check.Stand
 
   $s = Get-State
   if ($s.Volume) {
-    if (-not (Read-YesNo 'Dein jetziges Home wird durch die Sicherung ersetzt. Es wird vorher automatisch gesichert. Weiter? [j/N]' $false)) {
-      Say 'Abgebrochen. Dein Home ist unverändert.'
+    if (-not (Read-YesNo 'Ihr jetziges Home wird durch die Sicherung ersetzt. Es wird vorher automatisch gesichert. Weiter? [j/N]' $false)) {
+      Say 'Abgebrochen. Ihr Home ist unverändert.'
       return
     }
   }
@@ -1207,14 +1212,14 @@ function Import-Home($Source) {
 
   $backup = $null
   if ($s.Volume) {
-    Say '[2/5] Sichere zuerst dein jetziges Home, damit nichts verloren geht ...' 'Cyan'
+    Say '[2/5] Sichere zuerst Ihr jetziges Home, damit nichts verloren geht ...' 'Cyan'
     $backup = Export-Home '' -NoRestart
   } else {
     Say '[2/5] Kein Home vorhanden, es gibt nichts zu sichern.' 'Cyan'
   }
   $hint = ''
   if ($backup) {
-    $hint = "`nDein vorheriges Home wurde vorher automatisch gesichert: $backup`nMit Menüpunkt [4] und dieser Datei holst du den alten Stand zurück."
+    $hint = "`nIhr vorheriges Home wurde vorher automatisch gesichert: $backup`nMit Menüpunkt [4] und dieser Datei holen Sie den alten Stand zurück."
   }
 
   Say '[3/5] Entferne den Container und das alte Home ...' 'Cyan'
@@ -1240,14 +1245,14 @@ function Import-Home($Source) {
 }
 
 function Update-Clawbook {
-  Say 'Laufende Programme im Container werden beendet. Speichere offene Dateien und beende Agenten.' 'Yellow'
-  Say 'Dein Home bleibt erhalten.' 'Yellow'
+  Say 'Laufende Programme im Container werden beendet. Speichern Sie offene Dateien und beenden Sie Agenten.' 'Yellow'
+  Say 'Ihr Home bleibt erhalten.' 'Yellow'
   if (-not (Read-YesNo 'Jetzt aktualisieren? [J/n]' $true)) { Say 'Abgebrochen.'; return }
   Say "[1/4] Lade die neueste Fassung von $Image." 'Cyan'
   Say 'Das kann einige Minuten dauern – bitte nicht abbrechen und das Fenster offen lassen.' 'Cyan'
   Invoke-Pull $Image
   Ensure-HelperImage
-  Say '[2/4] Halte den Container an und entferne ihn (dein Home bleibt erhalten) ...' 'Cyan'
+  Say '[2/4] Halte den Container an und entferne ihn (Ihr Home bleibt erhalten) ...' 'Cyan'
   if ((Get-State).Running) { Save-Stand }
   Stop-Clawbook
   Remove-ClawbookContainer
@@ -1261,16 +1266,16 @@ function Update-Clawbook {
 }
 
 function Reset-Clawbook {
-  Say 'Zurücksetzen löscht dein Home im Container. Vorher wird es automatisch gesichert.' 'Yellow'
-  Say 'Laufende Programme im Container werden beendet. Speichere offene Dateien und beende Agenten.' 'Yellow'
+  Say 'Zurücksetzen löscht Ihr Home im Container. Vorher wird es automatisch gesichert.' 'Yellow'
+  Say 'Laufende Programme im Container werden beendet. Speichern Sie offene Dateien und beenden Sie Agenten.' 'Yellow'
   $a = Read-Host 'Wirklich zurücksetzen? Zum Bestätigen „ja“ eingeben'
   if ("$a".Trim() -ne 'ja') { Say 'Abgebrochen.'; return }
   $s = Get-State
   $hint = ''
   if ($s.Volume) {
-    Say '[1/4] Sichere dein Home ...' 'Cyan'
+    Say '[1/4] Sichere Ihr Home ...' 'Cyan'
     $backup = Export-Home '' -NoRestart
-    $hint = "`nDein Home wurde vorher gesichert: $backup`nMit Menüpunkt [4] und dieser Datei holst du den alten Stand zurück."
+    $hint = "`nIhr Home wurde vorher gesichert: $backup`nMit Menüpunkt [4] und dieser Datei holen Sie den alten Stand zurück."
   } else {
     Say '[1/4] Kein Home vorhanden, es gibt nichts zu sichern.' 'Cyan'
   }
@@ -1333,7 +1338,7 @@ function ConvertFrom-CourseJson([string]$Text, [string]$Id) {
   try { $d = $Text.TrimStart([char]0xFEFF) | ConvertFrom-Json }
   catch { Skip-Course $Id ('Die Kursbeschreibung für „{0}“ ist fehlerhaft (kein gültiges JSON).' -f $Id); return $null }
   if ("$($d.format)" -ne '1') {
-    Skip-Course $Id ('Die Kursbeschreibung für „{0}“ hat das Format {1}; dieses Skript kennt nur Format 1. Hole dir das neueste Skript mit dem Befehl von der Startseite.' -f $Id, $d.format)
+    Skip-Course $Id ('Die Kursbeschreibung für „{0}“ hat das Format {1}; dieses Skript kennt nur Format 1. Holen Sie das neueste Skript mit dem Befehl von der Startseite.' -f $Id, $d.format)
     return $null
   }
   if ("$($d.kennung)" -ne $Id) {
@@ -1732,7 +1737,7 @@ function Set-PackSettings($Pack, $Course) {
   if ($null -eq $new) {
     $bak = '{0}.{1}.bak' -f $file, (Get-Date -Format 'yyyyMMdd-HHmmss')
     Copy-Item -LiteralPath $file -Destination $bak
-    Say "Deine settings.json ließ sich nicht lesen. Ich habe sie nach $bak gesichert und neu angelegt." 'Yellow'
+    Say "Ihre settings.json ließ sich nicht lesen. Sie wurde nach $bak gesichert und neu angelegt." 'Yellow'
     $new = Set-JsoncValues '' $values
   }
   if ($new -ne $text) { [IO.File]::WriteAllText($file, $new, $Utf8NoBom) }
@@ -1844,7 +1849,7 @@ function Set-PackShortcut($Pack, $Course) {
     Say ('Verknüpfung „{0}“ im Startmenü angelegt. Sie startet zuerst den Container und dann VS Code.' -f ($name -replace '\.lnk$', '')) 'Green'
   } catch {
     Log ("Verknüpfung: {0}" -f $_.Exception.Message)
-    Say 'Die Verknüpfung im Startmenü ließ sich nicht anlegen. Starte VS Code dann über Menüpunkt [9].' 'Yellow'
+    Say 'Die Verknüpfung im Startmenü ließ sich nicht anlegen. Starten Sie VS Code dann über Menüpunkt [9].' 'Yellow'
   }
 }
 
@@ -1869,7 +1874,7 @@ function Get-VsCodeZip($Latest) {
     $part = "$zip.part"
     if (-not (Save-Download $Latest.Url $part) -or -not (Test-Path -LiteralPath $part)) {
       Remove-Item -Force -LiteralPath $part -ErrorAction SilentlyContinue
-      Fail 'Der Download von VS Code ist fehlgeschlagen. Prüfe deine Internetverbindung und versuche es dann erneut.'
+      Fail 'Der Download von VS Code ist fehlgeschlagen. Prüfen Sie die Internetverbindung und versuchen Sie es dann erneut.'
     }
     Move-Item -LiteralPath $part -Destination $zip
   }
@@ -1879,7 +1884,7 @@ function Get-VsCodeZip($Latest) {
     if ($hash -ne $Latest.Sha256) {
       Log "SHA-256 erwartet $($Latest.Sha256), erhalten $hash"
       Remove-Item -Force -LiteralPath $zip -ErrorAction SilentlyContinue
-      Fail 'Die heruntergeladene Datei ist beschädigt (die Prüfsumme stimmt nicht). Ich habe sie gelöscht. Versuche es erneut.'
+      Fail 'Die heruntergeladene Datei ist beschädigt (die Prüfsumme stimmt nicht). Sie wurde gelöscht. Versuchen Sie es erneut.'
     }
   } else {
     Log 'Keine Prüfsumme verfügbar (Rückfall-Weg); es bleibt die Signaturprüfung.'
@@ -1895,7 +1900,7 @@ function Install-VsCodePack([string]$Id, $Latest = $null, [switch]$StartFollows)
   $course = Read-CourseDescription $Id
   if (-not $course) {
     if ($Id -eq $DefaultCourse) {
-      Fail ('Die Kursbeschreibung für „{0}“ ließ sich nicht laden. Prüfe deine Internetverbindung und versuche es dann erneut.' -f $Id)
+      Fail ('Die Kursbeschreibung für „{0}“ ließ sich nicht laden. Prüfen Sie die Internetverbindung und versuchen Sie es dann erneut.' -f $Id)
     }
     Say ('Für den Kurs „{0}“ gibt es keine brauchbare Beschreibung aus dem Container. Dieses VSCodePack wird übersprungen. Ist der Kurs im Container installiert (Menüpunkt [11])?' -f $Id) 'Yellow'
     return $false
@@ -1908,7 +1913,7 @@ function Install-VsCodePack([string]$Id, $Latest = $null, [switch]$StartFollows)
   if ($ownLatest) {
     Say 'Prüfe bei Microsoft, welche VS-Code-Version die neueste ist ...'
     $Latest = Get-LatestVsCode
-    if (-not $Latest) { Fail 'Ich konnte bei Microsoft nicht nachsehen, welche VS-Code-Version die neueste ist. Prüfe deine Internetverbindung und versuche es dann erneut.' }
+    if (-not $Latest) { Fail 'Ich konnte bei Microsoft nicht nachsehen, welche VS-Code-Version die neueste ist. Prüfen Sie die Internetverbindung und versuchen Sie es dann erneut.' }
   }
   $installed = @(Get-PackVersions $Id)
   $target = Join-Path $dir ("vscode-{0}" -f $Latest.Version)
@@ -1928,7 +1933,7 @@ function Install-VsCodePack([string]$Id, $Latest = $null, [switch]$StartFollows)
     Remove-OldPacks $Id
     $free = Get-FreeBytes $dir
     if ($free -ge 0 -and $free -lt 1GB) {
-      Fail ("Zu wenig Platz in {0}: VS Code braucht etwa 1 GB, frei sind {1:N1} GB. Schaffe Platz und versuche es dann erneut." -f $dir, ($free / 1GB))
+      Fail ("Zu wenig Platz in {0}: VS Code braucht etwa 1 GB, frei sind {1:N1} GB. Schaffen Sie Platz und versuchen Sie es dann erneut." -f $dir, ($free / 1GB))
     }
     $tmp = "$target.tmp"
     if ($prevPath) { Say ("Installiert ist VS Code {0}; neu ist {1}." -f $previous[0].Version, $Latest.Version) }
@@ -1949,7 +1954,7 @@ function Install-VsCodePack([string]$Id, $Latest = $null, [switch]$StartFollows)
     if (-not (Test-Path -LiteralPath $exe) -or -not (Test-MicrosoftSignature $exe)) {
       Remove-Item -Recurse -Force -LiteralPath $tmp -ErrorAction SilentlyContinue
       Remove-Item -Force -LiteralPath $zip -ErrorAction SilentlyContinue
-      Fail 'Code.exe trägt keine gültige Signatur von Microsoft. Ich habe die entpackten Dateien wieder gelöscht. Versuche es später erneut.'
+      Fail 'Code.exe trägt keine gültige Signatur von Microsoft. Die entpackten Dateien wurden wieder gelöscht. Versuchen Sie es später erneut.'
     }
     if (Test-Path -LiteralPath $target) {
       # Left over from an interrupted run: a folder of this version without
@@ -1989,7 +1994,7 @@ function Install-VsCodePack([string]$Id, $Latest = $null, [switch]$StartFollows)
   Set-PackShortcut $target $course
   if ($ownLatest) { Clear-VsCodeDownload }
   if ($failed -gt 0) {
-    Say 'Nicht alle Erweiterungen ließen sich installieren. Wähle später noch einmal Menüpunkt [10].' 'Yellow'
+    Say 'Nicht alle Erweiterungen ließen sich installieren. Wählen Sie später noch einmal Menüpunkt [10].' 'Yellow'
   }
   Say ("VSCodePack bereit: VS Code {0} in {1}" -f $Latest.Version, $target) 'Green'
   if (-not $StartFollows) {
@@ -2035,7 +2040,7 @@ function Install-MissingPacks([string[]]$Ids, [switch]$StartFollows) {
   if ($Ids.Count -eq 0) { return 0 }
   Say 'Prüfe bei Microsoft, welche VS-Code-Version die neueste ist ...'
   $latest = Get-LatestVsCode
-  if (-not $latest) { Fail 'Ich konnte bei Microsoft nicht nachsehen, welche VS-Code-Version die neueste ist. Prüfe deine Internetverbindung und versuche es dann erneut.' }
+  if (-not $latest) { Fail 'Ich konnte bei Microsoft nicht nachsehen, welche VS-Code-Version die neueste ist. Prüfen Sie die Internetverbindung und versuchen Sie es dann erneut.' }
   $ready = 0
   foreach ($id in $Ids) {
     Write-Host ''
@@ -2458,7 +2463,7 @@ function Show-Menu {
   while ($true) {
     $s = Get-State
     Write-Host ''
-    Say 'clawbook – was möchtest du tun?' 'Cyan'
+    Say 'clawbook – was möchten Sie tun?' 'Cyan'
     if (-not $s.Volume) {
       Say '  [1] neu einrichten (Vorgabe)'
       Say '  [2] aus einer Sicherung importieren'
