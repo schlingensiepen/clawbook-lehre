@@ -115,12 +115,15 @@ $LeaveMenu = $false
 
 # tmux-helper (Open-TmuxTabs): opens the tmux sessions of the container as
 # tabs in Windows Terminal. A separate project (Apache-2.0); menu [12]
-# fetches its exe from the GitHub releases on first use, checks it against
-# the published SHA-256 and keeps it with the tag it came from.
+# fetches its exe from the GitHub releases on first use. Version and
+# SHA-256 are fixed here, so the check does not rest on the place the
+# file comes from; a new release of tmux-helper arrives with a new
+# version of this script.
+$TmuxHelperVersion = 'v2.0.0'
+$TmuxHelperSha256 = '5913fbc6c5c969dcf8f4c6424b13e1aa5a7f42874a843afbdf312cc605881f34'
 $TmuxHelperDir = Join-Path $AppDir 'tmux-helper'
 $TmuxHelperExe = Join-Path $TmuxHelperDir 'open-tmux-tabs.exe'
 $TmuxHelperTagFile = Join-Path $TmuxHelperDir 'version.txt'
-$TmuxHelperApi = 'https://api.github.com/repos/schlingensiepen/tmux-helper/releases/latest'
 $TmuxHelperReleases = 'https://github.com/schlingensiepen/tmux-helper/releases'
 # Its host list: a JSON list of { ssh_target, display_name, last_used, use_count }.
 $TmuxHelperHosts = Join-Path $env:APPDATA 'Open-TmuxTabs\hosts.json'
@@ -2298,119 +2301,57 @@ function Show-PackStatus {
 }
 
 # --- tmux-helper -----------------------------------------------------------
-function ConvertTo-TagVersion([string]$Tag) {
-  # 'v2.0.0' -> [version]2.0.0; $null if the tag is no plain version.
-  if ($Tag -match '^v?(\d+\.\d+(\.\d+){0,2})$') { return [version]$Matches[1] }
-  return $null
-}
-
-function Test-TagNewer([string]$Have, [string]$Latest) {
-  # True if $Latest names a newer release than the stored $Have.
-  if (-not $Latest) { return $false }
-  if (-not $Have) { return $true }
-  $a = ConvertTo-TagVersion $Have
-  $b = ConvertTo-TagVersion $Latest
-  if ($a -and $b) { return ($b -gt $a) }
-  return ($Have -ne $Latest)
-}
-
-function Get-TmuxHelperLatestTag([int]$TimeoutSec = 10) {
-  # Tag of the newest release on GitHub, '' if unreachable. The release
-  # page redirects ".../releases/latest" to ".../releases/tag/<tag>"; that
-  # needs no API call, which matters where many machines share one address
-  # (the unauthenticated API allows few requests per hour and address).
-  Enable-Tls12
-  $loc = ''
-  try {
-    $req = [Net.HttpWebRequest]::Create("$TmuxHelperReleases/latest")
-    $req.Method = 'HEAD'
-    $req.AllowAutoRedirect = $false
-    $req.Timeout = $TimeoutSec * 1000
-    $resp = $req.GetResponse()
-    try { $loc = "$($resp.Headers['Location'])" } finally { $resp.Close() }
-  } catch [Net.WebException] {
-    if ($_.Exception.Response) { $loc = "$($_.Exception.Response.Headers['Location'])" }
-    else { Log ("tmux-helper: Release-Seite nicht erreichbar: {0}" -f $_.Exception.Message) }
-  } catch { Log ("tmux-helper: Release-Seite nicht erreichbar: {0}" -f $_.Exception.Message) }
-  if ($loc -match '/releases/tag/([A-Za-z0-9][A-Za-z0-9._-]*)$') {
-    Log "tmux-helper neueste Version: $($Matches[1]) (Weiterleitung)"
-    return $Matches[1]
-  }
-  Log "tmux-helper: keine Weiterleitung auf ein Release ('$loc'); frage die API"
-  # Fallback: the API.
-  try {
-    $j = Invoke-RestMethod -UseBasicParsing -TimeoutSec $TimeoutSec -Uri $TmuxHelperApi
-    if ("$($j.tag_name)" -match '^[A-Za-z0-9][A-Za-z0-9._-]*$') {
-      Log "tmux-helper neueste Version: $($j.tag_name)"
-      return "$($j.tag_name)"
-    }
-    Log 'tmux-helper: unerwartete Antwort von GitHub'
-  } catch { Log ("tmux-helper: GitHub nicht erreichbar: {0}" -f $_.Exception.Message) }
-  return ''
-}
-
-function Test-Sha256File([string]$File, [string]$ShaFile, [string]$Name) {
-  # Compares the file with a sha256sum-style file: "<sha256>  <name>",
-  # "<sha256> *<name>" or a bare "<sha256>" line. Guards against a broken
-  # or truncated download.
-  $text = ''
-  try { $text = [IO.File]::ReadAllText($ShaFile) } catch { $text = '' }
-  if ($text -notmatch ('(?im)^\s*([0-9a-f]{64})(\s+\*?' + [regex]::Escape($Name) + ')?\s*$')) {
-    Log "tmux-helper: Prüfsummendatei nicht lesbar: $text"
-    return $false
-  }
-  $expected = $Matches[1]
-  $hash = (Get-FileHash -Algorithm SHA256 -LiteralPath $File).Hash
-  if ($hash -ne $expected) { Log "SHA-256 erwartet $expected, erhalten $hash"; return $false }
+function Test-FileSha256([string]$File, [string]$Expected) {
+  # True if the file has the expected SHA-256.
+  try { $hash = (Get-FileHash -Algorithm SHA256 -LiteralPath $File).Hash }
+  catch { Log ("SHA-256 von {0}: {1}" -f $File, $_.Exception.Message); return $false }
+  if ($hash -ne $Expected) { Log "SHA-256 von $File erwartet $Expected, erhalten $hash"; return $false }
   return $true
 }
 
+function Get-TmuxHelperStep([bool]$Exists, [bool]$Current, [bool]$Running) {
+  # What Install-TmuxHelper does: 'ready' (the stored exe is the version
+  # this script names), 'keep' (another version is running and cannot be
+  # replaced now) or 'download'.
+  if ($Exists -and $Current) { return 'ready' }
+  if ($Exists -and $Running) { return 'keep' }
+  return 'download'
+}
+
 function Install-TmuxHelper {
-  # Fetches the exe on first use and when GitHub has a newer release;
-  # offline, the stored copy is used. Returns $true if the exe is ready.
-  # An exe without a readable version.txt still counts as a stored copy:
-  # it is replaced when possible and used when not.
+  # Fetches the exe in the version named above, on first use and when the
+  # stored copy is another version; checks it against the SHA-256 named
+  # above. Offline, a stored copy is used as it is. Returns $true if an
+  # exe is ready.
   $exists = Test-Path -LiteralPath $TmuxHelperExe
-  $have = ''
-  if ($exists -and (Test-Path -LiteralPath $TmuxHelperTagFile)) {
-    try { $have = ([IO.File]::ReadAllText($TmuxHelperTagFile)).Trim() } catch { $have = '' }
+  $current = $exists -and (Test-FileSha256 $TmuxHelperExe $TmuxHelperSha256)
+  $step = Get-TmuxHelperStep $exists $current ($exists -and (Test-TmuxHelperRunning))
+  if ($step -eq 'ready') { Log "tmux-helper $TmuxHelperVersion ist vorhanden"; return $true }
+  if ($step -eq 'keep') {
+    # A running exe cannot be replaced: keep it and update on a later start.
+    Say "tmux-helper läuft gerade; es bleibt deshalb bei der vorhandenen Fassung. Die Fassung $TmuxHelperVersion kommt beim nächsten Start über Menüpunkt [12], nachdem Sie tmux-helper geschlossen haben." 'Yellow'
+    return $true
   }
-  $stored = if ($have) { "die vorhandene Fassung $have" } else { 'die vorhandene Fassung' }
-  $latest = Get-TmuxHelperLatestTag
-  if ($have -and -not (Test-TagNewer $have $latest)) { Log "tmux-helper $have ist aktuell"; return $true }
-  if (-not $latest) {
-    if ($have) { Say "GitHub ist gerade nicht erreichbar; ich nehme den gespeicherten tmux-helper $have." 'Yellow'; return $true }
-    # The download link may answer although the tag could not be read.
-    $latest = 'latest'
-  }
-  # A running exe cannot be replaced: keep it and update on a later start.
-  $newer = if ($latest -eq 'latest') { 'Die neueste Fassung' } else { "Die neue Fassung $latest" }
-  $runningHint = "tmux-helper läuft gerade; ich nehme deshalb weiter $stored. $newer kommt beim nächsten Start über Menüpunkt [12], nachdem Sie tmux-helper geschlossen haben."
-  if ($exists -and (Test-TmuxHelperRunning)) { Say $runningHint 'Yellow'; return $true }
-  $base = if ($latest -eq 'latest') { "$TmuxHelperReleases/latest/download" } else { "$TmuxHelperReleases/download/$latest" }
   New-Item -ItemType Directory -Force -Path $TmuxHelperDir | Out-Null
   $name = Split-Path -Leaf $TmuxHelperExe
   $part = "$TmuxHelperExe.part"
-  $sha = "$TmuxHelperExe.sha256"
-  $label = if ($latest -eq 'latest') { '' } else { " $latest" }
-  if ($have) { Say ("Lade tmux-helper{0} von GitHub (bisher {1}, etwa 15 MB) ..." -f $label, $have) 'Cyan' }
-  else { Say ("Lade tmux-helper{0} von GitHub (etwa 15 MB, nur beim ersten Mal) ..." -f $label) 'Cyan' }
-  $ok = (Save-Download "$base/$name.sha256" $sha) -and (Save-Download "$base/$name" $part) -and (Test-Path -LiteralPath $part)
+  if ($exists) { Say "Lade tmux-helper $TmuxHelperVersion von GitHub (ersetzt die vorhandene Fassung, etwa 15 MB) ..." 'Cyan' }
+  else { Say "Lade tmux-helper $TmuxHelperVersion von GitHub (etwa 15 MB, nur beim ersten Mal) ..." 'Cyan' }
+  $ok = (Save-Download "$TmuxHelperReleases/download/$TmuxHelperVersion/$name" $part) -and (Test-Path -LiteralPath $part)
   if (-not $ok) {
-    Remove-Item -Force -LiteralPath $part, $sha -ErrorAction SilentlyContinue
-    if ($exists) { Say "Der Download hat nicht geklappt; ich nehme $stored von tmux-helper." 'Yellow'; return $true }
+    Remove-Item -Force -LiteralPath $part -ErrorAction SilentlyContinue
+    if ($exists) { Say 'Der Download hat nicht geklappt; es startet die vorhandene Fassung von tmux-helper.' 'Yellow'; return $true }
     Say 'Der Download von tmux-helper ist fehlgeschlagen. Prüfen Sie die Internetverbindung und versuchen Sie es dann erneut.' 'Yellow'
     return $false
   }
   Say 'Prüfe die heruntergeladene Datei ...'
-  if (-not (Test-Sha256File $part $sha $name)) {
+  if (-not (Test-FileSha256 $part $TmuxHelperSha256)) {
     # Only the fresh download goes; a copy that worked before stays.
-    Remove-Item -Force -LiteralPath $part, $sha -ErrorAction SilentlyContinue
-    Say 'Die heruntergeladene Datei von tmux-helper ist unvollständig oder beschädigt (die Prüfsumme stimmt nicht). Ich habe sie gelöscht; versuchen Sie es später noch einmal mit Menüpunkt [12].' 'Yellow'
-    if ($exists) { Say "Die gespeicherte Fassung bleibt erhalten." 'Yellow' }
+    Remove-Item -Force -LiteralPath $part -ErrorAction SilentlyContinue
+    Say 'Die heruntergeladene Datei von tmux-helper ist unvollständig oder verändert (die Prüfsumme stimmt nicht). Sie wurde gelöscht; versuchen Sie es später noch einmal mit Menüpunkt [12].' 'Yellow'
+    if ($exists) { Say 'Die gespeicherte Fassung bleibt erhalten.' 'Yellow' }
     return $false
   }
-  Remove-Item -Force -LiteralPath $sha -ErrorAction SilentlyContinue
   # Started during the download, or still locked: the stored copy stays.
   $replaced = $false
   if (-not ($exists -and (Test-TmuxHelperRunning))) {
@@ -2420,15 +2361,15 @@ function Install-TmuxHelper {
   if (-not $replaced) {
     Remove-Item -Force -LiteralPath $part -ErrorAction SilentlyContinue
     if ($exists) {
-      Say "Die Datei von tmux-helper ließ sich nicht ersetzen (sie ist vermutlich noch in Benutzung); ich nehme weiter $stored. $newer kommt beim nächsten Start über Menüpunkt [12]." 'Yellow'
+      Say "Die Datei von tmux-helper ließ sich nicht ersetzen (sie ist vermutlich noch in Benutzung); es bleibt bei der vorhandenen Fassung. Die Fassung $TmuxHelperVersion kommt beim nächsten Start über Menüpunkt [12]." 'Yellow'
       return $true
     }
     Say "tmux-helper ließ sich nicht in $TmuxHelperDir ablegen. Einzelheiten stehen im Protokoll." 'Yellow'
     return $false
   }
-  [IO.File]::WriteAllText($TmuxHelperTagFile, "$latest`r`n", $Utf8NoBom)
-  $label = if ($latest -eq 'latest') { '(neueste Fassung)' } else { $latest }
-  Say "tmux-helper $label liegt in $TmuxHelperDir" 'Green'
+  # For information only; what counts is the SHA-256 of the exe.
+  try { [IO.File]::WriteAllText($TmuxHelperTagFile, "$TmuxHelperVersion`r`n", $Utf8NoBom) } catch { $null = $_ }
+  Say "tmux-helper $TmuxHelperVersion liegt in $TmuxHelperDir" 'Green'
   return $true
 }
 
