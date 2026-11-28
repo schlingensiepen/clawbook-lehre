@@ -1,6 +1,6 @@
 # Pflege: starten, aktualisieren, Daten behalten
 
-Stand: 2026-10-12
+Stand: 2026-11-28
 
 Diese Anleitung beschreibt den Alltag mit clawbook.
 Voraussetzung ist, dass die [Installation](installation.md)
@@ -450,7 +450,19 @@ nicht sehen: Manche setzen sich beim Abmelden oder über
 Nacht zurück, manche legen Ihr Profil auf einem Server ab
 und begrenzen seine Größe. clawbook legt seine Daten in
 Ihrem Windows-Profil ab (das Volume mit mehreren Gigabyte,
-die Sicherungen, der Schlüssel, das VSCodePack). Deshalb:
+die Sicherungen, der Schlüssel, das VSCodePack).
+
+> **Gehen Sie davon aus, dass der Rechner nichts
+> behält.** In vielen Pools wird Ihr Profil beim Abmelden
+> gelöscht: Container, Home-Verzeichnis, Projekte und
+> alle Anmeldungen sind dann weg — auch die Arbeit vom
+> ersten Tag. Solange Sie es nicht besser wissen, gilt:
+> **vor jedem Abmelden** eine Sicherung auf einen
+> USB-Stick schreiben (Punkt 2), beim nächsten Mal
+> importieren (Abschnitt 6, Punkt 4). Und unabhängig
+> davon: Projekte committen und zu GitHub pushen.
+
+Im Einzelnen:
 
 1. **Prüfen Sie am zweiten Tag**, ob Ihr Stand noch da
    ist: Befehl ausführen, [1], `ssh clawbook`, nachsehen,
@@ -458,12 +470,23 @@ die Sicherungen, der Schlüssel, das VSCodePack). Deshalb:
    sich der Rechner zurück — dann arbeiten Sie dort nur
    mit einer Sicherung auf einem **USB-Stick** (unten)
    und importieren sie jeden Tag neu (Abschnitt 6,
-   Punkt 4).
+   Punkt 4). Ist der Stand noch da, bleibt die Sicherung
+   auf dem Stick trotzdem sinnvoll: Poolrechner werden
+   auch ohne Ankündigung neu aufgesetzt, und am nächsten
+   Tag sitzen Sie vielleicht an einem anderen Platz.
 2. **Sichern Sie auf einen USB-Stick**, nicht ins Profil
-   — so bleibt das Profil klein, und Ihre Logins liegen
-   nicht auf einem Server der Hochschule. Der Stick muss
-   **exFAT** oder **NTFS** formatiert sein (FAT32 nimmt
-   keine Dateien über 4 GB). Dafür gibt es die Sicherung
+   und nicht auf das Netzlaufwerk der Hochschule. Ihr
+   persönliches Laufwerk dort ist in vielen Pools auf
+   wenige Gigabyte begrenzt; eine Sicherung hat schnell
+   2 bis 3 GB und mehr, mit Kursen und PlatformIO
+   deutlich darüber. Reicht der
+   Platz nicht, bricht das Schreiben nach einigen Minuten
+   ab, und Sie stehen ohne Sicherung da. Auf dem Stick
+   bleibt außerdem das Profil klein, und Ihre Logins
+   liegen nicht auf einem Server der Hochschule. Der
+   Stick muss **exFAT** oder **NTFS** formatiert sein
+   (FAT32 nimmt keine Dateien über 4 GB) und genug
+   freien Platz haben. Dafür gibt es die Sicherung
    direkt auf ein anderes Laufwerk:
 
    ```powershell
@@ -480,6 +503,11 @@ die Sicherungen, der Schlüssel, das VSCodePack). Deshalb:
    und die Datei danach aus
    `%USERPROFILE%\clawbook\sicherungen\` auf den Stick
    verschieben.
+   Planen Sie dafür am Ende der Sitzung einige Minuten
+   ein: Das Skript hält den Container an und schreibt
+   mehrere Gigabyte. Warten Sie die Meldung „Sicherung
+   geschrieben: …" ab und werfen Sie den Stick aus,
+   bevor Sie ihn abziehen.
 3. **Löschen Sie alte Sicherungen** im Profil regelmäßig
    (Abschnitt 5) und bewahren Sie den Stick sicher auf —
    er enthält Ihre Logins.

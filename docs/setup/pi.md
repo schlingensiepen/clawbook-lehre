@@ -1,6 +1,6 @@
 # pi: ein weiterer Agent zum Nachinstallieren
 
-Stand: 2026-11-26
+Stand: 2026-11-28
 
 > Die Anbieter ändern ihre Seiten, Menüs und Angebote
 > laufend. Sieht etwas anders aus als hier beschrieben,
@@ -85,7 +85,17 @@ weh täte. Im Einzelnen:
 - Wenn doch etwas Merkwürdiges passiert ist: Schlüssel
   und Tokens bei den Anbietern widerrufen und neu
   erzeugen; den SSH-Schlüssel mit `clawbook key new`
-  ersetzen und bei GitHub austauschen.
+  ersetzen und bei GitHub austauschen. Danach kennt
+  Windows den neuen Schlüssel noch nicht: Rufen Sie das
+  Verwaltungs-Skript auf und wählen Sie **[5] SSH für
+  VS Code neu einrichten**, sonst scheitern `ssh
+  clawbook` und VS Code. Weil pi mit `sudo` auch
+  außerhalb Ihres Home-Verzeichnisses alles ändern
+  konnte, legen Sie außerdem den Container neu an: mit
+  **[2] auf das neueste Image aktualisieren** (Ihr Home
+  bleibt) oder, wenn Sie auch dem Home nicht mehr
+  trauen, mit **[8] zurücksetzen** ([Pflege](../pflege.md),
+  Abschnitte 3 und 8).
 
 ## Beim Anbieter
 
@@ -130,12 +140,18 @@ installation",
 <https://github.com/earendil-works/pi/blob/main/packages/coding-agent/README.md>,
 Stand 2026-11-26).
 
-Danach ein neues Terminal öffnen (oder `exec bash -l`),
-damit `~/.local/bin` im Suchpfad ist, und prüfen:
+Danach prüfen:
 
 ```bash
 pi --version
 ```
+
+`~/.local/bin` steht im clawbook in jedem Terminal im
+Suchpfad, auch im Terminal von VS Code; ein neues
+Terminal brauchen Sie dafür nicht. (In Images vor
+Version 0.11 gilt das nur für neue Anmeldungen per SSH:
+Dort hilft `exec bash -l` oder der Eintrag aus „Typische
+Fehler" unten.)
 
 ### Das tun Sie selbst: anmelden und starten
 
@@ -201,10 +217,15 @@ einfache Frage, ist der Zugang gültig.
   Nicht mit `sudo` wiederholen: Was im System liegt,
   geht mit der nächsten Image-Version verloren.
 - **`pi: command not found` nach der Installation** →
-  Neues Terminal öffnen oder `exec bash -l`. Hilft das
-  nicht, starten Sie pi mit vollem Pfad
-  (`~/.local/bin/pi`) oder ergänzen Sie den Suchpfad:
-  `echo 'export PATH="$HOME/.local/bin:$PATH"' >> ~/.bashrc`.
+  Prüfen Sie mit `ls ~/.local/bin/pi`, ob die
+  Installation durchgelaufen ist. Ist die Datei da und
+  der Befehl fehlt trotzdem, ist Ihr Image älter als
+  Version 0.11: Image aktualisieren
+  ([Pflege](../pflege.md), Abschnitt 3), oder pi mit
+  vollem Pfad starten (`~/.local/bin/pi`), oder den
+  Suchpfad selbst ergänzen:
+  `echo 'export PATH="$HOME/.local/bin:$PATH"' >> ~/.bashrc`
+  und ein neues Terminal öffnen.
 - **pi verlangt eine neuere Node.js-Version** → Das
   Image ist älter als die Anforderung von pi: Image
   aktualisieren ([Pflege](../pflege.md), Abschnitt 3).

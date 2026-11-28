@@ -1,6 +1,6 @@
 # Windows: clawbook dauerhaft auf dem eigenen Rechner
 
-Stand: 2026-10-12
+Stand: 2026-11-28
 
 **Nicht vom Kurs getestet.** Dieser Weg ist für deinen
 eigenen Windows-Rechner, auf dem du Administrator bist. Der
@@ -342,7 +342,8 @@ kennt keine Neustart-Richtlinie; stattdessen lässt du
 Windows das Verwaltungs-Skript bei jeder Anmeldung mit der
 Aktion `start` aufrufen. **Nur, wenn du das
 Verwaltungs-Skript und seine Parameter kennst** (siehe
-[Pflege](../pflege.md), Abschnitt 9) — und nicht
+[Pflege](../pflege.md#11-für-fortgeschrittene),
+Abschnitt 11) — und nicht
 getestet. Einmalig, in PowerShell:
 
 ```powershell

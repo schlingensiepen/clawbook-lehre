@@ -1,6 +1,6 @@
 # clawbook-lehre
 
-Stand: 2026-10-12
+Stand: 2026-11-28
 
 Ein Container-Image eines fertig eingerichteten
 Arbeitsrechners für die Arbeit mit KI-Agenten — und eine
@@ -32,6 +32,13 @@ verbinden, steht in der [Installation](docs/installation.md).
 > sind WSL und WSLC bereits installiert. Wollen Sie
 > clawbook woanders nutzen, folgen Sie den Hinweisen zur
 > [Installation zu Hause](docs/installation.md#wsl-zu-hause-installieren).
+
+> **An einem Poolrechner?** In vielen Pools wird Ihr
+> Windows-Profil beim Abmelden gelöscht, und das
+> Netzlaufwerk ist für eine Sicherung oft zu klein.
+> Nehmen Sie Ihren Stand deshalb vor jedem Abmelden auf
+> einem USB-Stick mit:
+> [Pflege, Abschnitt 9](docs/pflege.md#9-auf-hochschul--und-poolrechnern).
 
 ## Anleitungen
 

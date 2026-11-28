@@ -1,6 +1,6 @@
 # Agenten-Ausstattung: Werkzeuge für alle Agenten
 
-Stand: 2026-10-12
+Stand: 2026-11-28
 
 Im clawbook sind fünf Coding-Agenten installiert: Claude
 Code (`claude`), Codex (`codex`), GitHub Copilot CLI
@@ -429,9 +429,16 @@ dem Server die Variablen `PLAYWRIGHT_MCP_BROWSER=chromium`
 und
 `PLAYWRIGHT_MCP_EXECUTABLE_PATH=/usr/lib/chromium/chromium`
 mit, damit er das Chromium des Images benutzt. Von Hand
-eingetragen, erbt der Server sie aus Ihrem Terminal; nur
-die Copilot CLI reicht sie nicht weiter — dort beide mit
-`--env NAME=WERT` vor dem Namen angeben.
+eingetragen, erbt der Server sie bei Claude Code,
+OpenCode und Antigravity aus Ihrem Terminal. **Codex und
+die Copilot CLI reichen sie nicht weiter:** Beide geben
+einem MCP-Server nur wenige Grundvariablen wie `PATH`
+mit. Ohne die beiden Variablen sucht der
+Playwright-MCP Google Chrome, das es im Image nicht gibt,
+und der Browser startet nicht. Bei Codex stehen sie
+deshalb in der Datei (Beispiel unten), bei der Copilot
+CLI geben Sie beide mit `--env NAME=WERT` vor dem Namen
+an.
 
 **Vorab zum Schlüssel:** Bei Claude Code und
 Antigravity landet der Stitch-Schlüssel auf diesem Weg
@@ -465,6 +472,10 @@ Schlüssel aus der Umgebungsvariablen `STITCH_API_KEY`):
 [mcp_servers.playwright]
 command = "playwright-mcp"
 args = ["--headless"]
+
+[mcp_servers.playwright.env]
+PLAYWRIGHT_MCP_BROWSER = "chromium"
+PLAYWRIGHT_MCP_EXECUTABLE_PATH = "/usr/lib/chromium/chromium"
 
 [mcp_servers.stitch]
 url = "https://stitch.googleapis.com/mcp"

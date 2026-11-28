@@ -1,6 +1,6 @@
 # Installation: clawbook starten und verbinden
 
-Stand: 2026-10-12
+Stand: 2026-11-28
 
 Diese Anleitung bringt clawbook auf Ihren Windows-Rechner:
 Sie führen einen Befehl aus, warten, bis der Arbeitsrechner
@@ -31,6 +31,19 @@ auch in den Zitaten.
 > sind WSL und WSLC bereits installiert. Wollen Sie
 > clawbook woanders nutzen, folgen Sie den Hinweisen zur
 > [Installation zu Hause](#wsl-zu-hause-installieren).
+
+> **Arbeiten Sie an einem Poolrechner?** In vielen Pools
+> wird Ihr Windows-Profil beim Abmelden gelöscht — und
+> mit ihm alles, was clawbook dort ablegt: Ihr
+> Home-Verzeichnis im Container mit Projekten und
+> Anmeldungen. Schreiben Sie deshalb **vor jedem
+> Abmelden** eine Sicherung auf einen USB-Stick und
+> importieren Sie sie beim nächsten Mal. Das
+> Netzlaufwerk der Hochschule ist für die Sicherung oft
+> zu klein. Wie das geht, steht in der
+> [Pflege](pflege.md#9-auf-hochschul--und-poolrechnern),
+> Abschnitt 9 — lesen Sie ihn, bevor Sie am ersten Tag
+> gehen.
 
 Sie brauchen:
 
@@ -372,7 +385,7 @@ Container, nicht unter Windows.
 
 **Beim ersten Mal: GitHub-Anmeldung.** Gleich nach dem
 Verbinden fragt der Container, ob Sie sich bei GitHub
-anmelden wollen („GitHub-Anmeldung … Du bist in clawbook
+anmelden wollen („GitHub-Anmeldung … Sie sind in clawbook
 noch nicht bei GitHub angemeldet."), mit der Auswahl
 „1 Jetzt bei GitHub anmelden (empfohlen)" und
 „2 Abbrechen – weiter zum Menü". Haben Sie schon ein
@@ -404,17 +417,27 @@ clawbook - Menü
   6  Pakete und Kurse
   7  GitHub-Anmeldung prüfen
   8  Menü beim Anmelden per SSH nicht mehr zeigen
+  9  NotebookLM-Anmeldung prüfen und anmelden
+ 10  Agenten-Ausstattung (MCP-Server, Skills, Schlüssel)
   0  Beenden
-Deine Wahl:
+Ihre Wahl:
 ```
 
 Mit `0` und Enter schließen Sie das Menü und landen in
 der normalen Eingabezeile: Sie wechselt von `PS C:\…>`
 zu `student@…:~$`. Mit dem Befehl `clawbook` holen Sie
 das Menü jederzeit zurück; darauf weist auch die Meldung
-„Das clawbook-Menü öffnest du jederzeit wieder mit:
+„Das clawbook-Menü öffnen Sie jederzeit wieder mit:
 clawbook" hin. Was die Menüpunkte tun, steht in
 Abschnitt 8.
+
+Vor dem Menü kann noch eine Frage stehen wie „Für Craft
+Anything gibt es eine neue Version. Jetzt aktualisieren?
+[j/N]". Sie kommt nur, wenn Sie ein Technikpaket
+installiert haben, das sich auf diesem Weg aktuell hält,
+und wenn es dafür eine neuere Version gibt; mehr dazu in
+[Kurse und Technikpakete](kurse-und-pakete.md#neue-versionen-beim-start),
+Abschnitt 6.
 
 Wollen Sie das Menü beim Verbinden nicht mehr sehen,
 wählen Sie **8 „Menü beim Anmelden per SSH nicht mehr
@@ -769,10 +792,16 @@ Zusatz öffnet er das Menü aus Abschnitt 4 (bei
   prüfen** — je nachdem, ob Sie schon angemeldet sind.
 - **8** — das Menü beim Anmelden per SSH ab- oder
   wieder einschalten.
-- **9 NotebookLM-Anmeldung prüfen** — ob Sie bei
-  NotebookLM angemeldet sind; repariert eine
-  unvollständige Anmeldung (siehe
+- **9 NotebookLM-Anmeldung prüfen und anmelden** — ob
+  Sie bei NotebookLM angemeldet sind; repariert eine
+  unvollständige Anmeldung und bietet die Anmeldung an,
+  wenn sie fehlt (siehe
   [Setup: Google](setup/google.md)).
+- **10 Agenten-Ausstattung (MCP-Server, Skills,
+  Schlüssel)** — was clawbook bei welchem Agenten
+  eingetragen hat, erneut abgleichen und Schlüssel etwa
+  für Stitch hinterlegen (siehe
+  [Agenten-Ausstattung](agenten-ausstattung.md)).
 
 Prüfen Sie zuerst, ob alle Werkzeuge da sind: Menüpunkt
 2 oder direkt

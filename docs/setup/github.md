@@ -1,6 +1,6 @@
 # GitHub: git, gh und Copilot CLI
 
-Stand: 2026-10-12
+Stand: 2026-11-28
 
 > Die Anbieter ändern ihre Seiten, Menüs und Angebote
 > laufend. Sieht etwas anders aus als hier beschrieben,
@@ -105,17 +105,16 @@ falschen Namen „student" ein.
 Wenn Sie sich mit `ssh clawbook` im Container anmelden
 und noch nicht bei GitHub angemeldet sind, erklärt der
 Befehl `clawbook` zuerst die Anmeldung und bietet sie
-an. Die Meldungen von `clawbook` sprechen Sie mit „du"
-an; so stehen sie auch hier in den Zitaten.
+an.
 
 ```text
 GitHub-Anmeldung
 ----------------
-Du bist in clawbook noch nicht bei GitHub angemeldet. ...
+Sie sind in clawbook noch nicht bei GitHub angemeldet. ...
 
   1  Jetzt bei GitHub anmelden (empfohlen)
   2  Abbrechen – weiter zum Menü (beim nächsten Start frage ich wieder)
-Deine Wahl [1]:
+Ihre Wahl [1]:
 ```
 
 Drücken Sie **Enter** (oder `1`). Die Anmeldung
@@ -340,8 +339,8 @@ GitHub-Konto unter Settings → Copilot.
   sich** → Das ist im Container normal. Öffnen Sie
   <https://github.com/login/device> selbst im Browser
   unter Windows und geben Sie den Code ein.
-- **„Die GitHub-Anmeldung hat nicht geklappt. Du
-  kannst sie im Menü wiederholen."** → Code zu spät
+- **„Die GitHub-Anmeldung hat nicht geklappt. Sie
+  können sie im Menü wiederholen."** → Code zu spät
   eingegeben oder im Browser abgebrochen. Menüpunkt 7
   wählen oder `clawbook github login` eingeben und
   neu beginnen.

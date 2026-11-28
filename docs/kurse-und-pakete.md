@@ -1,6 +1,6 @@
 # Kurse und Technikpakete
 
-Stand: 2026-10-12
+Stand: 2026-11-28
 
 clawbook bringt von Anfang an alles mit, was Sie für die
 Arbeit mit KI-Agenten brauchen: Git, Python, Node.js und
@@ -154,7 +154,7 @@ Pakete und Kurse - Kurse
    d  Doku anzeigen (d und Nummer, z. B. d1)
    t  Technikpakete einzeln (für Fortgeschrittene)
    Enter  zurück
-Deine Wahl:
+Ihre Wahl:
 ```
 
 Geben Sie die Nummer des Kurses ein und drücken Sie Enter. Wollen Sie
@@ -217,9 +217,9 @@ Nach der Installation, noch vor der Meldung
 PlatformIO für ESP32 vorladen
 -----------------------------
 Für den ersten Build braucht PlatformIO die ESP32-Plattform (pioarduino mit
-Arduino-Framework) samt Compiler: etwa 6 GB, die in deinem Home landen
-(~/.platformio). Das dauert je nach Verbindung 2 bis 20 Minuten. Machst du
-es jetzt, geht später der erste Build schnell und auch ohne Internet.
+Arduino-Framework) samt Compiler: etwa 6 GB, die in Ihrem Home landen
+(~/.platformio). Das dauert je nach Verbindung 2 bis 20 Minuten. Laden Sie
+sie jetzt, geht später der erste Build schnell und auch ohne Internet.
 PlatformIO jetzt vorladen? [j/N]
 ```
 
@@ -337,7 +337,7 @@ eingeben. `clawbook` erklärt:
 
 ```text
 kurs-inf entfernen. Technikpakete, die sonst niemand braucht, gehen mit;
-deine Dateien im Home bleiben.
+Ihre Dateien im Home bleiben.
 ```
 
 `apt` zeigt, was es entfernt, und fragt nach; Enter
@@ -422,6 +422,46 @@ Pakete, die Sie selbst mit `sudo apt install` aus anderen
 Quellen installieren, kennt `clawbook` nicht. Sie gehen
 bei der nächsten Aktualisierung verloren (siehe
 [Pflege](pflege.md), Abschnitt 3).
+
+### Neue Versionen beim Start
+
+Die meisten Technikpakete bleiben, wie sie installiert
+wurden, bis Sie sie entfernen und neu hinzufügen. Einzelne
+Pakete ändern sich häufiger und halten sich deshalb
+selbst aktuell: Gibt es für ein solches Paket eine neuere
+Version, fragt `clawbook` beim Öffnen des Menüs (also
+auch bei `ssh clawbook`), noch vor dem Menü:
+
+```text
+Für Craft Anything gibt es eine neue Version. Jetzt aktualisieren? [j/N]
+```
+
+- Mit `j` aktualisiert `clawbook` die Paketquellen und
+  spielt die neue Version ein; `apt` zeigt dabei, was es
+  tut. Am Ende steht „Craft Anything ist jetzt aktuell."
+- Mit Enter (nein) bleibt alles, wie es ist. Die Frage
+  kommt beim nächsten Öffnen des Menüs wieder; nachholen
+  können Sie es jederzeit mit
+
+  ```bash
+  clawbook pakete aktualisieren
+  ```
+
+Die Frage kostet beim Start keine Zeit: Ob es eine neue
+Version gibt, schaut `clawbook` im Hintergrund nach —
+einmal je Start des Containers und höchstens einmal am
+Tag, nur bei der Paketquelle von clawbook. Ohne Internet
+passiert nichts, und es erscheint auch keine Meldung;
+die Frage kommt dann beim ersten Öffnen des Menüs nach
+der nächsten gelungenen Prüfung. Ob ein Paket diesen Weg
+nutzt, steht in seiner Doku (`clawbook pakete info
+<name>`).
+
+Für Fortgeschrittene: Ein Paket meldet sich dafür mit
+einer Datei in `/usr/share/clawbook/update-beim-start.d/`
+an, die so heißt wie das Paket und die Namen der
+Pakete enthält, die aktuell gehalten werden sollen (einer
+je Zeile).
 
 ## 7. Nach einer Aktualisierung oder einem Import
 
