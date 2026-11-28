@@ -1675,18 +1675,27 @@ function Get-RemovableDrives {
 function Read-BackupTarget {
   # Menu [3]: asks where the backup goes. Enter keeps the backup folder; a
   # number picks a removable drive; anything else is a folder or file path.
-  # Returns '' for the default.
-  $drives = @(Get-RemovableDrives)
-  Say 'Wohin soll die Sicherung?' 'Cyan'
-  Say "  [Enter] $BackupDir"
-  for ($i = 0; $i -lt $drives.Count; $i++) {
-    $label = if ($drives[$i].Label) { " $($drives[$i].Label)" } else { '' }
-    Say ("  [{0}] {1}{2} (Wechsellaufwerk, {3:N1} GB frei)" -f ($i + 1), $drives[$i].Root, $label, ($drives[$i].Free / 1GB))
-  }
+  # Returns '' for the default and $null if the user cancels.
+  $drives = @()
+  $show = $true
   while ($true) {
+    if ($show) {
+      $drives = @(Get-RemovableDrives)
+      Say 'Wohin soll die Sicherung?' 'Cyan'
+      Say "  [Enter] $BackupDir"
+      for ($i = 0; $i -lt $drives.Count; $i++) {
+        $label = if ($drives[$i].Label) { " $($drives[$i].Label)" } else { '' }
+        Say ("  [{0}] {1}{2} (Wechsellaufwerk, {3:N1} GB frei)" -f ($i + 1), $drives[$i].Root, $label, ($drives[$i].Free / 1GB))
+      }
+      Say '  [r] Liste neu laden (Stick gerade eingesteckt)'
+      Say '  [0] abbrechen'
+      $show = $false
+    }
     $a = Read-Host 'Enter, Nummer oder Ordner (z. B. E:\clawbook)'
     $a = "$a".Trim().Trim('"')
     if ($a -eq '') { return '' }
+    if ($a -eq '0') { return $null }
+    if ($a -eq 'r' -or $a -eq 'R') { $show = $true; continue }
     if ($a -match '^\d{1,3}\z' -and [int]$a -ge 1 -and [int]$a -le $drives.Count) { $a = $drives[[int]$a - 1].Root }
     elseif ($a -notmatch '^([A-Za-z]:([\\/]|\z)|\\\\)') { Say 'Bitte Enter, eine Nummer aus der Liste oder einen vollständigen Pfad eingeben (z. B. E:\clawbook).' 'Yellow'; continue }
     # On a bare drive the backup goes into a folder "clawbook".
@@ -1697,6 +1706,13 @@ function Read-BackupTarget {
   }
 }
 
+function Get-OwnBackupPattern([string]$Book) {
+  # File names that Get-BackupFileName gives the backups of this book.
+  $stamp = '\d{4}-\d{2}-\d{2}-\d{6}\.tar\z'
+  if ($Book -eq $DefaultBook -or -not $Book) { return "^home-$stamp" }
+  return ('^home-{0}-{1}' -f [regex]::Escape($Book), $stamp)
+}
+
 function Select-OldBackups($Files, [int]$Keep) {
   # The backups beyond the newest $Keep (by time of the last change).
   return @($Files | Sort-Object LastWriteTime -Descending | Select-Object -Skip $Keep)
@@ -1704,11 +1720,15 @@ function Select-OldBackups($Files, [int]$Keep) {
 
 function Remove-OldBackups([int]$Keep = 3) {
   # Menu [3]: offers to delete older backups in the backup folder.
-  $all = @(Get-ChildItem -LiteralPath $BackupDir -Filter 'home-*.tar' -ErrorAction SilentlyContinue)
+  # Only the regular backups of the active book count: a backup of a
+  # discarded book or a file renamed by hand is never cleaned up here.
+  $pattern = Get-OwnBackupPattern $BookName
+  $all = @(Get-ChildItem -LiteralPath $BackupDir -Filter 'home-*.tar' -ErrorAction SilentlyContinue | Where-Object { $_.Name -match $pattern })
   $old = @(Select-OldBackups $all $Keep)
   if ($old.Count -eq 0) { return }
   $sum = ($old | Measure-Object -Property Length -Sum).Sum
-  Say ("In {0} liegen {1} Sicherungen. Die {2} ältesten belegen {3:N1} GB." -f $BackupDir, $all.Count, $old.Count, ($sum / 1GB)) 'Yellow'
+  Say ("In {0} liegen {1} Sicherungen dieses Buchs. Die {2} ältesten belegen {3:N1} GB:" -f $BackupDir, $all.Count, $old.Count, ($sum / 1GB)) 'Yellow'
+  foreach ($f in $old) { Say ("  {0}  ({1:yyyy-MM-dd HH:mm}, {2:N1} GB)" -f $f.Name, $f.LastWriteTime, ($f.Length / 1GB)) 'Yellow' }
   if (-not (Read-YesNo ("Die {0} ältesten löschen (die neuesten {1} bleiben)? [j/N]" -f $old.Count, $Keep) $false)) { return }
   foreach ($f in $old) {
     try { Remove-Item -Force -LiteralPath $f.FullName; Say "Gelöscht: $($f.Name)" }
@@ -3280,7 +3300,11 @@ function Show-Menu {
       switch ($a) {
         '1' { Start-Clawbook; Sync-Packs; return }
         '2' { Update-Clawbook; return }
-        '3' { $null = Export-Home (Read-BackupTarget); Remove-OldBackups; return }
+        '3' {
+          $target = Read-BackupTarget
+          if ($null -eq $target) { Say 'Abgebrochen, keine Sicherung geschrieben.'; return }
+          $null = Export-Home $target; Remove-OldBackups; return
+        }
         '4' { Import-Home ''; return }
         '5' { Update-Ssh; return }
         '6' { Show-Status }

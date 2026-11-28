@@ -160,6 +160,34 @@ Describe 'backup target' {
     Read-BackupTarget | Should -Be $Expected
   }
 
+  It 'returns nothing when the user cancels with 0' {
+    Mock -ModuleName ClawbookUnderTest Say { }
+    Mock -ModuleName ClawbookUnderTest Get-RemovableDrives { @() }
+    Mock -ModuleName ClawbookUnderTest Read-Host { '0' }
+    Read-BackupTarget | Should -BeNullOrEmpty
+    $null -eq (Read-BackupTarget) | Should -BeTrue
+  }
+
+  It 'lists the drives again after r' {
+    Mock -ModuleName ClawbookUnderTest Say { }
+    $script:Calls = 0
+    Mock -ModuleName ClawbookUnderTest Get-RemovableDrives { $script:Calls++; if ($script:Calls -gt 1) { @(@{ Root = 'G:\'; Label = ''; Free = 1GB }) } else { @() } }
+    $script:Answers = @('r', '1')
+    $script:Asked = 0
+    Mock -ModuleName ClawbookUnderTest Read-Host { $script:Answers[$script:Asked++] }
+    Read-BackupTarget | Should -Be 'G:\clawbook\'
+  }
+
+  It 'counts only the regular backups of the book <Book> for cleaning up' -ForEach @(
+    @{ Book = 'standard'; Own = 'home-2026-11-30-140000.tar'; Other = 'home-iot-2026-11-30-140000.tar' }
+    @{ Book = 'iot'; Own = 'home-iot-2026-11-30-140000.tar'; Other = 'home-2026-11-30-140000.tar' }
+  ) {
+    $p = Get-OwnBackupPattern $Book
+    $Own | Should -Match $p
+    $Other | Should -Not -Match $p
+    'home-abgabe.tar' | Should -Not -Match $p
+  }
+
   It 'knows whether a path lies in the profile' {
     Test-PathInside 'C:\Users\anna\clawbook\standard\sicherungen\home-1.tar' 'C:\Users\anna' | Should -BeTrue
     Test-PathInside 'c:\users\ANNA\x.tar' 'C:\Users\anna\' | Should -BeTrue
