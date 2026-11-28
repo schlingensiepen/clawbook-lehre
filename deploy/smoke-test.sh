@@ -1,10 +1,11 @@
 #!/bin/bash
 # Smoke test of a built clawbook-lehre image ("start the thing").
 #
-#   deploy/smoke-test.sh <image> [expected-commit]
+#   deploy/smoke-test.sh <image> [expected-commit] [expected-version]
 #
 # Starts the image with a fresh home volume and checks: healthcheck, all
-# tools (clawbook-check), build stamp, SSH login as "student" with the key
+# tools (clawbook-check), build stamp with image version, SSH login as
+# "student" with the key
 # from the home volume, the CLI clawbook (JSON interface), the menu on SSH
 # login and the GitHub question (also in front of wsm), the agent equipment
 # (MCP servers, skills and instructions in all five agents, keys via
@@ -12,7 +13,9 @@
 # port and
 # XWayland display, browsers for playwright-cli, Playwright-MCP and
 # notebooklm as "student", Samba share
-# (read/write with the shown password), and that keys survive recreating
+# (read/write with the shown password), a second container started as
+# the Windows script does (CLAWBOOK_RUNTIME=wslc, CLAWBOOK_SAMBA=0: no
+# private key in the log, no Samba), and that keys survive recreating
 # the container with the same home volume. Then the packages: source and
 # key in the image, catalog of the real source clawbook-apt (needs the
 # internet), kurs-inf installed and in the VS Code description, and the
@@ -26,18 +29,22 @@
 
 set -euo pipefail
 
-IMAGE=${1:?usage: smoke-test.sh <image> [expected-commit]}
+IMAGE=${1:?usage: smoke-test.sh <image> [expected-commit] [expected-version]}
 EXPECTED_COMMIT=${2:-}
+EXPECTED_VERSION=${3:-}
 NAME=clawbook-smoke-$$
 VOLUME=${NAME}-home
+# Second container: started the way the Windows script starts it under WSLC.
+WSLC_NAME=${NAME}-wslc
+WSLC_VOLUME=${WSLC_NAME}-home
 WORK=$(mktemp -d)
 SSH_PORT=${SMOKE_SSH_PORT:-2222}
 RDP_PORT=${SMOKE_RDP_PORT:-3390}
 SMB_PORT=${SMOKE_SMB_PORT:-4445}
 
 cleanup() {
-  docker rm -f "${NAME}" >/dev/null 2>&1 || true
-  docker volume rm "${VOLUME}" >/dev/null 2>&1 || true
+  docker rm -f "${NAME}" "${WSLC_NAME}" >/dev/null 2>&1 || true
+  docker volume rm "${VOLUME}" "${WSLC_VOLUME}" >/dev/null 2>&1 || true
   rm -rf "${WORK}"
 }
 trap cleanup EXIT
@@ -45,6 +52,13 @@ trap cleanup EXIT
 fail() {
   echo "::error::$1"
   docker logs "${NAME}" 2>&1 | tail -n 80 || true
+  exit 1
+}
+
+wslc_fail() {
+  # like fail, with the log of the WSLC-style container
+  echo "::error::$1"
+  docker logs "${WSLC_NAME}" 2>&1 | tail -n 80 || true
   exit 1
 }
 
@@ -56,13 +70,14 @@ run_container() {
 }
 
 wait_healthy() {
-  local status=unknown
+  # $1 = container (default: the main one)
+  local status=unknown name=${1:-${NAME}}
   for _ in $(seq 1 60); do
-    status=$(docker inspect -f '{{.State.Health.Status}}' "${NAME}")
+    status=$(docker inspect -f '{{.State.Health.Status}}' "${name}")
     [ "${status}" = healthy ] && return 0
     sleep 2
   done
-  fail "container did not become healthy (status: ${status})"
+  fail "container ${name} did not become healthy (status: ${status})"
 }
 
 ssh_run() {
@@ -91,6 +106,16 @@ if [ -n "${EXPECTED_COMMIT}" ]; then
   docker exec "${NAME}" grep -q "commit=${EXPECTED_COMMIT}" /etc/clawbook-build \
     || fail "build stamp does not match ${EXPECTED_COMMIT}"
 fi
+# Image version: in the build stamp and in "clawbook status" (not "unbekannt").
+version=$(docker exec "${NAME}" sed -n 's/^version=//p' /etc/clawbook-build)
+[ -n "${version}" ] || fail "build stamp has no image version"
+if [ -n "${EXPECTED_VERSION}" ] && [ "${version}" != "${EXPECTED_VERSION}" ]; then
+  fail "image version is ${version}, expected ${EXPECTED_VERSION}"
+fi
+out=$(docker exec "${NAME}" clawbook status) || fail "clawbook status failed"
+grep -qF "Image-Version:  ${version}" <<<"${out}" \
+  || fail "clawbook status does not show the image version ${version}: ${out}"
+echo "image version ok (${version})"
 
 # SSH with the key the init step created.
 docker cp "${NAME}:/home/student/.ssh/id_ed25519" "${WORK}/key" >/dev/null
@@ -111,7 +136,7 @@ json_ok() {
     "import json,sys; d=json.load(sys.stdin); sys.exit(0 if ($2) else 1)" <<<"$1"
 }
 out=$(ssh_run 'clawbook status --json') || fail "clawbook status --json failed"
-json_ok "${out}" 'int(d["schnittstelle"]) >= 1 and all(d["dienste"].values())' \
+json_ok "${out}" 'int(d["schnittstelle"]) >= 1 and sorted(d["dienste"]) == ["smbd", "sshd", "weston"] and all(d["dienste"].values())' \
   || fail "clawbook status --json: invalid JSON, interface < 1 or a service down"
 out=$(docker exec "${NAME}" clawbook status --json) || fail "clawbook status --json as root failed"
 json_ok "${out}" 'd["benutzer"] == "student"' || fail "clawbook status --json as root: bad JSON"
@@ -667,6 +692,52 @@ docker exec "${NAME}" test -f /home/student/smoke.txt \
   || fail "file written via Samba is missing in the home directory"
 echo "samba ok"
 
+# The way the Windows script starts the container under WSLC
+# (CLAWBOOK_RUNTIME=wslc, CLAWBOOK_SAMBA=0), with a Samba password left in
+# the home by an earlier start: the private key stays out of the log and
+# the CLI hands it out; Samba does not run, its password is gone, and the
+# container is healthy without port 445. No ports are published.
+docker volume create "${WSLC_VOLUME}" >/dev/null
+docker run --rm --entrypoint bash -v "${WSLC_VOLUME}:/h" "${IMAGE}" -c \
+  'mkdir -p /h/.clawbook && echo old-password > /h/.clawbook/samba-password && chown -R 1000:1000 /h/.clawbook' \
+  || fail "could not prepare the home of the WSLC-style container"
+docker run -d --name "${WSLC_NAME}" -e CLAWBOOK_RUNTIME=wslc -e CLAWBOOK_SAMBA=0 \
+  -v "${WSLC_VOLUME}:/home/student" "${IMAGE}" >/dev/null
+wait_healthy "${WSLC_NAME}"
+wslc_logs=$(docker logs "${WSLC_NAME}" 2>&1)
+if grep -q "PRIVATE KEY" <<<"${wslc_logs}"; then
+  wslc_fail "private SSH key in the container log although CLAWBOOK_RUNTIME=wslc"
+fi
+grep -qF "clawbook key show --private" <<<"${wslc_logs}" \
+  || wslc_fail "start box under WSLC does not say where the key is"
+grep -qF "Dateien (Samba)" <<<"${wslc_logs}" && wslc_fail "start box shows Samba although CLAWBOOK_SAMBA=0"
+out=$(docker exec "${WSLC_NAME}" clawbook key show --private --json) \
+  || wslc_fail "clawbook key show --private --json failed under WSLC settings"
+docker exec -i "${WSLC_NAME}" python3 -c \
+  'import json,sys; sys.exit(0 if "BEGIN OPENSSH PRIVATE KEY" in json.load(sys.stdin)["privat"] else 1)' <<<"${out}" \
+  || wslc_fail "clawbook key show --private --json: no private key"
+echo "no private key in the log (wslc) ok"
+docker exec "${WSLC_NAME}" bash -c '! pgrep -x smbd >/dev/null \
+  && ! (exec 3<>/dev/tcp/127.0.0.1/445) 2>/dev/null \
+  && test ! -e /home/student/.clawbook/samba-password \
+  && /command/s6-svstat /run/service/smbd | grep -q "^down"' \
+  || wslc_fail "Samba runs or kept its password although CLAWBOOK_SAMBA=0: $(docker exec "${WSLC_NAME}" /command/s6-svstat /run/service/smbd 2>&1)"
+out=$(docker exec "${WSLC_NAME}" clawbook status --json) \
+  || wslc_fail "clawbook status --json failed with CLAWBOOK_SAMBA=0"
+docker exec -i "${WSLC_NAME}" python3 -c \
+  'import json,sys; d=json.load(sys.stdin)["dienste"]; sys.exit(0 if sorted(d) == ["sshd", "weston"] and all(d.values()) else 1)' <<<"${out}" \
+  || wslc_fail "clawbook status --json with CLAWBOOK_SAMBA=0: ${out}"
+docker exec "${WSLC_NAME}" clawbook status | grep -q "Dienst smbd: *abgeschaltet" \
+  || wslc_fail "clawbook status does not show Samba as switched off"
+# A restart keeps it that way (the marker is written on every start).
+docker restart "${WSLC_NAME}" >/dev/null
+wait_healthy "${WSLC_NAME}"
+docker exec "${WSLC_NAME}" bash -c '! pgrep -x smbd >/dev/null' \
+  || wslc_fail "Samba runs after a restart although CLAWBOOK_SAMBA=0"
+docker rm -f "${WSLC_NAME}" >/dev/null
+docker volume rm "${WSLC_VOLUME}" >/dev/null
+echo "samba off ok"
+
 # Recreate the container from the same home: keys must survive.
 docker rm -f "${NAME}" >/dev/null
 run_container
@@ -726,6 +797,30 @@ if ! has 'Pakete und Kurse - Kurse' || ! has 'kurs-inf' || ! has 'Technikpakete 
    || ! has 'Doku anzeigen' || ! has 'rc=0'; then
   fail "clawbook pakete did not open the package menu: ${out}"
 fi
+# A restore that was killed (hard stop) leaves "laeuft" with its process
+# number behind. Neither a number without a process nor one that now
+# belongs to another program (1 = init) may count as a running restore:
+# status reports the failure, and the package menu shows no "läuft noch".
+# (as root: ~/.clawbook belongs to root, the file to student)
+docker exec "${NAME}" bash -c 'cd /home/student/.clawbook && { [ ! -e restore.json ] || cp -p restore.json restore.json.smoke; }' \
+  || fail "could not keep the restore state"
+for stale_pid in 2147483646 1; do
+  docker exec "${NAME}" bash -c "cd /home/student/.clawbook && printf '%s' '{\"zustand\": \"laeuft\", \"pakete\": [\"kurs-inf\"], \"pid\": ${stale_pid}}' > restore.json && chown student:student restore.json" \
+    || fail "could not prepare a stale restore mark"
+  out=$(ssh_run 'clawbook status --json') || fail "clawbook status --json failed with a stale restore mark"
+  json_ok "${out}" 'd["wiederherstellung"] == "fehler" and "abgebrochen" in d["wiederherstellung_details"]["meldung"]' \
+    || fail "stale restore mark (pid ${stale_pid}) counts as running: ${out}"
+  out=$(ssh_tty '\n' 'clawbook pakete; echo "rc=$?"')
+  if ! has 'Pakete und Kurse - Kurse' || ! has 'rc=0' || has 'Wiederherstellung nach dem neuen Image läuft noch'; then
+    fail "package menu reports a running restore for a stale mark (pid ${stale_pid}): ${out}"
+  fi
+done
+docker exec "${NAME}" bash -c 'cd /home/student/.clawbook && rm -f restore.json && { [ ! -e restore.json.smoke ] || mv restore.json.smoke restore.json; }' \
+  || fail "could not remove the stale restore mark"
+out=$(ssh_run 'clawbook status --json')
+json_ok "${out}" 'd["wiederherstellung_details"]["zustand"] == "keine"' \
+  || fail "restore state not clean after the stale mark test: ${out}"
+echo "stale restore mark ok"
 # Documentation of a package not yet installed: only the online address.
 out=$(ssh_run 'clawbook pakete info kurs-inf --json') || fail "clawbook pakete info kurs-inf --json failed: ${out}"
 json_ok "${out}" 'd["paket"] == "kurs-inf" and d["pfad"] is None and d["url"] == "https://github.com/schlingensiepen/clawbook-apt/blob/main/packages/kurs-inf/README.md"' \

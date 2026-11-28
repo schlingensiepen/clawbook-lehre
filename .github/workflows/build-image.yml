@@ -74,6 +74,33 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
+      # Image version for the build stamp ("clawbook status"): the tag of a
+      # tag build without its "v"; for a branch build the release tag on
+      # this commit if there is one (final before candidate), otherwise
+      # branch and short commit. So "latest" names its release when the
+      # tag is pushed together with or before the branch.
+      - name: Compute image version
+        id: version
+        run: |
+          if [ "${GITHUB_REF_TYPE}" = tag ]; then
+            version=${GITHUB_REF_NAME#v}
+          else
+            git fetch --quiet --tags --force origin || true
+            tags=$(git tag --points-at HEAD)
+            tag=$(grep -E '^v[0-9]+(\.[0-9]+){1,3}$' <<<"${tags}" | sort -V | tail -n 1 || true)
+            if [ -z "${tag}" ]; then
+              tag=$(grep -E '^v[0-9]' <<<"${tags}" | sort -V | tail -n 1 || true)
+            fi
+            if [ -n "${tag}" ]; then
+              version=${tag#v}
+            else
+              version="${GITHUB_REF_NAME//\//-}-${GITHUB_SHA::7}"
+            fi
+          fi
+          version=$(printf '%s' "${version}" | tr -c 'A-Za-z0-9._-' '-')
+          echo "image version: ${version}"
+          echo "version=${version}" >> "$GITHUB_OUTPUT"
+
       # The image is several GB; the hosted runner needs room for it.
       - name: Free disk space
         run: |
@@ -84,11 +111,14 @@ jobs:
 
       - name: Read pinned versions
         id: versions
+        env:
+          CLAWBOOK_VERSION: ${{ steps.version.outputs.version }}
         run: |
           {
             echo "args<<EOF"
             grep -v '^#' deploy/versions.env | grep .
             echo "CLAWBOOK_BUILD=${GITHUB_SHA}"
+            echo "CLAWBOOK_VERSION=${CLAWBOOK_VERSION}"
             echo "EOF"
           } >> "$GITHUB_OUTPUT"
 
@@ -102,9 +132,11 @@ jobs:
           build-args: ${{ steps.versions.outputs.args }}
 
       - name: Smoke test
+        env:
+          CLAWBOOK_VERSION: ${{ steps.version.outputs.version }}
         run: |
           sudo apt-get install -y -qq smbclient >/dev/null
-          deploy/smoke-test.sh clawbook-lehre:smoke "${GITHUB_SHA}"
+          deploy/smoke-test.sh clawbook-lehre:smoke "${GITHUB_SHA}" "${CLAWBOOK_VERSION}"
 
       - name: Log in to ghcr.io
         uses: docker/login-action@v4

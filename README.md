@@ -102,7 +102,9 @@ mitarbeiten; Studierende brauchen ihn nicht.
   eines) und der Aufruf des Kurs-Menüs im Container
 - `deploy/Containerfile` — Bauanleitung des Images
 - `deploy/versions.env` — festgelegte Versionen aller
-  Werkzeuge; ein wöchentlicher Workflow meldet neuere
+  Werkzeuge, für `uv` und `gh` mit Prüfsumme (SHA-256) des
+  Downloads; ein wöchentlicher Workflow meldet neuere
+  und nennt dazu die neue Prüfsumme
 - `deploy/rootfs/` — Dateien, die ins Image kopiert
   werden: Start-Schritt (`etc/cont-init.d`), Dienste
   SSH, Bildschirm (Weston-RDP) und Samba

@@ -77,16 +77,26 @@ RUN test -n "${NODE_VERSION}" \
  && rm "node-v${NODE_VERSION}-linux-x64.tar.xz" \
  && node --version && npm --version
 
+# uv and gh: checksums of the release archives pinned in versions.env
+# (raise them together with the version).
 ARG UV_VERSION
-RUN test -n "${UV_VERSION}" \
- && curl -fsSL "https://github.com/astral-sh/uv/releases/download/${UV_VERSION}/uv-x86_64-unknown-linux-gnu.tar.gz" \
-      | tar -xz -C /usr/local/bin --strip-components=1 \
+ARG UV_SHA256
+RUN test -n "${UV_VERSION}" -a -n "${UV_SHA256}" \
+ && curl -fsSLo /tmp/uv.tar.gz \
+      "https://github.com/astral-sh/uv/releases/download/${UV_VERSION}/uv-x86_64-unknown-linux-gnu.tar.gz" \
+ && echo "${UV_SHA256}  /tmp/uv.tar.gz" | sha256sum -c - \
+ && tar -xzf /tmp/uv.tar.gz -C /usr/local/bin --strip-components=1 \
+ && rm /tmp/uv.tar.gz \
  && uv --version
 
 ARG GH_VERSION
-RUN test -n "${GH_VERSION}" \
- && curl -fsSL "https://github.com/cli/cli/releases/download/v${GH_VERSION}/gh_${GH_VERSION}_linux_amd64.tar.gz" \
-      | tar -xz -C /usr/local --strip-components=1 \
+ARG GH_SHA256
+RUN test -n "${GH_VERSION}" -a -n "${GH_SHA256}" \
+ && curl -fsSLo /tmp/gh.tar.gz \
+      "https://github.com/cli/cli/releases/download/v${GH_VERSION}/gh_${GH_VERSION}_linux_amd64.tar.gz" \
+ && echo "${GH_SHA256}  /tmp/gh.tar.gz" | sha256sum -c - \
+ && tar -xzf /tmp/gh.tar.gz -C /usr/local --strip-components=1 \
+ && rm /tmp/gh.tar.gz \
  && gh --version
 
 # --- Agent CLIs --------------------------------------------------------------
@@ -205,16 +215,21 @@ RUN chmod 0755 /etc/cont-init.d/10-clawbook /etc/services.d/*/run \
 # /etc/bash.bashrc.
 ENV BASH_ENV=/etc/profile.d/clawbook-secrets.sh
 
+# Build stamp: commit, image version (release tag in the CI, "local" for a
+# build by hand) and build time; read by "clawbook status".
 ARG CLAWBOOK_BUILD=unknown
-RUN printf 'commit=%s\nbuilt=%s\n' "${CLAWBOOK_BUILD}" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
-      > /etc/clawbook-build
+ARG CLAWBOOK_VERSION=local
+RUN printf 'commit=%s\nversion=%s\nbuilt=%s\n' "${CLAWBOOK_BUILD}" "${CLAWBOOK_VERSION}" \
+      "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > /etc/clawbook-build
 
 WORKDIR /home/student
 # 22 SSH, 3389 RDP (Weston), 445 Samba
 EXPOSE 22 3389 445
 
+# Samba (445) is checked only when it runs: with CLAWBOOK_SAMBA=0 the init
+# step leaves /run/clawbook/samba-off and the service smbd stays down.
 HEALTHCHECK --interval=30s --timeout=5s --start-period=30s --retries=3 \
-  CMD ["bash", "-c", "for p in 22 3389 445; do (exec 3<>/dev/tcp/127.0.0.1/$p) || exit 1; done"]
+  CMD ["bash", "-c", "ports='22 3389'; [ -e /run/clawbook/samba-off ] || ports=\"$ports 445\"; for p in $ports; do (exec 3<>/dev/tcp/127.0.0.1/$p) || exit 1; done"]
 
 # s6-overlay is PID 1 (as root): init step, then the services, then the
 # main command - a shell for "student" when a terminal is attached.

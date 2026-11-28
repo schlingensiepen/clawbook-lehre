@@ -593,8 +593,9 @@ ssh-keygen -R "[127.0.0.1]:2222"
   wiederholen.
 - **`docker ps` zeigt `(unhealthy)`** — ein Dienst im
   Container antwortet nicht; `docker logs clawbook` lesen.
-  Hast du Samba mit `-e CLAWBOOK_SAMBA=0` ausgeblendet,
-  läuft der Dienst trotzdem; das ist nicht die Ursache.
+  Hast du Samba mit `-e CLAWBOOK_SAMBA=0` abgeschaltet,
+  läuft der Dienst nicht und wird auch nicht geprüft; das
+  ist nicht die Ursache.
 
 Kommst du nicht weiter, wende dich an die Betreuung deiner
 Lehrveranstaltung. Nutzt du clawbook außerhalb einer

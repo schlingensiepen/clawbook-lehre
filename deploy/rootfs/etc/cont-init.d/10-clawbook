@@ -7,9 +7,10 @@
 #    the first start of a new home, the sample project ~/source/samples/primer.
 # 2. Creates the keys and the Samba password if they are missing. All of
 #    them live in the home directory, so they survive a new image as long
-#    as the home volume is kept.
-# 3. Shows how to connect, including the private SSH key and the Samba
-#    password.
+#    as the home volume is kept. With CLAWBOOK_SAMBA=0 there is no Samba:
+#    no password, and the service smbd stays down (/run/clawbook/samba-off).
+# 3. Shows how to connect, including the Samba password and - except under
+#    WSLC - the private SSH key.
 # 4. Prepares the apt package cache in the home volume.
 # 5. Notes packages from ~/.clawbook/stand.json that are not installed
 #    (after a new image); the service clawbook-restore installs them.
@@ -19,9 +20,14 @@
 #    so SSH does not wait for it.
 # 7. Removes stale Chromium profile locks left by a former container.
 #
-# Settings (environment variables, shown only):
-#   CLAWBOOK_SSH_PORT  host port mapped to SSH port 22   (default 2222)
-#   CLAWBOOK_RDP_PORT  host port mapped to RDP port 3389 (default 3390)
+# Settings (environment variables):
+#   CLAWBOOK_SSH_PORT  host port mapped to SSH port 22   (default 2222, shown only)
+#   CLAWBOOK_RDP_PORT  host port mapped to RDP port 3389 (default 3390, shown only)
+#   CLAWBOOK_SAMBA     0 = no Samba file server                    (default 1)
+#   CLAWBOOK_RUNTIME   wslc = created by the Windows script under WSL
+#                      Containers: the private SSH key is not written to
+#                      the container log (the script fetches it with
+#                      "clawbook key show"). Unset: the key is shown.
 
 set -euo pipefail
 
@@ -80,19 +86,32 @@ chmod 0600 "${AUTH}"
 
 # 2c. Samba password of "student": create if missing; the Samba user
 #     database is not persistent, so the password is set on every start.
+#     With CLAWBOOK_SAMBA=0 (e.g. under WSLC, where Windows owns port 445)
+#     there is no Samba at all: the marker keeps the service smbd down and
+#     port 445 out of the health check, and a password stored by an
+#     earlier start is removed. The marker is set or removed on every
+#     start, so it follows the setting of the container.
 SMB_PW_FILE=${STATE_DIR}/samba-password
-if [ ! -f "${SMB_PW_FILE}" ]; then
-  # (no "tr </dev/urandom | head": tr gets SIGPIPE and pipefail aborts)
-  (umask 077; openssl rand -base64 48 | tr -dc 'A-HJ-NP-Za-km-z2-9' | cut -c1-16 > "${SMB_PW_FILE}")
+install -d -m 0755 /run/clawbook
+if [ "${CLAWBOOK_SAMBA:-1}" = 0 ]; then
+  : > /run/clawbook/samba-off
+  rm -f "${SMB_PW_FILE}"
+  SMB_PW=""
+else
+  rm -f /run/clawbook/samba-off
+  if [ ! -f "${SMB_PW_FILE}" ]; then
+    # (no "tr </dev/urandom | head": tr gets SIGPIPE and pipefail aborts)
+    (umask 077; openssl rand -base64 48 | tr -dc 'A-HJ-NP-Za-km-z2-9' | cut -c1-16 > "${SMB_PW_FILE}")
+  fi
+  chown "${USER_NAME}:${USER_NAME}" "${SMB_PW_FILE}"
+  chmod 0600 "${SMB_PW_FILE}"
+  SMB_PW=$(cat "${SMB_PW_FILE}")
+  printf '%s\n%s\n' "${SMB_PW}" "${SMB_PW}" | smbpasswd -a -s "${USER_NAME}" >/dev/null
 fi
-chown "${USER_NAME}:${USER_NAME}" "${SMB_PW_FILE}"
-chmod 0600 "${SMB_PW_FILE}"
-SMB_PW=$(cat "${SMB_PW_FILE}")
-printf '%s\n%s\n' "${SMB_PW}" "${SMB_PW}" | smbpasswd -a -s "${USER_NAME}" >/dev/null
 
-# 3. Connection details. Samba is only reachable on the podman route
-#    (CLAWBOOK_SAMBA=0 hides it, e.g. under WSLC where Windows owns 445).
-if [ "${CLAWBOOK_SAMBA:-1}" = 1 ]; then
+# 3. Connection details. Samba is only reachable on the podman route; it
+#    is shown when it runs (not with CLAWBOOK_SAMBA=0).
+if [ "${CLAWBOOK_SAMBA:-1}" != 0 ]; then
   SAMBA_LINES=$(printf ' Dateien (Samba):  \\\\<IP der WSL-Distribution>\\%s\n                   Benutzer %s, Passwort %s\n                   (Container mit -p 445:445)\n' "${USER_NAME}" "${USER_NAME}" "${SMB_PW}")
 else
   SAMBA_LINES=""
@@ -112,11 +131,25 @@ cat <<EOF
  Bildschirm (RDP): mstsc /v:localhost:${RDP_PORT_SHOWN}
                    (Container mit -p 127.0.0.1:${RDP_PORT_SHOWN}:3389)
 ${SAMBA_LINES}
+EOF
+# Under WSLC the Windows script fetches the key itself ("clawbook key
+# show"), so it stays out of the container log. Other runtimes: the log is
+# where the documentation tells the user to find it.
+if [ "${CLAWBOOK_RUNTIME:-}" = wslc ]; then
+  cat <<EOF
+ SSH-Schlüssel (${KEY_STATE}): Das Windows-Skript clawbook richtet
+ ihn ein (Menüpunkt "SSH für VS Code neu einrichten"). Er steht
+ nicht in diesem Protokoll; im Container zeigt ihn:
+   clawbook key show --private
+EOF
+else
+  cat <<EOF
  Privater SSH-Schlüssel (${KEY_STATE}) - als Datei speichern,
  z.B. %USERPROFILE%\\.ssh\\clawbook, und mit ssh -i verwenden:
 ----------------------------------------------------------------
 EOF
-cat "${KEY}"
+  cat "${KEY}"
+fi
 cat <<EOF
 ----------------------------------------------------------------
  Verwaltung:       clawbook  (Werkzeuge prüfen: clawbook check)

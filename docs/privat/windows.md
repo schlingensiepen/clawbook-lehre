@@ -104,8 +104,9 @@ Was die Teile bedeuten:
 - `-p 127.0.0.1:2222:22` — SSH ist unter `localhost:2222`
   erreichbar; `-p 127.0.0.1:3390:3389` — der Bildschirm
   unter `localhost:3390`. Beide nur von deinem Rechner aus.
-- `-e CLAWBOOK_SAMBA=0` — blendet die Dateifreigabe
-  (Samba) in der Start-Anzeige aus. Der Windows-Explorer
+- `-e CLAWBOOK_SAMBA=0` — schaltet die Dateifreigabe
+  (Samba) ab: Der Dienst läuft nicht, und die
+  Start-Anzeige nennt ihn nicht. Der Windows-Explorer
   öffnet Freigaben nur über Port 445, und den belegt
   Windows auf deinem Rechner selbst; eine Freigabe des
   Containers auf einem anderen Port kann der Explorer

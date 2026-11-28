@@ -490,7 +490,7 @@ function New-Container {
   $r = Invoke-Wslc run -d --name $Container `
     -p "127.0.0.1:${SshPort}:22" -p "127.0.0.1:${RdpPort}:3389" `
     -v "${Volume}:/home/student" -v "${ExchangeDir}:/home/student/austausch" `
-    -e "CLAWBOOK_SSH_PORT=$SshPort" -e "CLAWBOOK_RDP_PORT=$RdpPort" -e 'CLAWBOOK_SAMBA=0' `
+    -e "CLAWBOOK_SSH_PORT=$SshPort" -e "CLAWBOOK_RDP_PORT=$RdpPort" -e 'CLAWBOOK_SAMBA=0' -e 'CLAWBOOK_RUNTIME=wslc' `
     $Image
   if ($r.Code -ne 0) { Fail "Der Container ließ sich nicht anlegen:`n$($r.Out)" }
 }
@@ -2320,18 +2320,18 @@ function Show-Menu {
       Say "  (Container: $state)"
       # Test mode (an image other than :latest): while the container still
       # has another image, Enter switches to the requested one.
-      $testMode = $Image -notlike '*:latest'
+      $imageTestMode = $Image -notlike '*:latest'
       $switch = Test-ImageSwitch $Image $s
       $newTag = $Image -replace '^.*:', ''
       if ($switch) {
         $verb = if ($s.Running) { 'läuft noch mit' } else { 'ist noch angelegt mit' }
         Say ("  Der Container {0} {1}; mit Enter wechseln Sie auf {2}." -f $verb, ((Get-UsedImage $s.Inspect) -replace '^.*:', ''), $newTag) 'Yellow'
-      } elseif ($testMode -and $s.Exists -and -not (ConvertTo-ImageKey (Get-UsedImage $s.Inspect))) {
+      } elseif ($imageTestMode -and $s.Exists -and -not (ConvertTo-ImageKey (Get-UsedImage $s.Inspect))) {
         Say ("  Welches Image der Container hat, ist nicht lesbar; mit [2] wechseln Sie auf {0}." -f $newTag)
       }
       $default = if ($switch) { '2' } else { '1' }
       Say ("  [1] starten und verbinden{0}" -f $(if ($switch) { '' } else { ' (Vorgabe)' }))
-      if (-not $testMode) { Say '  [2] auf das neueste Image aktualisieren' }
+      if (-not $imageTestMode) { Say '  [2] auf das neueste Image aktualisieren' }
       else { Say ("  [2] auf das Image {0} wechseln (Testmodus){1}" -f ($Image -replace '^.*:', ''), $(if ($switch) { ' (Vorgabe)' } else { '' })) }
       Say '  [3] mitnehmen: Home als Sicherung speichern'
       Say '  [4] aus einer Sicherung importieren'

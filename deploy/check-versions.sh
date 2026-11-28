@@ -20,23 +20,42 @@ node22_latest() {
     | jq -r '[.[] | select(.version | startswith("v22."))][0].version' | sed 's/^v//'
 }
 
+# SHA-256 of the release archive (linux x86_64) of a newer uv or gh, so the
+# report names the value that goes into versions.env with the version.
+uv_sha() {
+  curl -fsSL "https://github.com/astral-sh/uv/releases/download/$1/uv-x86_64-unknown-linux-gnu.tar.gz.sha256" \
+    | awk '{print $1; exit}'
+}
+gh_sha() {
+  curl -fsSL "https://github.com/cli/cli/releases/download/v$1/gh_$1_checksums.txt" \
+    | awk -v f="gh_$1_linux_amd64.tar.gz" '$2 == f {print $1; exit}'
+}
+
 echo "| Werkzeug | festgelegt | neueste | Hinweis |"
 echo "|---|---|---|---|"
 
+# row <name> <pinned> <latest> [<checksum variable>]
 row() {
-  local name=$1 pinned=$2 latest=$3 note=""
+  local name=$1 pinned=$2 latest=$3 note="" sum=""
   if [ -z "${latest}" ] || [ "${latest}" = null ]; then
     note="nicht ermittelbar"
   elif [ "${latest}" != "${pinned}" ]; then
     note="**neuer verfügbar**"
+    if [ -n "${4:-}" ]; then
+      case "$4" in
+        UV_SHA256) sum=$(uv_sha "${latest}" 2>/dev/null || true) ;;
+        GH_SHA256) sum=$(gh_sha "${latest}" 2>/dev/null || true) ;;
+      esac
+      note="${note}; dazu \`$4=${sum:-nicht ermittelbar}\`"
+    fi
   fi
   echo "| ${name} | ${pinned} | ${latest} | ${note} |"
 }
 
 row "s6-overlay"     "${S6_OVERLAY_VERSION}"     "$(gh_latest just-containers/s6-overlay)"
 row "Node.js 22"     "${NODE_VERSION}"           "$(node22_latest)"
-row "uv"             "${UV_VERSION}"             "$(gh_latest astral-sh/uv)"
-row "GitHub CLI"     "${GH_VERSION}"             "$(gh_latest cli/cli)"
+row "uv"             "${UV_VERSION}"             "$(gh_latest astral-sh/uv)" UV_SHA256
+row "GitHub CLI"     "${GH_VERSION}"             "$(gh_latest cli/cli)" GH_SHA256
 row "Claude Code"    "${CLAUDE_CODE_VERSION}"    "$(npm_latest @anthropic-ai/claude-code)"
 row "Codex"          "${CODEX_VERSION}"          "$(npm_latest @openai/codex)"
 row "Copilot CLI"    "${COPILOT_VERSION}"        "$(npm_latest @github/copilot)"

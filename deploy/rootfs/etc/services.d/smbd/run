@@ -1,3 +1,9 @@
 #!/bin/bash
 # Samba file server: share "student" = /home/student (etc/samba/smb.conf).
+# Switched off with CLAWBOOK_SAMBA=0: the init step (cont-init.d/10-clawbook)
+# leaves the marker, and the service ends without a restart ("s6-svc -O").
+if [ -e /run/clawbook/samba-off ]; then
+  /command/s6-svc -O . || echo "smbd: s6-svc -O failed" >&2
+  exit 0
+fi
 exec /usr/sbin/smbd --foreground --no-process-group --debug-stdout

@@ -536,6 +536,21 @@ Was bei „FEHLER" zu tun ist, steht in
 [Kurse und Technikpakete](kurse-und-pakete.md), „Wenn
 etwas nicht geht".
 
+Die Zeile „Image-Version:" nennt die Marke des Images,
+zum Beispiel `0.10.0` (bei einem selbst gebauten Image
+`local`). Bei „Dienst smbd:" steht unter Windows
+„abgeschaltet": Die Dateifreigabe (Samba) gibt es auf
+diesem Weg nicht.
+
+Das Protokoll des Containers (`wslc logs clawbook`) zeigt
+beim Start einen Kasten mit den Verbindungsdaten. Ihr
+privater SSH-Schlüssel steht dort nicht; das Skript holt
+ihn selbst aus dem Container (Menüpunkt [5]). Container,
+die mit einer älteren Fassung des Skripts angelegt
+wurden, schreiben ihn noch in dieses Protokoll, bis sie
+mit Menüpunkt [2] neu angelegt sind — geben Sie das
+Protokoll solcher Container nicht weiter.
+
 **[5] SSH für VS Code neu einrichten** holt den Schlüssel
 frisch aus dem Container und schreibt
 `%USERPROFILE%\.ssh\clawbook` und den Eintrag in

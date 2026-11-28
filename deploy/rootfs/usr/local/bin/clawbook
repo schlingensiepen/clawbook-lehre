@@ -88,6 +88,9 @@ BUILD_FILE = "/etc/clawbook-build"
 KURSE_DIR = "/usr/share/clawbook/kurse"
 VSCODE_LISTS_DIR = "/usr/share/clawbook/vscode-extensions.d"
 SERVICES = ("sshd", "weston", "smbd")
+# Left by the init step when the container runs with CLAWBOOK_SAMBA=0: no
+# Samba, so smbd is not expected to run.
+SAMBA_OFF_MARK = "/run/clawbook/samba-off"
 COURSE_ID_RE = re.compile(r"^[a-z0-9][a-z0-9-]{0,63}$")
 # Packages clawbook manages: technology packages and courses of clawbook-apt.
 PACKAGE_RE = re.compile(r"^(clawbook|kurs)-[a-z0-9](?:[a-z0-9.+-]{0,61}[a-z0-9])?$")
@@ -419,6 +422,12 @@ def service_running(name):
     return rc == 0
 
 
+def expected_services():
+    """The services that have to run in this container."""
+    off = {"smbd"} if os.path.exists(SAMBA_OFF_MARK) else set()
+    return [name for name in SERVICES if name not in off]
+
+
 def home_is_mount(path):
     """True when the home directory is a mount point of its own (volume)."""
     try:
@@ -446,7 +455,7 @@ def collect_status():
         "image": image_version(build),
         "benutzer": USER_NAME,
         "aufgerufen_als": pwd.getpwuid(os.geteuid()).pw_name,
-        "dienste": {name: service_running(name) for name in SERVICES},
+        "dienste": {name: service_running(name) for name in expected_services()},
         "home": {
             "pfad": home,
             "eigenes_volume": home_is_mount(home),
@@ -482,6 +491,9 @@ def cmd_status(opts):
     print(f"  Benutzer:       {s['benutzer']} (aufgerufen als {s['aufgerufen_als']})")
     for name, ok in s["dienste"].items():
         print(f"  Dienst {name + ':':8} {'läuft' if ok else 'läuft NICHT'}")
+    for name in SERVICES:
+        if name not in s["dienste"]:
+            print(f"  Dienst {name + ':':8} abgeschaltet (CLAWBOOK_SAMBA=0)")
     vol = "eigenes Volume" if h["eigenes_volume"] else "kein eigenes Volume"
     print(f"  Home:           {h['pfad']} ({vol})")
     print(f"                  belegt {human_bytes(h['belegt_bytes'])} von "
@@ -1432,8 +1444,14 @@ def restore_running(state):
     except ProcessLookupError:
         return False
     except PermissionError:
+        pass
+    # The number may belong to another process by now (the restore was
+    # killed, e.g. by a hard stop); only a clawbook counts.
+    try:
+        with open(f"/proc/{pid}/cmdline", "rb") as f:
+            return b"clawbook" in f.read()
+    except OSError:
         return True
-    return True
 
 
 def run_logged(cmd, log, echo):
@@ -2417,7 +2435,10 @@ def persist(storage, state):
             os.chmod(storage, 0o600)
         except BaseException:
             if backup:
-                backup.unlink()
+                try:
+                    backup.unlink()
+                except OSError:
+                    pass
             raise
         return backup
     filtered = {"cookies": [c for c in state.get("cookies", [])
@@ -2934,6 +2955,28 @@ NLM_RESULT = {
 }
 
 
+def nlm_restore_profile(profile, old_profile):
+    """Puts the browser profile back that --neu moved aside. Files that
+    stay in the new profile (locked, or written by a Chromium that is just
+    ending) must not block this: what is left of it is moved away first.
+    Returns False with a message when the old profile is still aside."""
+    shutil.rmtree(profile, ignore_errors=True)
+    rest = f"{old_profile}.rest"
+    try:
+        if os.path.lexists(profile):
+            os.rename(profile, rest)
+        os.rename(old_profile, profile)
+    except OSError as e:
+        print("NotebookLM: Das alte Browserprofil ließ sich nicht zurücklegen, weil im neuen "
+              f"Profil noch eine Datei gesperrt ist ({e.strerror or e}).\n"
+              f"  Das alte Profil liegt unverändert in: {old_profile}\n"
+              "  Starten Sie den Container neu und rufen Sie dann noch einmal auf: "
+              "clawbook notebooklm anmelden --neu")
+        return False
+    shutil.rmtree(rest, ignore_errors=True)
+    return True
+
+
 def notebooklm_login(opts):
     """clawbook notebooklm anmelden: Chromium with the browser profile of
     notebooklm on the Google sign-in (remote desktop), waits until the
@@ -2971,7 +3014,16 @@ def notebooklm_login(opts):
     if opts["neu"] and os.path.isdir(profile):
         stamp = datetime.datetime.now().strftime("%Y%m%d-%H%M%S")
         old_profile = f"{profile}.alt-{stamp}"
-        os.rename(profile, old_profile)
+        try:
+            os.rename(profile, old_profile)
+        except OSError as e:
+            print("NotebookLM: Das Browserprofil lässt sich nicht neu anlegen, weil es gesperrt "
+                  f"ist oder noch benutzt wird ({e.strerror or e}).\n"
+                  f"  Ordner: {profile}\n"
+                  "  Schließen Sie alle Chromium-Fenster auf dem Remotedesktop oder starten Sie "
+                  "den Container neu und rufen Sie dann noch einmal auf: "
+                  "clawbook notebooklm anmelden --neu")
+            return 1
         print("Das Browserprofil wird neu angelegt. Das alte lösche ich erst, wenn die "
               "Anmeldung geklappt hat.")
     print(f"""NotebookLM-Anmeldung
@@ -3009,9 +3061,7 @@ Ich warte, bis die Anmeldung erkannt ist (höchstens {nlm_duration(limit)}; Abbr
         if rc == 0:
             shutil.rmtree(old_profile, ignore_errors=True)
             print("Das alte Browserprofil ist gelöscht.")
-        else:
-            shutil.rmtree(profile, ignore_errors=True)
-            os.rename(old_profile, profile)
+        elif nlm_restore_profile(profile, old_profile):
             print("Das alte Browserprofil ist wiederhergestellt.")
     if rc != 0:
         print("NotebookLM: " + NLM_RESULT.get(
@@ -4995,7 +5045,9 @@ def menu_choose_packages(cat, art, heading, hint):
     print(heading)
     if cat["warnung"]:
         print(f"  Hinweis: {cat['warnung']}")
-    if restore_state()["zustand"] == "laeuft":
+    # restore_summary, not restore_state: a restore that was killed leaves
+    # "laeuft" behind; the summary checks whether its process still lives.
+    if restore_summary()["zustand"] == "laeuft":
         print("  Hinweis: Die Wiederherstellung nach dem neuen Image läuft noch.")
     print(f"  {hint}")
     for i, p in enumerate(items, 1):
