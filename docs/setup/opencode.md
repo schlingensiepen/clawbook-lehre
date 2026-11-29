@@ -24,6 +24,9 @@ Modelle, einige davon kostenlos.
 
 ## Beim Anbieter
 
+**Das tun Sie selbst** — das lässt sich nicht
+automatisieren.
+
 Sie brauchen keinen eigenen OpenCode-Account, sondern
 mindestens einen dieser Zugänge:
 
@@ -59,6 +62,15 @@ Was die Anbieter erlauben (Stand 2026-10-05):
   selbst funktioniert mit dem Plan auf jeden Fall.
 
 ## Im clawbook
+
+**Das erledigt clawbook:** OpenCode (`opencode`) ist
+installiert, und die
+[Agenten-Ausstattung](../agenten-ausstattung.md) trägt
+MCP-Server, Skills und Hinweise zu den Werkzeugen ein.
+
+**Das tun Sie selbst:** anmelden und starten. Der Zugang
+gehört zu Ihrem Konto; das lässt sich nicht
+automatisieren.
 
 ### Anbieter anmelden
 

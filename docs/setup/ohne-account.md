@@ -1,6 +1,6 @@
 # Ohne Account: Playwright, Graphify, uv, Node.js, Python, wsm
 
-Stand: 2026-10-12
+Stand: 2026-11-29
 
 > Die Anbieter ändern ihre Seiten, Menüs und Angebote
 > laufend. Sieht etwas anders aus als hier beschrieben,
@@ -258,7 +258,18 @@ npm install <paket>
 
 `npm install -g` (global) vermeiden; global
 installierte Pakete liegen im Image und gehen beim
-nächsten Image-Update verloren.
+nächsten Image-Update verloren. Soll ein Node-Werkzeug
+in jedem Projekt verfügbar sein, installieren Sie es in
+Ihr Home:
+
+```bash
+npm install -g --prefix ~/.local <paket>
+```
+
+Das Programm liegt dann unter `~/.local/bin`. Dieser
+Ordner steht ab Version 0.11 in jedem Terminal im
+Suchpfad, auch im Terminal von VS Code und in tmux; ein
+neues Terminal brauchen Sie dafür nicht.
 
 ### WorkspaceManager wsm
 

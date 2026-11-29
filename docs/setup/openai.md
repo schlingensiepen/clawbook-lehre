@@ -33,6 +33,9 @@ hat.
 
 ## Beim Anbieter
 
+**Das tun Sie selbst** — das lässt sich nicht
+automatisieren.
+
 ### Weg 1: ChatGPT-Konto
 
 1. Auf <https://chatgpt.com> ein Konto anlegen oder
@@ -57,6 +60,15 @@ Abgerechnet wird dann pro Token zu den API-Preisen,
 unabhängig von Ihrem ChatGPT-Plan.
 
 ## Im clawbook
+
+**Das erledigt clawbook:** Codex (`codex`) ist
+installiert, und die
+[Agenten-Ausstattung](../agenten-ausstattung.md) trägt
+MCP-Server, Skills und Hinweise zu den Werkzeugen ein.
+
+**Das tun Sie selbst:** anmelden und starten. Der Zugang
+gehört zu Ihrem Konto; das lässt sich nicht
+automatisieren.
 
 ### Weg 1: mit dem ChatGPT-Konto anmelden
 

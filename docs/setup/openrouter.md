@@ -37,6 +37,9 @@ kostenlosen Modelle an.
 
 ## Beim Anbieter
 
+**Das tun Sie selbst** — das lässt sich nicht
+automatisieren.
+
 1. Auf <https://openrouter.ai> ein Konto anlegen
    (Google-, GitHub-Konto oder E-Mail).
 2. Optional unter „Credits" Guthaben aufladen. Dort
@@ -57,9 +60,9 @@ kostenlosen Modelle an.
 
 ## Im clawbook
 
-OpenRouter selbst hat kein Programm im Container. Sie
-tragen den Schlüssel in das Werkzeug ein, das ihn
-nutzen soll — für OpenCode so:
+**Das tun Sie selbst:** OpenRouter selbst hat kein
+Programm im Container. Sie tragen den Schlüssel in das
+Werkzeug ein, das ihn nutzen soll — für OpenCode so:
 
 ```bash
 opencode auth login

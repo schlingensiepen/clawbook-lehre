@@ -45,6 +45,9 @@ Zwei Wege zum Zugang:
 
 ## Beim Anbieter
 
+**Das tun Sie selbst** — das lässt sich nicht
+automatisieren.
+
 ### Weg 1: Claude-Abo
 
 1. Auf <https://claude.ai> ein Konto anlegen
@@ -79,6 +82,15 @@ Zwei Wege zum Zugang:
    angezeigt.
 
 ## Im clawbook
+
+**Das erledigt clawbook:** Claude Code (`claude`) ist
+installiert, und die
+[Agenten-Ausstattung](../agenten-ausstattung.md) trägt
+MCP-Server, Skills und Hinweise zu den Werkzeugen ein.
+
+**Das tun Sie selbst:** anmelden und starten. Der Zugang
+gehört zu Ihrem Konto; das lässt sich nicht
+automatisieren.
 
 Claude Code arbeitet im Ordner, in dem Sie es starten:
 Es liest dort Dateien, ändert sie und führt Befehle

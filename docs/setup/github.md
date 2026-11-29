@@ -30,6 +30,9 @@ bezahltes Copilot.
 
 ## Beim Anbieter
 
+**Das tun Sie selbst** — das lässt sich nicht
+automatisieren.
+
 ### Konto anlegen
 
 1. Auf <https://github.com> ein Konto anlegen
@@ -101,6 +104,14 @@ melden Sie sich zuerst an; mit `j` trägt `wsm` den
 falschen Namen „student" ein.
 
 ### Bei GitHub anmelden: beim ersten `ssh clawbook`
+
+**Das erledigt clawbook:** Es bietet die Anmeldung von
+selbst an, hinterlegt den SSH-Schlüssel des Containers
+bei GitHub und schlägt Name und E-Mail-Adresse für `git`
+vor.
+
+**Das tun Sie selbst:** den Code im Browser unter
+Windows eingeben und den Zugriff erlauben.
 
 Wenn Sie sich mit `ssh clawbook` im Container anmelden
 und noch nicht bei GitHub angemeldet sind, erklärt der
@@ -223,8 +234,9 @@ private".
 
 ### Kürzer: von Hand mit gh
 
-Wenn Sie `gh` schon kennen, können Sie sich auch
-direkt anmelden, zum Beispiel im VS-Code-Terminal:
+**Falls die Automatik nicht geht** oder Sie `gh` schon
+kennen, können Sie sich auch direkt anmelden, zum
+Beispiel im VS-Code-Terminal:
 
 ```bash
 gh auth login --hostname github.com --git-protocol ssh --web

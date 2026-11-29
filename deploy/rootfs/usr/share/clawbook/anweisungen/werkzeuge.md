@@ -29,8 +29,12 @@ sofern nicht anders gewünscht.
   tmux.
 - Systemweite Installationen (`apt`, `pip install` ins System,
   `npm install -g`) gehen bei einem neuen Image verloren. Abhängigkeiten
-  gehören ins Projekt.
+  gehören ins Projekt. Ein Node-Werkzeug für alle Projekte kommt ins Home:
+  `npm install -g --prefix ~/.local <paket>`; `~/.local/bin` steht in jedem
+  Terminal im Suchpfad.
 - Weitere Werkzeuge (Java, .NET, Datenbanken, PlatformIO …) kommen als
   Technikpaket: `clawbook pakete add <name> --yes` (nur nach Rückfrage bei
-  der Nutzerin oder dem Nutzer). Installierte Technikpakete können eigene
-  Hinweise mitbringen; sie stehen gegebenenfalls unter diesem Abschnitt.
+  der Nutzerin oder dem Nutzer). `clawbook pakete aktualisieren` bringt
+  Technikpakete, die sich selbst aktuell halten, auf die neueste Version.
+  Installierte Technikpakete können eigene Hinweise mitbringen; sie stehen
+  gegebenenfalls unter diesem Abschnitt.
