@@ -1,6 +1,6 @@
 # Wegweiser
 
-Stand: 2026-10-12
+Stand: 2026-11-29
 
 ## Was ist clawbook?
 
@@ -46,7 +46,7 @@ Docker oder podman für Windows, macOS und Linux:
 [Eigener Rechner](privat/README.md). Er ist vom
 Projekt nicht getestet.
 
-Bei Problemen: Jede Seite hat am Ende einen Abschnitt
+Bei Problemen: Jede Anleitung hat am Ende einen Abschnitt
 „Wenn etwas nicht geht". Wenn der nicht weiterhilft,
 wenden Sie sich an die Betreuung Ihrer
 Lehrveranstaltung.
@@ -100,13 +100,21 @@ erklärt das [Setup](setup/README.md).
   Bildschirm des Containers sehen: einen Browser und ein
   Terminal, für Anmeldungen im Browser des Containers.
 - **Austauschordner** — der einzige Ordner, den Windows und
-  Container gemeinsam sehen: `%USERPROFILE%\clawbook\austausch`
-  bzw. `~/austausch`. Für einzelne Dateien, nicht für
+  Container gemeinsam sehen:
+  `%USERPROFILE%\clawbook\standard\austausch` bzw.
+  `~/austausch`. Für einzelne Dateien, nicht für
   Projekte.
 - **Sicherung** — Ihr komplettes Home als eine Datei
   `home-<datum>.tar` unter
-  `%USERPROFILE%\clawbook\sicherungen\`. Enthält Logins und
-  Schlüssel; wie ein Passwort behandeln.
+  `%USERPROFILE%\clawbook\standard\sicherungen\` oder auf
+  einem USB-Stick. Enthält Logins und Schlüssel; wie ein
+  Passwort behandeln.
+- **Buch** — ein eigenständiges clawbook mit eigenem
+  Container, Home, Austauschordner und Sicherungen. Ihr
+  clawbook ist das Buch `standard`; daher der Ordner
+  `standard` in den Pfaden. Weitere Bücher legen Sie nur
+  an, wenn Sie mehrere clawbooks auf einem Rechner
+  trennen wollen ([Pflege](pflege.md), Abschnitt 11).
 - **Kurs, Technikpaket** — Zusatzwerkzeuge für eine
   Lehrveranstaltung, installiert im Container. Ein
   Technikpaket bringt eine Technik mit (zum Beispiel

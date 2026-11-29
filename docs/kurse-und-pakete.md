@@ -1,6 +1,6 @@
 # Kurse und Technikpakete
 
-Stand: 2026-11-28
+Stand: 2026-11-29
 
 clawbook bringt von Anfang an alles mit, was Sie für die
 Arbeit mit KI-Agenten brauchen: Git, Python, Node.js und
@@ -13,9 +13,7 @@ was Sie tun, wenn etwas nicht klappt.
 Voraussetzung ist, dass die [Installation](installation.md)
 einmal durchgelaufen ist. Meldungen des Verwaltungs-Skripts
 und des Befehls `clawbook` stehen hier wörtlich in
-Anführungszeichen. Die neueren Meldungen sprechen Sie mit
-„Sie" an, ältere und das Menü im Container noch mit „du";
-so stehen sie auch in den Zitaten.
+Anführungszeichen.
 
 > **So kommen Sie hin**
 >

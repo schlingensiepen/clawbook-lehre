@@ -1,6 +1,6 @@
 # Installation: clawbook starten und verbinden
 
-Stand: 2026-11-28
+Stand: 2026-11-29
 
 Diese Anleitung bringt clawbook auf Ihren Windows-Rechner:
 Sie führen einen Befehl aus, warten, bis der Arbeitsrechner
@@ -21,9 +21,7 @@ Schreibweise in dieser Anleitung: Pfade wie
 des Windows-Explorers einfügen. In PowerShell heißt
 dasselbe `$env:USERPROFILE`. Meldungen des
 Verwaltungs-Skripts stehen hier wörtlich in
-Anführungszeichen. Das Skript spricht Sie meist noch mit
-„du" an, in neueren Meldungen mit „Sie"; so steht es
-auch in den Zitaten.
+Anführungszeichen.
 
 ## 1. Voraussetzungen
 
@@ -305,7 +303,7 @@ ausführlich.
 
 ### Das Menü ab dem zweiten Aufruf
 
-Die Menüpunkte [9] bis [12] gibt es erst, wenn der erste
+Die Menüpunkte [3] bis [12] gibt es erst, wenn der erste
 Start aus diesem Abschnitt einmal durchgelaufen ist (das
 Home-Volume also vorhanden ist). Ab dann zeigt der Befehl
 aus Abschnitt 2 das vollständige Menü:
@@ -645,7 +643,7 @@ etwa, wenn **[6] Status anzeigen** die Zeile „Neuestes
 VS Code: … – aktualisieren mit Menüpunkt [10]" zeigt.
 Schließen Sie vorher alle VS-Code-Fenster. Das Skript lädt
 die neue Version, Ihre Erweiterungen und Einstellungen
-ziehen um („Deine Erweiterungen und Einstellungen sind in
+ziehen um („Ihre Erweiterungen und Einstellungen sind in
 die neue Version umgezogen."), und die vorige Version
 bleibt als Rückfall liegen; ältere räumt das Skript weg.
 Ist die installierte Version schon die neueste, gleicht
@@ -957,10 +955,13 @@ lesen können.
   fragen Sie die Betreuung und nehmen Sie einstweilen den
   Ausweichweg aus Abschnitt 5.
 - **„Die Kursbeschreibung für ‚clawbook' ließ sich nicht
-  laden."** — das Skript holt eine kleine Beschreibung
-  von GitHub (welche Erweiterungen und Einstellungen das
-  VSCodePack bekommt). GitHub ist gerade nicht erreichbar;
-  versuchen Sie es später erneut.
+  laden. Prüfen Sie die Internetverbindung und versuchen
+  Sie es dann erneut."** — das Skript braucht eine kleine
+  Beschreibung (welche Erweiterungen und Einstellungen
+  das VSCodePack bekommt). Es holt sie aus dem laufenden
+  Container und ersatzweise von GitHub; beides hat nicht
+  geklappt. Starten Sie den Container mit [1] und wählen
+  Sie [9] oder [10] erneut.
 - **„Die heruntergeladene Datei ist beschädigt (die
   Prüfsumme stimmt nicht). Sie wurde gelöscht."** —
   der Download ist unterwegs kaputtgegangen. Wählen Sie
@@ -977,14 +978,16 @@ lesen können.
   sind … GB."** — schaffen Sie auf dem Laufwerk mit
   `%LOCALAPPDATA%` Platz (Papierkorb leeren, Downloads
   aufräumen) und wählen Sie [9] oder [10] erneut.
-- **„VS Code aus dem VSCodePack läuft noch. Schließe alle
-  VS-Code-Fenster und versuche es dann erneut."** — beim
-  Aktualisieren muss VS Code geschlossen sein. Schließen
-  Sie alle VS-Code-Fenster und wählen Sie dann [10].
-  Dasselbe gilt für „Deine VS-Code-Daten ließen sich
-  nicht übernehmen (läuft VS Code noch?)": Ihre
-  Einstellungen sind unverändert, nur der Umzug in die
-  neue Version wartet.
+- **„VS Code aus dem VSCodePack läuft noch (…). Schließen
+  Sie alle VS-Code-Fenster und versuchen Sie es dann
+  erneut."** — beim Aktualisieren muss VS Code
+  geschlossen sein. Schließen Sie alle VS-Code-Fenster
+  und wählen Sie dann [10]. Dasselbe gilt für „Ihre
+  VS-Code-Daten lassen sich gerade nicht verschieben:
+  Ein Programm greift noch darauf zu." und „Ihre
+  VS-Code-Daten liegen unverändert in …, die alte
+  Version bleibt nutzbar.": Ihre Einstellungen sind
+  unverändert, nur der Umzug in die neue Version wartet.
 - **„Hinweis: VS Code aus dem VSCodePack läuft gerade.
   Neue Einstellungen wirken nach einem Neustart von
   VS Code."** — kein Fehler: Schließen Sie VS Code einmal

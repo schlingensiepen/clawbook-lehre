@@ -1,15 +1,13 @@
 # Pflege: starten, aktualisieren, Daten behalten
 
-Stand: 2026-11-28
+Stand: 2026-11-29
 
 Diese Anleitung beschreibt den Alltag mit clawbook.
 Voraussetzung ist, dass die [Installation](installation.md)
 einmal durchgelaufen ist. Begriffe wie Container, Image und
 Volume erklärt der [Wegweiser](README.md#begriffe).
 Meldungen des Verwaltungs-Skripts stehen hier wörtlich in
-Anführungszeichen. Das Skript spricht Sie meist noch mit
-„du" an, in neueren Meldungen mit „Sie"; so steht es
-auch in den Zitaten.
+Anführungszeichen.
 
 Inhalt:
 
@@ -24,8 +22,8 @@ Inhalt:
 9. [Auf Hochschul- und Poolrechnern](#9-auf-hochschul--und-poolrechnern)
 10. [Status, SSH und Protokolle](#10-status-ssh-und-protokolle)
 11. [Für Fortgeschrittene](#11-für-fortgeschrittene) — ohne
-    Menü, mehrere clawbooks (Bücher), andere Image-Version,
-    Testmodus, Mutagen
+    Menü, mehrere clawbooks (Bücher), Rechnername, andere
+    Image-Version, Testmodus, Mutagen
 12. [Wenn etwas nicht geht](#wenn-etwas-nicht-geht)
 
 Kurse und Technikpakete (Menüpunkt [11]) haben eine
@@ -283,11 +281,26 @@ Menüpunkt **[3] mitnehmen: Home als Sicherung speichern**:
 
    zum Beispiel `home-2026-10-12-143012.tar` (Datum,
    Uhrzeit mit Sekunden). Im Menü fragt das Skript
-   vorher „Wohin soll die Sicherung?": Enter nimmt diesen
-   Ordner, eine Nummer ein angestecktes Wechsellaufwerk
-   (USB-Stick; die Sicherung kommt dort in den Ordner
-   `clawbook`), oder Sie geben einen Ordner mit
-   vollständigem Pfad ein, zum Beispiel `E:\clawbook`. Solange es schreibt, zeigt es
+   vorher, noch bevor es den Container anhält:
+
+   ```text
+   Wohin soll die Sicherung?
+     [Enter] C:\Users\<ihr-name>\clawbook\standard\sicherungen
+     [1] E:\ STICK (Wechsellaufwerk, 28,4 GB frei)
+     [r] Liste neu laden (Stick gerade eingesteckt)
+     [0] abbrechen
+   Enter, Nummer oder Ordner (z. B. E:\clawbook)
+   ```
+
+   Enter nimmt den Sicherungsordner, eine Nummer ein
+   angestecktes Wechsellaufwerk (USB-Stick; die Sicherung
+   kommt dort in den Ordner `clawbook`), oder Sie geben
+   einen Ordner mit vollständigem Pfad ein, zum Beispiel
+   `E:\clawbook`. Haben Sie den Stick erst jetzt
+   eingesteckt, zeigt `r` die Liste neu. Mit `0` brechen
+   Sie ab; das Skript meldet „Abgebrochen, keine
+   Sicherung geschrieben." und ändert nichts. Solange es
+   schreibt, zeigt es
    alle fünf Sekunden einen Punkt — bei einem Home von
    einigen Gigabyte dauert das ein paar Minuten. Nicht
    abbrechen. Am Ende steht „Sicherung geschrieben: …".
@@ -296,9 +309,17 @@ Menüpunkt **[3] mitnehmen: Home als Sicherung speichern**:
    Abmelden löschen (Abschnitt 9).
 5. Lief der Container vorher, startet das Skript ihn
    wieder — auch, wenn die Sicherung scheitert.
-6. Liegen mehr als drei Sicherungen im Ordner, bietet das
-   Skript an, die ältesten zu löschen; die neuesten drei
-   bleiben. Enter lässt alle liegen.
+6. Liegen im Sicherungsordner in Ihrem Windows-Profil
+   mehr als drei Sicherungen dieses Buchs (Abschnitt 11;
+   ohne weitere Bücher: Ihres clawbooks), nennt das
+   Skript die ältesten mit Namen, Datum und Größe und
+   fragt „Die … ältesten löschen (die neuesten 3
+   bleiben)? [j/N]". Enter lässt alle liegen. Das gilt
+   immer für diesen Ordner, auch wenn die neue Sicherung
+   auf den Stick ging; auf dem Stick löscht das Skript
+   nichts. Dateien, die Sie umbenannt haben (etwa
+   `home-abgabe.tar`), und Sicherungen weggeworfener
+   Bücher zählt es nicht mit und löscht sie nie.
 
 Ein `.tar` ist ein Archiv, das Dateien samt ihren
 Linux-Rechten enthält — deshalb dieses Format und nicht
@@ -550,13 +571,15 @@ wieder das Menü. Die Zeilen bedeuten:
 
 | Zeile | Bedeutung |
 |---|---|
+| „Buch:" | nur bei mehreren Büchern (Abschnitt 11): Name des aktiven Buchs, sein Container, sein SSH-Host und sein Ordner |
 | „Home-Volume:" | „vorhanden" oder „noch nicht angelegt" |
 | „Container:" | „läuft", „angehalten" oder „noch nicht angelegt" |
-| „SSH-Port:" | „offen (2222)" oder „zu" |
+| „SSH-Port:" | „offen (2222)" oder „zu (2222)"; in weiteren Büchern steht dort deren Port |
 | „Gewünschtes Image:" | das Image, das das Skript benutzen soll, normalerweise `…:latest` |
 | „Benutztes Image:" | das Image, mit dem der Container tatsächlich läuft |
 | „Schnittstelle:" | Version der Verbindung zwischen Skript und Container (nur bei laufendem Container) |
 | „Build:" | Kennung und Datum des Images; daran erkennt die Betreuung die Image-Version (nur bei laufendem Container) |
+| „Home belegt:" | wie viel von Ihrem Home-Volume belegt ist, zum Beispiel „3,2 von 91,6 GB" (nur bei laufendem Container); etwa so groß wird eine Sicherung |
 | „Sicherungen:" | Anzahl und Größe Ihrer Sicherungen |
 | „VSCodePacks:" | je VSCodePack eine Zeile mit Kennung, Titel und VS-Code-Version, zum Beispiel `clawbook  clawbook (ohne Kurs) (VS Code …)`; „keine (Menüpunkt [10])", wenn noch keines eingerichtet ist |
 | „Neuestes VS Code:" | neueste Version bei Microsoft, mit „– aktualisieren mit Menüpunkt [10]", wenn eines Ihrer VSCodePacks älter ist |
@@ -586,7 +609,7 @@ Was bei „FEHLER" zu tun ist, steht in
 etwas nicht geht".
 
 Die Zeile „Image-Version:" nennt die Marke des Images,
-zum Beispiel `0.10.0` (bei einem selbst gebauten Image
+zum Beispiel `0.11.0` (bei einem selbst gebauten Image
 `local`). Bei „Dienst smbd:" steht unter Windows
 „abgeschaltet": Die Dateifreigabe (Samba) gibt es auf
 diesem Weg nicht.
@@ -614,9 +637,10 @@ starte ihn zuerst." und startet ihn.
 (eine Datei pro Lauf, die neuesten 30 bleiben); den Pfad
 nennt es am Anfang und bei jedem Fehler. Scheitert der
 Download des Images, steht die Meldung von `wslc` (aus dem
-letzten Versuch) im Protokoll. Ihren privaten Schlüssel schwärzt es darin. Sie
-dürfen das Protokoll an die Betreuung schicken — werfen
-Sie vorher kurz einen Blick hinein.
+letzten Versuch) im Protokoll. Ihren privaten Schlüssel
+schwärzt es darin. Sie dürfen das Protokoll an die
+Betreuung schicken — werfen Sie vorher kurz einen Blick
+hinein.
 
 ## 11. Für Fortgeschrittene
 
@@ -736,6 +760,27 @@ Ohne Frage wählt die Variable `CLAWBOOK_BUCH` ein Buch,
 zum Beispiel `$env:CLAWBOOK_BUCH = 'standard'` vor dem
 gewohnten Befehl (beim direkten Start des Skripts:
 `-Buch standard`).
+
+### Rechnername des Containers
+
+Das Skript gibt dem Container seinen Namen auch als
+Rechnernamen: Die Eingabezeile im Container zeigt
+`student@clawbook:~$`, in einem weiteren Buch
+`student@clawbook-<name>:~$`. So sehen Sie in jedem
+Terminal, in welchem clawbook Sie gerade arbeiten. Der
+Name wird beim Anlegen des Containers gesetzt; ein
+Container aus einer älteren Fassung bekommt ihn mit der
+nächsten Aktualisierung über [2].
+
+Lehnt die WSL-Version des Rechners die Option dafür ab
+(`wslc run --hostname`), legt das Skript den Container
+von selbst ohne festen Rechnernamen an; die Eingabezeile
+zeigt dann eine zufällige Kennung, sonst ändert sich
+nichts. Mit `$env:CLAWBOOK_HOSTNAME = '0'` vor dem
+gewohnten Befehl verzichtet das Skript von vornherein
+darauf. Das brauchen Sie nur, wenn das Anlegen des
+Containers trotz des zweiten Versuchs an dieser Option
+scheitert.
 
 ### Eine andere Image-Version benutzen (Testmodus)
 

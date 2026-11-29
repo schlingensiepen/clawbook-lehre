@@ -180,8 +180,8 @@ Agenten wieder heraus.
 **Wie die Agenten an den Schlüssel kommen:** In den
 Einstellungen der Agenten steht nicht der Schlüssel
 selbst, sondern nur ein **Verweis** wie
-`${STITCH_API_KEY}` — ein Platzhalter, der sagt: „Den
-Wert findest du in der Umgebungsvariablen
+`${STITCH_API_KEY}` — ein Platzhalter, der sagt: „Der
+Wert steht in der Umgebungsvariablen
 `STITCH_API_KEY`.“ Eine
 [Umgebungsvariable](setup/README.md#begriffe-die-auf-allen-seiten-vorkommen)
 ist ein benannter Wert in Ihrer Terminal-Sitzung. Der
