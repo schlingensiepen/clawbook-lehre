@@ -2,19 +2,19 @@
 
 Stand: 2026-10-12
 
-**Nicht vom Kurs getestet.** Das Image ist für Windows mit
+**Vom Projekt nicht getestet.** Das Image ist für Windows mit
 WSLC gebaut und wird dort geprüft. Unter Linux läuft es
 nativ — ohne virtuelle Maschine, mit denselben Dateirechten
-wie dein Benutzer. Wann sich dieser Weg lohnt, steht in der
+wie Ihr Benutzer. Wann sich dieser Weg lohnt, steht in der
 [Übersicht](README.md).
 
-Du hast zwei Möglichkeiten:
+Sie haben zwei Möglichkeiten:
 
 - **Docker** (Abschnitt 2) — ein Dienst mit Systemrechten;
   Autostart des Containers per Neustart-Richtlinie.
   Einfach, aber: Wer `docker` aufrufen darf, hat damit
   Root-Rechte auf dem Rechner.
-- **podman** (Abschnitt 3) — läuft „rootless" als dein
+- **podman** (Abschnitt 3) — läuft „rootless" als Ihr
   Benutzer, kein Dienst mit Systemrechten; Autostart über
   systemd („Quadlet"). Mehr Einrichtung, und **dieser Weg
   ist besonders ungetestet**: Das Image startet als root
@@ -27,32 +27,32 @@ ein x86-64-Rechner (`uname -m` zeigt `x86_64`; das Image
 gibt es nur für `linux/amd64`), eine gängige Distribution
 mit systemd, mindestens 20 GB frei.
 
-Wo du welchen Befehl eingibst: Befehle in `bash`-Blöcken
-laufen **auf deinem Rechner**, solange nichts anderes
-dabeisteht. Nach `ssh clawbook` bist du **im Container**;
-das erkennst du an der Eingabeaufforderung `student@…:~$`.
-Mit `exit` bist du wieder auf deinem Rechner.
+Wo Sie welchen Befehl eingeben: Befehle in `bash`-Blöcken
+laufen **auf Ihrem Rechner**, solange nichts anderes
+dabeisteht. Nach `ssh clawbook` sind Sie **im Container**;
+das erkennen Sie an der Eingabeaufforderung `student@…:~$`.
+Mit `exit` sind Sie wieder auf Ihrem Rechner.
 
 ## 1. Entscheiden: Projekte im Volume oder als Ordner?
 
-Im Hauptweg liegen deine Projekte im Home-Volume, weil
+Im Hauptweg liegen Ihre Projekte im Home-Volume, weil
 Windows-Ordner im Container langsam sind und keine
 Linux-Dateirechte kennen. Unter Linux fällt beides weg:
-Ein **Ordner deines Rechners** im Container ist genauso
+Ein **Ordner Ihres Rechners** im Container ist genauso
 schnell wie das Volume, und die Rechte stimmen, wenn die
-Benutzernummern passen. Du kannst also `~/source` auf
-deinem Rechner direkt als `/home/student/source`
-einbinden — dann siehst und bearbeitest du deine Projekte
+Benutzernummern passen. Sie können also `~/source` auf
+Ihrem Rechner direkt als `/home/student/source`
+einbinden — dann sehen und bearbeiten Sie Ihre Projekte
 auch außerhalb des Containers, mit jedem Programm.
 
-**Nur den Projektordner einhängen, nie dein ganzes Home.**
+**Nur den Projektordner einhängen, nie Ihr ganzes Home.**
 Im Container laufen KI-Agenten mit vollen Schreibrechten
-und passwortlosem `sudo`. Was du einhängst, können sie
+und passwortlosem `sudo`. Was Sie einhängen, können sie
 ändern und löschen. `~/source` ist dafür gedacht;
-`~/.ssh`, Dokumente oder dein Home insgesamt nicht.
+`~/.ssh`, Dokumente oder Ihr Home insgesamt nicht.
 
 Der Benutzer `student` im Container hat die
-**Benutzernummer (UID) 1000**. Prüfe deine eigene:
+**Benutzernummer (UID) 1000**. Prüfen Sie Ihre eigene:
 
 ```bash
 id -u
@@ -60,13 +60,13 @@ id -u
 
 - **1000** (der erste angelegte Benutzer auf den meisten
   Distributionen): Mit Docker passen die Rechte direkt.
-  Mit podman brauchst du zusätzlich `--userns=keep-id`
+  Mit podman brauchen Sie zusätzlich `--userns=keep-id`
   (siehe Abschnitt 3; der Befehl dort enthält es).
 - **Eine andere Nummer:** Mit podman geht es trotzdem —
-  `--userns=keep-id:uid=1000,gid=1000` bildet deinen
+  `--userns=keep-id:uid=1000,gid=1000` bildet Ihren
   Benutzer auf `student` ab. Mit Docker gehören die
-  Dateien im Ordner dann einem anderen Benutzer als dir;
-  lass den Ordner weg und bleib beim Volume.
+  Dateien im Ordner dann einem anderen Benutzer als Ihnen;
+  lassen Sie den Ordner weg und bleiben Sie beim Volume.
 
 Das **Home selbst** bleibt in jedem Fall im Volume
 `clawbook-home` — dort liegen Anmeldungen und Schlüssel,
@@ -76,7 +76,7 @@ und so bleibt die Sicherung zum Hauptweg kompatibel.
 
 ### Installieren
 
-Am einfachsten ist das Paket deiner Distribution; unter
+Am einfachsten ist das Paket Ihrer Distribution; unter
 Debian und Ubuntu heißt es `docker.io`:
 
 ```bash
@@ -86,15 +86,15 @@ sudo systemctl enable --now docker
 ```
 
 Es ist meist etwas älter als Dockers eigene Pakete; für
-clawbook reicht es. Willst du die aktuelle Fassung, folge
-der Anleitung für deine Distribution unter
+clawbook reicht es. Wollen Sie die aktuelle Fassung,
+folgen Sie der Anleitung für Ihre Distribution unter
 <https://docs.docker.com/engine/install/> (Dockers
 Paket-Repository; die Pakete heißen dann `docker-ce`,
 `docker-ce-cli`, `containerd.io`). Fedora: `sudo dnf
 install docker` bzw. ebenfalls die Docker-Anleitung.
 
-Damit du `docker` ohne `sudo` aufrufen kannst, nimmst du
-dich in die Gruppe `docker` auf. Die Mitgliedschaft gilt
+Damit Sie `docker` ohne `sudo` aufrufen können, nehmen Sie
+sich in die Gruppe `docker` auf. Die Mitgliedschaft gilt
 ab der nächsten Anmeldung; für die laufende Sitzung hilft
 `newgrp docker`:
 
@@ -105,12 +105,12 @@ docker version
 ```
 
 **Hinweis von Docker:** Die Gruppe `docker` gewährt
-„root-level privileges". Auf deinem eigenen Rechner ist
+„root-level privileges". Auf Ihrem eigenen Rechner ist
 das vertretbar, auf einem geteilten nicht.
 
-Nimm **Docker Engine**, nicht „Docker Desktop for Linux":
-Letzteres startet eine zusätzliche virtuelle Maschine,
-die hier nur bremst.
+Nehmen Sie **Docker Engine**, nicht „Docker Desktop for
+Linux": Letzteres startet eine zusätzliche virtuelle
+Maschine, die hier nur bremst.
 
 ### Container anlegen und starten
 
@@ -132,31 +132,31 @@ Was die Teile bedeuten:
 - `docker volume create clawbook-home` — das Home-Volume;
   `-v clawbook-home:/home/student` hängt es als Home ein.
   **Diese Zeile ist die wichtigste:** Das Image bringt
-  kein eigenes Volume mit. Vergisst du sie, liegt dein
+  kein eigenes Volume mit. Vergessen Sie sie, liegt Ihr
   Home im Container selbst und ist beim nächsten
   `docker rm` weg.
 - `-d` — läuft im Hintergrund.
 - `--restart unless-stopped` — die **Neustart-Richtlinie**:
   Docker startet den Container beim Systemstart wieder,
-  außer du hast ihn selbst mit `docker stop` angehalten.
+  außer Sie haben ihn selbst mit `docker stop` angehalten.
 - `-p 127.0.0.1:2222:22` — SSH unter `localhost:2222`;
   `-p 127.0.0.1:3390:3389` — der Bildschirm unter
   `localhost:3390`; `-p 127.0.0.1:4445:445` — die
   Dateifreigabe Samba unter `localhost:4445`. Alle nur von
-  deinem Rechner aus erreichbar; den Bildschirm (ohne
+  Ihrem Rechner aus erreichbar; den Bildschirm (ohne
   Passwort) niemals auf anderen Adressen veröffentlichen.
   Samba ist optional — Zeile weglassen und
-  `-e CLAWBOOK_SAMBA=0` mitgeben, wenn du sie nicht willst.
-  Beachte: Die Freigabe zeigt das **ganze Home** von
-  `student`, auch Anmeldungen und Schlüssel; mit dem
-  Ordner aus Abschnitt 1 brauchst du sie kaum.
-- `-v "$HOME/source:/home/student/source"` — dein Ordner
+  `-e CLAWBOOK_SAMBA=0` mitgeben, wenn Sie sie nicht
+  wollen. Beachten Sie: Die Freigabe zeigt das **ganze
+  Home** von `student`, auch Anmeldungen und Schlüssel;
+  mit dem Ordner aus Abschnitt 1 brauchen Sie sie kaum.
+- `-v "$HOME/source:/home/student/source"` — Ihr Ordner
   `~/source` als Projektordner im Container (Abschnitt 1).
-  Weglassen, wenn du beim Volume bleibst. Auf Fedora und
+  Weglassen, wenn Sie beim Volume bleiben. Auf Fedora und
   anderen Systemen mit SELinux `:Z` anhängen
   (`…:/home/student/source:Z`), sonst darf der Container
   nicht hinein. `:Z` ändert die SELinux-Kennzeichnung
-  aller Dateien im Ordner — **niemals** an dein Home oder
+  aller Dateien im Ordner — **niemals** an Ihr Home oder
   einen Systemordner hängen.
 
 Weiter mit Abschnitt 4.
@@ -173,13 +173,13 @@ sudo dnf install podman        # Fedora
 podman --version
 ```
 
-Du brauchst **podman ab 4.6** — ab dieser Version kennt
+Sie brauchen **podman ab 4.6** — ab dieser Version kennt
 Quadlet (der Autostart über systemd) den Eintrag
 `UserNS=`. Das haben Debian 13 (5.4), Ubuntu ab 24.04
 (4.9) und Fedora. **Debian 12 hat podman 4.3** ohne
-Quadlet: Nimm dort den Docker-Weg (Abschnitt 2).
+Quadlet: Nehmen Sie dort den Docker-Weg (Abschnitt 2).
 
-Rootless braucht Subuid-Bereiche für deinen Benutzer;
+Rootless braucht Subuid-Bereiche für Ihren Benutzer;
 die Pakete legen sie normalerweise an (`grep "$USER"
 /etc/subuid` zeigt eine Zeile). Fehlt sie:
 `sudo usermod --add-subuids 100000-165535
@@ -206,23 +206,23 @@ mit drei Unterschieden:
 
 - `--userns=keep-id:uid=1000,gid=1000` — rootless podman
   gibt dem Container eigene Benutzernummern; ohne diese
-  Option wäre `student` im Container auf deinem Rechner
+  Option wäre `student` im Container auf Ihrem Rechner
   ein fremder Benutzer und dürfte nicht in `~/source`
-  schreiben. Mit der Option ist `student` = du. Bleibst du
-  beim Volume ohne Ordner, kannst du die Option (und
+  schreiben. Mit der Option ist `student` = Sie. Bleiben
+  Sie beim Volume ohne Ordner, können Sie die Option (und
   `--user root`) weglassen.
 - `--user root` — `keep-id` lässt den Startprozess sonst
-  als dein Benutzer laufen („the init process within the
+  als Ihr Benutzer laufen („the init process within the
   container will run under the current user's UID … unless
   you explicitly set `--user`", podman-Dokumentation). Das
   Image muss aber als root starten: Der Prozess-Verwalter
   startet SSH, Bildschirm und Samba. „root" ist hier nur
-  root **im Container**; auf deinem Rechner bleibt es dein
+  root **im Container**; auf Ihrem Rechner bleibt es Ihr
   Benutzer.
 - **Kein `--restart`:** Bei rootless podman startet die
   Neustart-Richtlinie den Container nach einem Neustart
   des Rechners nicht zuverlässig; podman selbst rät für
-  den Autostart zu systemd. Das richtest du im nächsten
+  den Autostart zu systemd. Das richten Sie im nächsten
   Schritt ein.
 
 Auf Fedora und anderen SELinux-Systemen beim Ordner `:Z`
@@ -231,12 +231,12 @@ rootless kein Problem.
 
 ### Autostart mit Quadlet
 
-Quadlet ist podmans Verbindung zu systemd: Du beschreibst
+Quadlet ist podmans Verbindung zu systemd: Sie beschreiben
 den Container in einer kleinen Datei, systemd startet ihn
 beim Hochfahren bzw. bei der Anmeldung und startet ihn
-neu, wenn er abstürzt. Wenn du den Container oben von Hand
-gestartet hast, erst entfernen: `podman stop clawbook &&
-podman rm clawbook` (das Volume bleibt).
+neu, wenn er abstürzt. Wenn Sie den Container oben von
+Hand gestartet haben, erst entfernen: `podman stop
+clawbook && podman rm clawbook` (das Volume bleibt).
 
 Datei `~/.config/containers/systemd/clawbook.container`
 anlegen:
@@ -264,9 +264,9 @@ TimeoutStartSec=900
 WantedBy=default.target
 ```
 
-`%h` ist dein Home-Verzeichnis. Die Zeilen `UserNS`,
-`User` und `Volume=%h/source…` weglassen, wenn du ohne
-Ordner arbeitest; bei SELinux `:Z` an den Ordner anhängen.
+`%h` ist Ihr Home-Verzeichnis. Die Zeilen `UserNS`,
+`User` und `Volume=%h/source…` weglassen, wenn Sie ohne
+Ordner arbeiten; bei SELinux `:Z` an den Ordner anhängen.
 `TimeoutStartSec=900` gibt dem ersten Start Zeit, das
 Image zu laden.
 
@@ -281,11 +281,11 @@ systemctl --user status clawbook
 
 Beim ersten Start lädt podman das Image (mehrere
 Gigabyte). `WantedBy=default.target` sorgt dafür, dass
-systemd den Container mit deiner Benutzersitzung startet;
+systemd den Container mit Ihrer Benutzersitzung startet;
 ein `enable` ist bei Quadlet nicht nötig. Dazu kommt
 **Linger**: Mit Linger startet der Container schon beim
 Hochfahren des Rechners und läuft nach dem Abmelden
-weiter; ohne Linger startet er erst nach deiner Anmeldung
+weiter; ohne Linger startet er erst nach Ihrer Anmeldung
 und endet mit dem Abmelden. Einmalig:
 
 ```bash
@@ -303,7 +303,7 @@ journalctl --user -u clawbook -e     # Meldungen
 
 `podman ps`, `podman logs clawbook` und `podman exec`
 funktionieren daneben wie gewohnt. In den Befehlen unten
-steht `docker`; mit podman ersetzt du es durch `podman`.
+steht `docker`; mit podman ersetzen Sie es durch `podman`.
 
 ## 4. Erster Start prüfen
 
@@ -313,9 +313,10 @@ docker logs clawbook
 ```
 
 Der erste Start („Kaltstart") dauert bis zu drei Minuten;
-der Container erzeugt dabei seine Schlüssel. **Warte, bis
-`docker logs clawbook` den Kasten mit den Verbindungsdaten
-zeigt** — vorher gibt es den SSH-Schlüssel noch nicht.
+der Container erzeugt dabei seine Schlüssel. **Warten Sie,
+bis `docker logs clawbook` den Kasten mit den
+Verbindungsdaten zeigt** — vorher gibt es den
+SSH-Schlüssel noch nicht.
 Der Kasten nennt den **privaten SSH-Schlüssel** und das
 **Passwort der Dateifreigabe**. Er ist für den Hauptweg
 unter Windows formuliert (`mstsc`, `%USERPROFILE%`, Samba
@@ -326,14 +327,14 @@ unter `127.0.0.1:4445`.
 Ob alles läuft, zeigt bei Docker `docker ps`: Nach dem
 Kaltstart steht in der Spalte „STATUS" `(healthy)` — das
 Image prüft selbst, ob SSH, Bildschirm und Samba
-antworten. Bei podman prüfst du mit
+antworten. Bei podman prüfen Sie mit
 `podman healthcheck run clawbook` (keine Ausgabe und
 Rückgabewert 0 heißt gesund) — oder einfach mit
 `ssh clawbook` im nächsten Abschnitt.
 
 ## 5. SSH einrichten
 
-Auf deinem Rechner:
+Auf Ihrem Rechner:
 
 ```bash
 mkdir -p ~/.ssh && chmod 700 ~/.ssh
@@ -354,11 +355,11 @@ Host clawbook
 ```
 
 Prüfen mit `ssh clawbook` — beim ersten Mal „Permanently
-added …". **Ab hier bist du im Container**, als `student`;
+added …". **Ab hier sind Sie im Container**, als `student`;
 die Eingabeaufforderung zeigt `student@…:~$`.
 Vorher fragt der Container beim ersten Mal nach der
 GitHub-Anmeldung (siehe [GitHub](../setup/github.md));
-danach öffnet sich das clawbook-Menü. Mit `0` kommst du
+danach öffnet sich das clawbook-Menü. Mit `0` kommen Sie
 in die Eingabezeile, mit `clawbook` jederzeit zurück ins
 Menü. Dort:
 
@@ -367,18 +368,18 @@ clawbook check
 ```
 
 zeigt, ob alle Werkzeuge da sind (der ältere Befehl
-`clawbook-check` tut dasselbe). `exit` bringt dich
-zurück auf deinen Rechner.
+`clawbook-check` tut dasselbe). `exit` bringt Sie
+zurück auf Ihren Rechner.
 
 ## 6. VS Code, Bildschirm, Dateien
 
 - **VS Code:** wie in der [Installation](../installation.md),
   Abschnitt 5 — Erweiterung „Remote - SSH", „Connect to
   Host…" → `clawbook`, Ordner `/home/student/source`.
-  Hast du `~/source` eingebunden, kannst du den Ordner
-  auch direkt lokal öffnen; Terminal und Werkzeuge hast du
-  dann aber nur über die Remote-Verbindung.
-- **Bildschirm:** Du brauchst einen Remote-Desktop-Client,
+  Haben Sie `~/source` eingebunden, können Sie den Ordner
+  auch direkt lokal öffnen; Terminal und Werkzeuge haben
+  Sie dann aber nur über die Remote-Verbindung.
+- **Bildschirm:** Sie brauchen einen Remote-Desktop-Client,
   zum Beispiel **Remmina** (Protokoll RDP, Server
   `127.0.0.1:3390`) oder FreeRDP im Terminal:
 
@@ -389,19 +390,19 @@ zurück auf deinen Rechner.
   (Paket `freerdp3-x11` bzw. `freerdp`; bei älteren
   Versionen heißt der Befehl `xfreerdp`.) `/cert:ignore`
   übergeht die Warnung vor dem selbst ausgestellten
-  Zertifikat — vertretbar, weil die Verbindung deinen
+  Zertifikat — vertretbar, weil die Verbindung Ihren
   Rechner nicht verlässt. Ein Passwort gibt es nicht.
   Oben in der Leiste: Chromium und ein Terminal, beide
   als `student`.
 
-  **Nur auf einem Rechner, den du allein benutzt:** Der
-  Bildschirm hat kein Passwort. Jeder, der sich an deinem
+  **Nur auf einem Rechner, den Sie allein benutzen:** Der
+  Bildschirm hat kein Passwort. Jeder, der sich an Ihrem
   Rechner anmelden kann, kommt damit in den Container —
-  und dort gibt es passwortloses `sudo` und deine
+  und dort gibt es passwortloses `sudo` und Ihre
   Anmeldungen. Auf einem Rechner mit mehreren Benutzern
   die Zeile `-p 127.0.0.1:3390:3389` weglassen.
-- **Dateien:** Mit dem Ordner aus Abschnitt 1 liegen deine
-  Projekte in `~/source` auf deinem Rechner. Die
+- **Dateien:** Mit dem Ordner aus Abschnitt 1 liegen Ihre
+  Projekte in `~/source` auf Ihrem Rechner. Die
   Samba-Freigabe (Port 4445) zeigt das ganze Home von
   `student`; Dateimanager wie GNOME „Dateien" nehmen
   `smb://127.0.0.1:4445/student` (Benutzer `student`,
@@ -421,9 +422,9 @@ zurück auf deinen Rechner.
 
 Wie jeder Account angelegt und jedes Werkzeug angemeldet
 wird, steht im [Setup](../setup/README.md). Die Befehle
-dort gibst du **im Container** ein (nach `ssh clawbook`
-oder im VS-Code-Terminal). Links aus dem Terminal öffnest
-du im Browser deines Rechners; nur NotebookLM braucht den
+dort geben Sie **im Container** ein (nach `ssh clawbook`
+oder im VS-Code-Terminal). Links aus dem Terminal öffnen
+Sie im Browser Ihres Rechners; nur NotebookLM braucht den
 Browser im Container über den Bildschirm.
 
 ## 8. Alltag und aktualisieren
@@ -438,13 +439,13 @@ docker start clawbook     # wieder starten
 docker logs clawbook      # Start-Kasten und Meldungen
 ```
 
-Mit Quadlet nimmst du zum Anhalten und Starten
+Mit Quadlet nehmen Sie zum Anhalten und Starten
 `systemctl --user stop|start clawbook`.
 
 ### Aktualisieren
 
-Ein neues Image bringt neuere Werkzeuge. Du entfernst den
-Container und legst ihn mit demselben Volume neu an — das
+Ein neues Image bringt neuere Werkzeuge. Sie entfernen den
+Container und legen ihn mit demselben Volume neu an — das
 Home bleibt, **wenn es im Volume liegt**. Deshalb vorher
 prüfen und sichern:
 
@@ -457,7 +458,7 @@ prüfen und sichern:
 
    In der Ausgabe muss `"Name":"clawbook-home"` mit
    `"Destination":"/home/student"` stehen. Fehlt das,
-   liegt dein Home im Container — dann **nicht**
+   liegt Ihr Home im Container — dann **nicht**
    entfernen, sondern erst mit `docker exec clawbook tar
    -C /home/student -cpf - . > home-rettung.tar` sichern.
 
@@ -488,12 +489,12 @@ Installationen außerhalb des Homes (siehe
 
 ## 9. Sichern und mitnehmen
 
-Ein `tar`-Archiv deines Homes im selben Format wie die
+Ein `tar`-Archiv Ihres Homes im selben Format wie die
 Sicherungen des Windows-Skripts (`home-<datum>.tar`) —
 also auch dort importierbar. Ein Hilfscontainer (ein
 kleines Debian) packt das Volume; er läuft als root,
-deshalb übergibt er die Datei am Ende an dich und macht
-sie nur für dich lesbar. Vorher den Container anhalten
+deshalb übergibt er die Datei am Ende an Sie und macht
+sie nur für Sie lesbar. Vorher den Container anhalten
 (Quadlet: `systemctl --user stop clawbook`).
 
 ```bash
@@ -507,20 +508,20 @@ docker run --rm -v clawbook-home:/h -v "$ziel:/out" \
 docker start clawbook
 ```
 
-Bei rootless podman gehört die Datei ohnehin dir; das
+Bei rootless podman gehört die Datei ohnehin Ihnen; das
 `chown` schadet nicht.
 
-**Das Archiv enthält deine Anmeldungen und deinen privaten
-SSH-Schlüssel** — behandle es wie ein Passwort. Lege den
-Ordner **nicht** in einen Cloud-Ordner (Nextcloud,
+**Das Archiv enthält Ihre Anmeldungen und Ihren privaten
+SSH-Schlüssel** — behandeln Sie es wie ein Passwort. Legen
+Sie den Ordner **nicht** in einen Cloud-Ordner (Nextcloud,
 Dropbox, OneDrive, iCloud); ein Umzug per USB-Stick oder
 verschlüsseltem Speicher ist der richtige Weg.
 
-Hast du `~/source` als Ordner eingebunden, ist er im
+Haben Sie `~/source` als Ordner eingebunden, ist er im
 Archiv **nicht** enthalten (er liegt nicht im Volume) —
-sichere ihn getrennt, etwa mit `tar` oder deinem üblichen
-Backup. Beim Import auf einem Windows-Rechner landet er
-dann nicht automatisch in `~/source`.
+sichern Sie ihn getrennt, etwa mit `tar` oder Ihrem
+üblichen Backup. Beim Import auf einem Windows-Rechner
+landet er dann nicht automatisch in `~/source`.
 
 ### Importieren
 
@@ -534,20 +535,20 @@ docker stop clawbook && docker rm clawbook   # Quadlet: systemctl --user stop cl
 docker volume rm clawbook-home
 ```
 
-Dann importieren — `<deine-datei>.tar` durch den Namen
-deiner Sicherung ersetzen:
+Dann importieren — `<ihre-datei>.tar` durch den Namen
+Ihrer Sicherung ersetzen:
 
 ```bash
 ziel="$HOME/clawbook/sicherungen"
 docker volume create clawbook-home
 docker run --rm -v clawbook-home:/h -v "$ziel:/in" \
   docker.io/library/debian:trixie-slim \
-  tar -C /h -xpf /in/<deine-datei>.tar
+  tar -C /h -xpf /in/<ihre-datei>.tar
 ```
 
 Mit rootless podman gehören die entpackten Dateien danach
-`student` nur, wenn du beim Import dieselbe
-`--userns`-Einstellung nimmst wie beim Container
+`student` nur, wenn Sie beim Import dieselbe
+`--userns`-Einstellung nehmen wie beim Container
 (`podman run --rm --userns=keep-id:uid=1000,gid=1000 …`).
 Dann Container anlegen (Abschnitt 2 bzw. 3) und SSH
 (Abschnitt 5) wiederholen. Meldet SSH „REMOTE HOST
@@ -559,8 +560,8 @@ ssh-keygen -R "[127.0.0.1]:2222"
 
 ## Wenn etwas nicht geht
 
-- **„permission denied" beim Aufruf von `docker`** — du
-  bist nicht in der Gruppe `docker`, oder die
+- **„permission denied" beim Aufruf von `docker`** — Sie
+  sind nicht in der Gruppe `docker`, oder die
   Mitgliedschaft gilt noch nicht: `newgrp docker` oder
   neu anmelden.
 - **`student` darf nicht in `~/source` schreiben** —
@@ -593,11 +594,12 @@ ssh-keygen -R "[127.0.0.1]:2222"
   wiederholen.
 - **`docker ps` zeigt `(unhealthy)`** — ein Dienst im
   Container antwortet nicht; `docker logs clawbook` lesen.
-  Hast du Samba mit `-e CLAWBOOK_SAMBA=0` abgeschaltet,
+  Haben Sie Samba mit `-e CLAWBOOK_SAMBA=0` abgeschaltet,
   läuft der Dienst nicht und wird auch nicht geprüft; das
   ist nicht die Ursache.
 
-Kommst du nicht weiter, wende dich an die Betreuung deiner
-Lehrveranstaltung. Nutzt du clawbook außerhalb einer
-Lehrveranstaltung, öffne ein Issue im GitHub-Repository
-des Projekts (`schlingensiepen/clawbook-lehre`).
+Kommen Sie nicht weiter, wenden Sie sich an die Betreuung
+Ihrer Lehrveranstaltung. Nutzen Sie clawbook außerhalb
+einer Lehrveranstaltung, öffnen Sie ein Issue im
+GitHub-Repository des Projekts
+(`schlingensiepen/clawbook-lehre`).

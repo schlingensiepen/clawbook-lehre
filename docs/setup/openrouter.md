@@ -4,34 +4,34 @@ Stand: 2026-10-05
 
 > Die Anbieter ändern ihre Seiten, Menüs und Angebote
 > laufend. Sieht etwas anders aus als hier beschrieben,
-> such dir den aktuellen Weg auf der Seite des Anbieters
-> selbst.
+> suchen Sie den aktuellen Weg bitte selbst auf der
+> Seite des Anbieters.
 
 **OpenRouter** ist ein Vermittler: Mit einem einzigen
-Konto und einem einzigen API-Schlüssel erreichst du
+Konto und einem einzigen API-Schlüssel erreichen Sie
 Modelle vieler Anbieter (OpenAI, Anthropic, Google,
-Meta, Mistral und andere). Du brauchst ihn im Kurs vor
-allem für [OpenCode](opencode.md), das damit zwischen
-Modellen wechseln kann, ohne dass du bei jedem
-Anbieter ein Konto hast. Jedes Werkzeug, das einen
-„OpenAI-kompatiblen" Zugang annimmt, kann OpenRouter
-nutzen.
+Meta, Mistral und andere). Sie brauchen ihn
+vor allem für [OpenCode](opencode.md), das damit
+zwischen Modellen wechseln kann, ohne dass Sie bei
+jedem Anbieter ein Konto haben. Jedes Werkzeug, das
+einen „OpenAI-kompatiblen" Zugang annimmt, kann
+OpenRouter nutzen.
 
 **Kosten:** Abrechnung nach Verbrauch über ein
-**Guthaben**, das du vorher auflädst; OpenRouter gibt
+**Guthaben**, das Sie vorher aufladen; OpenRouter gibt
 die Preise der Anbieter pro Million Token weiter und
 berechnet beim Aufladen eine Gebühr (laut
 <https://openrouter.ai/docs/faq>: 5,5 %, mindestens
 0,80 US-Dollar, Stand 2026-10-05). Einige Modelle sind
 **kostenlos** (Kennung endet auf `:free`), mit
-Tageslimit: 50 Anfragen am Tag, solange du weniger als
-10 US-Dollar Guthaben gekauft hast, danach 1.000
+Tageslimit: 50 Anfragen am Tag, solange Sie weniger
+als 10 US-Dollar Guthaben gekauft haben, danach 1.000
 Anfragen am Tag (Quelle:
 <https://openrouter.ai/docs/api-reference/limits>,
 Stand 2026-10-05). Ein Studierenden-Angebot gibt es
-nicht. Du kannst ohne Einzahlung mit den kostenlosen
-Modellen anfangen; ob und wie viel du einzahlst,
-entscheidest du nach deinem Bedarf — ein einmaliger
+nicht. Sie können ohne Einzahlung mit den kostenlosen
+Modellen anfangen; ob und wie viel Sie einzahlen,
+entscheiden Sie nach Ihrem Bedarf — ein einmaliger
 Kauf von 10 US-Dollar hebt das Tageslimit der
 kostenlosen Modelle an.
 
@@ -41,24 +41,24 @@ kostenlosen Modelle an.
    (Google-, GitHub-Konto oder E-Mail).
 2. Optional unter „Credits" Guthaben aufladen. Dort
    **automatisches Nachladen („auto top-up")
-   ausschalten**, damit nie mehr abgebucht wird, als du
-   bewusst eingezahlt hast.
+   ausschalten**, damit nie mehr abgebucht wird, als
+   Sie bewusst eingezahlt haben.
 3. Unter „Keys" (<https://openrouter.ai/keys>) einen
    Schlüssel erzeugen: Namen vergeben (zum Beispiel
    `clawbook`) und ein **Ausgabenlimit** setzen —
    OpenRouter empfiehlt das für jeden Schlüssel, damit
-   ein verlorener Schlüssel nicht dein ganzes Guthaben
+   ein verlorener Schlüssel nicht Ihr ganzes Guthaben
    aufbrauchen kann. Den Schlüssel sofort kopieren.
 4. Unter „Settings → Privacy" festlegen, ob Anbieter
-   deine Eingaben zu Trainingszwecken verwenden dürfen;
+   Ihre Eingaben zu Trainingszwecken verwenden dürfen;
    manche Modelle (vor allem kostenlose) stehen nur zur
-   Verfügung, wenn du das erlaubst. Für Kursprojekte
+   Verfügung, wenn Sie das erlauben. Für Kursprojekte
    mit fremden Daten: nicht erlauben.
 
 ## Im clawbook
 
-OpenRouter selbst hat kein Programm im Container. Du
-trägst den Schlüssel in das Werkzeug ein, das ihn
+OpenRouter selbst hat kein Programm im Container. Sie
+tragen den Schlüssel in das Werkzeug ein, das ihn
 nutzen soll — für OpenCode so:
 
 ```bash
@@ -97,7 +97,7 @@ Die Antwort zeigt Namen, Limit und bisherigen
 Verbrauch des Schlüssels. Steht dort `"error"`, ist
 der Schlüssel falsch oder widerrufen.
 
-Verbrauch und Guthaben siehst du jederzeit auf
+Verbrauch und Guthaben sehen Sie jederzeit auf
 <https://openrouter.ai/activity>.
 
 ## Typische Fehler
@@ -115,7 +115,7 @@ Verbrauch und Guthaben siehst du jederzeit auf
   ein bezahltes Modell nehmen oder einmalig
   10 US-Dollar Guthaben kaufen für das höhere Limit.
 - **Ein Modell antwortet „not available" oder fehlt in
-  der Liste** → Entweder wegen deiner
+  der Liste** → Entweder wegen Ihrer
   Privacy-Einstellung ausgeschlossen (siehe oben)
   oder der Anbieter hat es zurückgezogen. Anderes
   Modell wählen.
@@ -132,5 +132,5 @@ dem Test unter „Prüfen" abfragen und auf
 <https://openrouter.ai/activity> nachsehen, ob
 Anfragen ankommen. Bleibt es beim Fehler: im Kurs
 melden mit Modellkennung und Fehlercode — nie mit dem
-Schlüssel; einen Schlüssel, den du irgendwo eingefügt
-hast, danach auf der Keys-Seite löschen.
+Schlüssel; einen Schlüssel, den Sie irgendwo eingefügt
+haben, danach auf der Keys-Seite löschen.

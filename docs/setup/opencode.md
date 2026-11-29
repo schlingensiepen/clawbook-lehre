@@ -4,30 +4,30 @@ Stand: 2026-10-12
 
 > Die Anbieter ändern ihre Seiten, Menüs und Angebote
 > laufend. Sieht etwas anders aus als hier beschrieben,
-> such dir den aktuellen Weg auf der Seite des Anbieters
-> selbst.
+> suchen Sie den aktuellen Weg bitte selbst auf der
+> Seite des Anbieters.
 
 **OpenCode** (`opencode`) ist ein quelloffener
 Coding-Agent im Terminal. Sein Unterschied zu Claude
 Code, Codex und Copilot: Er ist an keinen Anbieter
-gebunden. Du meldest einen oder mehrere Anbieter an
-und wechselst in der Sitzung zwischen deren Modellen.
+gebunden. Sie melden einen oder mehrere Anbieter an
+und wechseln in der Sitzung zwischen deren Modellen.
 Das macht ihn zum Werkzeug für Vergleiche: dieselbe
 Aufgabe mit verschiedenen Modellen.
 
-**Kosten:** OpenCode selbst ist kostenlos. Du
-bezahlst den Anbieter, dessen Modell du benutzt — über
-einen der Zugänge, die du auf den anderen Seiten
-einrichtest. Der einfachste Einstieg ist
+**Kosten:** OpenCode selbst ist kostenlos. Sie
+bezahlen den Anbieter, dessen Modell Sie benutzen —
+über einen der Zugänge, die Sie auf den anderen Seiten
+einrichten. Der einfachste Einstieg ist
 [OpenRouter](openrouter.md): ein Schlüssel, viele
 Modelle, einige davon kostenlos.
 
 ## Beim Anbieter
 
-Du brauchst keinen eigenen OpenCode-Account, sondern
+Sie brauchen keinen eigenen OpenCode-Account, sondern
 mindestens einen dieser Zugänge:
 
-| Anbieter in OpenCode | Was du brauchst | Seite |
+| Anbieter in OpenCode | Was Sie brauchen | Seite |
 |---|---|---|
 | OpenRouter | API-Schlüssel | [OpenRouter](openrouter.md) |
 | OpenAI | ChatGPT Plus oder Pro, oder API-Schlüssel | [OpenAI](openai.md) |
@@ -40,7 +40,7 @@ Was die Anbieter erlauben (Stand 2026-10-05):
   ChatGPT-Kontingent in Partnerprogrammen zu nutzen
   („Sign in with ChatGPT"); OpenCode ist Partner. Das
   gilt nur für Plus und Pro, nicht für den kostenlosen
-  Plan, und du kannst in ChatGPT unter Settings →
+  Plan, und Sie können in ChatGPT unter Settings →
   Usage je App ein Wochenlimit setzen (Quelle:
   <https://help.openai.com/en/articles/20001542-using-your-chatgpt-plan-in-other-apps-and-sites>).
 - **Anthropic verbietet** die Nutzung eines
@@ -48,14 +48,14 @@ Was die Anbieter erlauben (Stand 2026-10-05):
   diesen Anmeldeweg entfernt und schreibt in seiner
   Doku: „Anthropic explicitly prohibits this"
   (<https://opencode.ai/docs/providers/>). Für
-  Anthropic-Modelle in OpenCode brauchst du also einen
+  Anthropic-Modelle in OpenCode brauchen Sie also einen
   API-Schlüssel mit Guthaben aus der Claude Console —
-  oder du nimmst sie über OpenRouter.
+  oder Sie nehmen sie über OpenRouter.
 - **GitHub** schließt im kostenlosen Studierenden-Plan
   „Drittanbieter-Agenten" aus
   (<https://docs.github.com/en/copilot/get-started/plans>).
-  Ob OpenCode über deinen Copilot-Zugang Modelle
-  bekommt, probierst du am besten aus; die Copilot CLI
+  Ob OpenCode über Ihren Copilot-Zugang Modelle
+  bekommt, probieren Sie am besten aus; die Copilot CLI
   selbst funktioniert mit dem Plan auf jeden Fall.
 
 ## Im clawbook
@@ -68,7 +68,7 @@ opencode auth login
 
 OpenCode zeigt eine Liste der Anbieter; mit den
 Pfeiltasten auswählen oder den Namen tippen. Schlüssel
-gibst du in der Abfrage des Programms ein, nicht im
+geben Sie in der Abfrage des Programms ein, nicht im
 Befehl — so landen sie nicht in der Historie. Dann je
 nach Anbieter:
 
@@ -81,14 +81,14 @@ nach Anbieter:
 - **Anthropic:** „API key" wählen und den Schlüssel
   aus der Claude Console einfügen. So landet er in
   OpenCodes eigener Datei — und nicht als
-  `ANTHROPIC_API_KEY` in deiner Shell, wo er Claude
+  `ANTHROPIC_API_KEY` in Ihrer Shell, wo er Claude
   Code auf Token-Abrechnung umstellen würde (siehe
   [Anthropic](anthropic.md)).
 - **GitHub Copilot:** OpenCode zeigt einen Code und
   die Adresse `https://github.com/login/device`;
   im Browser unter Windows eingeben.
 
-Den Befehl kannst du mehrfach ausführen, für jeden
+Den Befehl können Sie mehrfach ausführen, für jeden
 Anbieter einmal. Alle Zugänge liegen in
 `~/.local/share/opencode/auth.json` — nicht
 weitergeben.
@@ -96,7 +96,7 @@ weitergeben.
 ### Starten und Modell wählen
 
 OpenCode liest und ändert Dateien in dem Ordner, in
-dem du es startest, und führt dort Befehle aus.
+dem Sie es starten, und führt dort Befehle aus.
 Deshalb immer in einen Projektordner wechseln:
 
 ```bash
@@ -108,15 +108,15 @@ In der Oberfläche `/models` eingeben und ein Modell
 auswählen; die Kennungen haben die Form
 `anbieter/modell`, zum Beispiel
 `openrouter/<modellname>`. OpenCode merkt sich die
-Wahl. Mit `/connect` erreichst du die
+Wahl. Mit `/connect` erreichen Sie die
 Anbieter-Anmeldung auch aus der Sitzung heraus.
 Verlassen mit `/exit`.
 
-Gespräche speichert OpenCode lokal in deinem
+Gespräche speichert OpenCode lokal in Ihrem
 Home-Verzeichnis; eine feste Konfiguration
-(Standardmodell, erlaubte Modelle) kannst du bei Bedarf
-in `~/.config/opencode/opencode.json` ablegen — nötig
-ist das nicht.
+(Standardmodell, erlaubte Modelle) können Sie bei
+Bedarf in `~/.config/opencode/opencode.json` ablegen —
+nötig ist das nicht.
 
 ## Prüfen
 
@@ -145,14 +145,14 @@ Liste, ist der Zugang gültig.
   `429`** → Guthaben oder Tageslimit beim Anbieter
   erschöpft; siehe [OpenRouter](openrouter.md). Anderes
   Modell wählen.
-- **Du findest keine Anmeldung mit dem Claude-Abo** →
+- **Sie finden keine Anmeldung mit dem Claude-Abo** →
   Gibt es nicht mehr, siehe oben. API-Schlüssel oder
   OpenRouter nehmen; für das Abo ist Claude Code da.
 - **Copilot-Modelle fehlen oder lehnen ab** → Der
   Studierenden-Plan erlaubt eventuell keine
-  Drittanbieter-Agenten (siehe oben). Nimm für OpenCode
-  einen anderen Anbieter; Copilot nutzt du über die
-  Copilot CLI.
+  Drittanbieter-Agenten (siehe oben). Nehmen Sie für
+  OpenCode einen anderen Anbieter; Copilot nutzen Sie
+  über die Copilot CLI.
 - **Anbieter entfernen** → `opencode auth logout`
   und den Anbieter wählen.
 - **Modellliste veraltet** → `opencode models --refresh`

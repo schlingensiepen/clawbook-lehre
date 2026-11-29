@@ -4,15 +4,15 @@ Stand: 2026-10-05
 
 > Die Anbieter ändern ihre Seiten, Menüs und Angebote
 > laufend. Sieht etwas anders aus als hier beschrieben,
-> such dir den aktuellen Weg auf der Seite des Anbieters
-> selbst.
+> suchen Sie den aktuellen Weg bitte selbst auf der
+> Seite des Anbieters.
 
 **Claude Code** (`claude`) ist der Coding-Agent von
-Anthropic im Terminal: Er liest dein Projekt, ändert
+Anthropic im Terminal: Er liest Ihr Projekt, ändert
 Dateien, führt Befehle aus und spricht über MCP mit
 weiteren Diensten (Stitch, Wiki.js, Playwright). Im
 Kurs ist er das Hauptwerkzeug; der WorkspaceManager
-`wsm` startet ihn in deinen Projekten.
+`wsm` startet ihn in Ihren Projekten.
 
 **Kosten:** Claude Code ist kostenpflichtig. Es braucht
 ein Claude-Abo (Pro oder Max) oder ein Konto auf der
@@ -24,10 +24,10 @@ Jahreszahlung), Max ab 100 US-Dollar im Monat.
 Einen Rabatt für einzelne Studierende gibt es nach
 unserer Recherche nicht; „Claude for Education" ist
 ein Vertrag mit der ganzen Hochschule
-(<https://claude.com/solutions/education>). Frag im
-Kurs, ob deine Hochschule teilnimmt und ob Claude Code
-für den Kurs verpflichtend ist — zum Kennenlernen von
-Agenten reichen auch die kostenlosen Wege in der
+(<https://claude.com/solutions/education>). Fragen Sie
+im Kurs, ob Ihre Hochschule teilnimmt und ob Claude
+Code für den Kurs verpflichtend ist — zum Kennenlernen
+von Agenten reichen auch die kostenlosen Wege in der
 [Übersicht](README.md).
 
 Zwei Wege zum Zugang:
@@ -35,13 +35,13 @@ Zwei Wege zum Zugang:
 - **Abo:** fester Monatsbetrag, Nutzung bis zu einem
   Kontingent, das sich alle paar Stunden erneuert. Der
   einfachere Weg; die Kosten sind planbar.
-- **Guthaben nach Verbrauch (Claude Console):** Du
-  lädst Guthaben auf und zahlst pro verarbeitetem Token
+- **Guthaben nach Verbrauch (Claude Console):** Sie
+  laden Guthaben auf und zahlen pro verarbeitetem Token
   (Textbaustein). Bei intensiver Agenten-Nutzung ist
-  das schnell teurer als das Abo, und du musst den
-  Verbrauch im Blick behalten. Sinnvoll, wenn du nur
-  gelegentlich arbeitest oder denselben Zugang auch
-  in anderen Werkzeugen brauchst.
+  das schnell teurer als das Abo, und Sie müssen den
+  Verbrauch im Blick behalten. Sinnvoll, wenn Sie nur
+  gelegentlich arbeiten oder denselben Zugang auch
+  in anderen Werkzeugen brauchen.
 
 ## Beim Anbieter
 
@@ -51,13 +51,13 @@ Zwei Wege zum Zugang:
    (E-Mail oder Google-Konto).
 2. Unter <https://claude.com/pricing> den Plan
    **Pro** wählen und das Abo abschließen. Pro reicht
-   für Kursarbeit; Max lohnt erst, wenn du täglich
-   stundenlang Agenten laufen lässt.
+   für Kursarbeit; Max lohnt erst, wenn Sie täglich
+   stundenlang Agenten laufen lassen.
 3. **Das Abo verlängert sich monatlich automatisch.**
-   Kündigen kannst du jederzeit unter
-   <https://claude.ai> → Settings → Billing; trag dir
-   das Datum in den Kalender ein, zum Beispiel das
-   Semesterende.
+   Kündigen können Sie jederzeit unter
+   <https://claude.ai> → Settings → Billing; tragen
+   Sie sich das Datum in den Kalender ein, zum
+   Beispiel das Semesterende.
 
 ### Weg 2: Claude Console
 
@@ -67,12 +67,12 @@ Zwei Wege zum Zugang:
    10 US-Dollar. Dort **automatisches Nachladen
    („auto-reload") ausschalten** und ein
    monatliches Ausgabenlimit setzen — dann ist der
-   höchste mögliche Schaden das, was du eingezahlt
-   hast.
-3. Einen API-Schlüssel brauchst du für Claude Code
-   **nicht**: Es meldet sich mit deinem Console-Konto
-   im Browser an. Erzeuge einen Schlüssel nur, wenn ein
-   anderes Werkzeug ihn braucht (zum Beispiel
+   höchste mögliche Schaden das, was Sie eingezahlt
+   haben.
+3. Einen API-Schlüssel brauchen Sie für Claude Code
+   **nicht**: Es meldet sich mit Ihrem Console-Konto
+   im Browser an. Erzeugen Sie einen Schlüssel nur,
+   wenn ein anderes Werkzeug ihn braucht (zum Beispiel
    [OpenCode](opencode.md)) — unter „API Keys", mit
    Namen (etwa `opencode`) und, wenn angeboten, mit
    Ablaufdatum; sofort kopieren, er wird nur einmal
@@ -80,10 +80,10 @@ Zwei Wege zum Zugang:
 
 ## Im clawbook
 
-Claude Code arbeitet im Ordner, in dem du es startest:
+Claude Code arbeitet im Ordner, in dem Sie es starten:
 Es liest dort Dateien, ändert sie und führt Befehle
-aus. Starte es deshalb in einem Projektordner — für
-den ersten Test im Beispielprojekt:
+aus. Starten Sie es deshalb in einem Projektordner —
+für den ersten Test im Beispielprojekt:
 
 ```bash
 cd ~/source/samples/primer
@@ -99,19 +99,19 @@ Farbschema und dann nach der Anmeldung:
   „Create an API key".
 
 Claude Code versucht, einen Browser zu öffnen. Im
-Container geht das nicht; drücke `c`, um die
+Container geht das nicht; drücken Sie `c`, um die
 Anmelde-Adresse in die Zwischenablage zu kopieren,
-oder kopiere den angezeigten Link (siehe
+oder kopieren Sie den angezeigten Link (siehe
 [Übersicht](README.md), „So klappt die Anmeldung im
-Browser"). Öffne ihn im Browser unter Windows, melde
-dich an und erlaube den Zugriff. Der Browser zeigt
-dann einen Code; den fügst du im Terminal bei „Paste
-code here if prompted" ein. Claude Code meldet „Login
-successful".
+Browser"). Öffnen Sie ihn im Browser unter Windows,
+melden Sie sich an und erlauben Sie den Zugriff. Der
+Browser zeigt dann einen Code; den fügen Sie im
+Terminal bei „Paste code here if prompted" ein. Claude
+Code meldet „Login successful".
 
-Danach fragt es, ob du dem Ordner vertraust („Trust
+Danach fragt es, ob Sie dem Ordner vertrauen („Trust
 this folder?"). Das heißt: Darf der Agent hier
-Dateien lesen und ändern? Für deinen eigenen
+Dateien lesen und ändern? Für Ihren eigenen
 Projektordner: ja. Verlassen mit `/exit`.
 
 Der Zugang liegt danach in
@@ -123,13 +123,13 @@ Nichts davon weitergeben.
 prüft beim Start, ob diese Umgebungsvariable gesetzt
 ist. Wenn ja, bietet es an, den Schlüssel zu benutzen
 — und rechnet dann **pro Token über das Guthaben**
-ab, auch wenn du ein Abo hast (Quelle:
+ab, auch wenn Sie ein Abo haben (Quelle:
 <https://code.claude.com/docs/en/authentication>,
-Abschnitt „Authentication precedence"). Setze die
+Abschnitt „Authentication precedence"). Setzen Sie die
 Variable deshalb nicht in `~/.bashrc`. Wenn ein
 anderes Werkzeug einen Anthropic-Schlüssel braucht,
-trage ihn in dessen eigener Konfiguration ein (zum
-Beispiel [OpenCode](opencode.md)).
+tragen Sie ihn in dessen eigener Konfiguration ein
+(zum Beispiel [OpenCode](opencode.md)).
 
 ## Prüfen
 
@@ -140,10 +140,10 @@ In einer laufenden Claude-Code-Sitzung:
 ```
 
 zeigt die Anmeldemethode („Login method"), die
-E-Mail-Adresse und den Plan. Bei Weg 1 steht dort dein
+E-Mail-Adresse und den Plan. Bei Weg 1 steht dort Ihr
 Claude-Konto; bei Weg 2 der Console-Zugang. Steht dort
-ein API-Schlüssel, obwohl du ein Abo hast, lies den
-Abschnitt oben.
+ein API-Schlüssel, obwohl Sie ein Abo haben, lesen Sie
+den Abschnitt oben.
 
 Außerhalb der Sitzung:
 
@@ -165,15 +165,15 @@ ohne eine Sitzung zu starten.
   nur einen Code statt „Login successful"** → Das ist
   im Container der Normalfall: Code kopieren und im
   Terminal einfügen.
-- **Claude Code rechnet über Guthaben ab, obwohl du
-  ein Abo hast** → Irgendwo ist `ANTHROPIC_API_KEY`
+- **Claude Code rechnet über Guthaben ab, obwohl Sie
+  ein Abo haben** → Irgendwo ist `ANTHROPIC_API_KEY`
   gesetzt. Prüfen mit `env | grep ANTHROPIC`; den
   Eintrag aus `~/.bashrc` oder `~/.profile`
   entfernen, neu verbinden (`exit`, dann wieder
   `ssh clawbook`) und in Claude Code `/status`
   prüfen.
 - **„Claude Code requires a Pro, Max, Team, Enterprise,
-  or Console account"** → Du hast dich mit dem
+  or Console account"** → Sie haben sich mit dem
   kostenlosen Claude-Plan angemeldet. Abo abschließen
   oder Weg 2 wählen, dann `/logout` und `/login`.
 - **Mit falschem Konto angemeldet** → `/logout` in der
@@ -181,8 +181,8 @@ ohne eine Sitzung zu starten.
   beginnt von vorn.
 - **Ein neues Home-Volume, und alles ist weg** → Die
   Zugänge liegen im Home-Verzeichnis. Mit einem neuen
-  Volume fängst du bei der Anmeldung von vorn an; wie
-  du dein Home vorher sicherst und mitnimmst, steht in
+  Volume fangen Sie bei der Anmeldung von vorn an; wie
+  Sie Ihr Home vorher sichern und mitnehmen, steht in
   [Pflege](../pflege.md), Abschnitte 5 und 6.
 
 ## Wenn etwas nicht geht

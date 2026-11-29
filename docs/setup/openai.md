@@ -4,31 +4,32 @@ Stand: 2026-10-12
 
 > Die Anbieter ändern ihre Seiten, Menüs und Angebote
 > laufend. Sieht etwas anders aus als hier beschrieben,
-> such dir den aktuellen Weg auf der Seite des Anbieters
-> selbst.
+> suchen Sie den aktuellen Weg bitte selbst auf der
+> Seite des Anbieters.
 
 **Codex** (`codex`) ist der Coding-Agent von OpenAI im
 Terminal. Er arbeitet wie Claude Code im Ordner, in
-dem du ihn startest, mit den Modellen von OpenAI. Im
-Kurs ist er die zweite Meinung: ein anderes Modell, das
-Code prüft oder eine Aufgabe parallel bearbeitet. Du
-brauchst ihn nicht zwingend, aber er ist leicht
+dem Sie ihn starten, mit den Modellen von OpenAI. Er
+eignet sich als zweite Meinung: ein anderes Modell, das
+Code prüft oder eine Aufgabe parallel bearbeitet. Sie
+brauchen ihn nicht zwingend, aber er ist leicht
 eingerichtet und mit dem kostenlosen ChatGPT-Plan
 nutzbar.
 
-**Kosten:** Codex läuft über dein **ChatGPT-Konto**.
+**Kosten:** Codex läuft über Ihr **ChatGPT-Konto**.
 Laut OpenAI enthalten alle ChatGPT-Pläne ein
 Codex-Kontingent, auch der kostenlose Plan in kleinem
 Umfang; mehr gibt es mit Go (8 US-Dollar im Monat),
 Plus (20 US-Dollar) und Pro (ab 100 US-Dollar)
 (Quelle: <https://learn.chatgpt.com/docs/pricing>,
-Stand 2026-10-05). Alternativ zahlst du mit einem
+Stand 2026-10-05). Alternativ zahlen Sie mit einem
 API-Schlüssel pro Token. Ein dauerhaftes
 Studierenden-Angebot für Deutschland konnten wir zum
 Stand nicht belegen; OpenAI hat in der Vergangenheit
 zeitlich begrenzte Aktionen für Studierende angeboten
-— prüfe <https://openai.com/chatgpt/pricing/> und
-frag im Kurs, ob deine Hochschule ChatGPT Edu hat.
+— prüfen Sie <https://openai.com/chatgpt/pricing/> und
+fragen Sie im Kurs, ob Ihre Hochschule ChatGPT Edu
+hat.
 
 ## Beim Anbieter
 
@@ -53,31 +54,31 @@ frag im Kurs, ob deine Hochschule ChatGPT Edu hat.
    sofort kopieren — er wird nur einmal angezeigt.
 
 Abgerechnet wird dann pro Token zu den API-Preisen,
-unabhängig von deinem ChatGPT-Plan.
+unabhängig von Ihrem ChatGPT-Plan.
 
 ## Im clawbook
 
 ### Weg 1: mit dem ChatGPT-Konto anmelden
 
-Weil im Container kein Browser läuft, nutzt du die
+Weil im Container kein Browser läuft, nutzen Sie die
 Anmeldung per Gerätecode:
 
 ```bash
 codex login --device-auth
 ```
 
-Codex zeigt einen Link und einen Code. Öffne den Link
-im Browser unter Windows, melde dich bei ChatGPT an
-und gib den Code ein (siehe [Übersicht](README.md),
-„So klappt die Anmeldung im Browser"). Codex meldet im
-Terminal, dass die Anmeldung geklappt hat. Der Zugang
-liegt danach in `~/.codex/auth.json` — behandle die
-Datei wie ein Passwort; Codex erneuert die Anmeldung
-von selbst.
+Codex zeigt einen Link und einen Code. Öffnen Sie den
+Link im Browser unter Windows, melden Sie sich bei
+ChatGPT an und geben Sie den Code ein (siehe
+[Übersicht](README.md), „So klappt die Anmeldung im
+Browser"). Codex meldet im Terminal, dass die
+Anmeldung geklappt hat. Der Zugang liegt danach in
+`~/.codex/auth.json` — behandeln Sie die Datei wie ein
+Passwort; Codex erneuert die Anmeldung von selbst.
 
 ### Weg 2: mit API-Schlüssel anmelden
 
-Den Schlüssel gibst du nicht im Befehl ein, sondern
+Den Schlüssel geben Sie nicht im Befehl ein, sondern
 unsichtbar über `read -rs` (Muster in der
 [Übersicht](README.md), Regel 2):
 
@@ -88,13 +89,13 @@ unset KEY
 ```
 
 Nach der ersten Zeile den Schlüssel einfügen und Enter
-drücken; es erscheint nichts, das ist richtig. Trage
-den Schlüssel **nicht** in `~/.bashrc` ein.
+drücken; es erscheint nichts, das ist richtig. Tragen
+Sie den Schlüssel **nicht** in `~/.bashrc` ein.
 
 ### Starten
 
 Codex liest und ändert Dateien in dem Ordner, in dem
-du es startest, und führt dort Befehle aus. Deshalb
+Sie es starten, und führt dort Befehle aus. Deshalb
 immer in einen Projektordner wechseln:
 
 ```bash
@@ -103,8 +104,8 @@ codex                              # interaktiv
 codex "Beschreibe dieses Projekt"  # eine Aufgabe, dann Ende
 ```
 
-Beim ersten Start in einem Ordner fragt Codex, ob du
-dem Ordner vertraust — für deinen eigenen
+Beim ersten Start in einem Ordner fragt Codex, ob Sie
+dem Ordner vertrauen — für Ihren eigenen
 Projektordner: ja. Verlassen mit `/exit`.
 
 ## Prüfen
@@ -113,7 +114,7 @@ Projektordner: ja. Verlassen mit `/exit`.
 codex login status
 ```
 
-zeigt, ob und womit du angemeldet bist („Logged in
+zeigt, ob und womit Sie angemeldet sind („Logged in
 using ChatGPT" oder „using API key").
 
 ```bash
@@ -130,12 +131,12 @@ Durchgang.
   kann** → Im Container gibt es keinen Browser. Immer
   `codex login --device-auth` verwenden.
 - **„Usage limit reached"** oder ähnliche Meldung →
-  Das Kontingent deines ChatGPT-Plans ist für diesen
+  Das Kontingent Ihres ChatGPT-Plans ist für diesen
   Zeitraum verbraucht. Warten, bis es sich erneuert,
   oder den Plan erhöhen. Mit API-Schlüssel gibt es
   kein Kontingent, aber jede Anfrage kostet.
-- **Codex nutzt den API-Schlüssel, obwohl du dich mit
-  ChatGPT angemeldet hast** → Eine Umgebungsvariable
+- **Codex nutzt den API-Schlüssel, obwohl Sie sich mit
+  ChatGPT angemeldet haben** → Eine Umgebungsvariable
   `OPENAI_API_KEY` ist gesetzt. Prüfen mit
   `env | grep OPENAI`, Eintrag aus `~/.bashrc`
   entfernen, neu verbinden.

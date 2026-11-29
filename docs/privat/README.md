@@ -2,23 +2,23 @@
 
 Stand: 2026-10-12
 
-Diese Anleitungen richten sich an dich, wenn du clawbook auf
-**deinem eigenen Rechner** einrichten willst — einem Rechner,
-auf dem du Administrator bist und auf dem alles dauerhaft
-eingerichtet bleiben darf. Dann kannst du Docker oder podman
-installieren, und der Container startet von selbst mit dem
-Rechner.
+Diese Anleitungen richten sich an Sie, wenn Sie clawbook
+auf **Ihrem eigenen Rechner** einrichten wollen — einem
+Rechner, auf dem Sie Administrator sind und auf dem alles
+dauerhaft eingerichtet bleiben darf. Dann können Sie Docker
+oder podman installieren, und der Container startet von
+selbst mit dem Rechner.
 
-**Wichtig vorweg:** Die Wege auf diesen Seiten sind **nicht
-vom Kurs getestet**. Das Image ist dasselbe wie im Hauptweg
+**Wichtig vorweg:** Die Wege auf diesen Seiten sind **vom
+Projekt nicht getestet**. Das Image ist dasselbe wie im Hauptweg
 und wird dort geprüft; die Installation von Docker, podman
-und Co. auf deinem Rechner und das Zusammenspiel damit
-haben wir nicht durchgespielt. Rechne damit, dass du an
-der einen oder anderen Stelle selbst nachlesen musst. Wenn
-du einen Weg erfolgreich gegangen bist oder an einer
-Stelle hängst, sag es der Betreuung deiner
-Lehrveranstaltung — das hilft allen. Nutzt du clawbook
-außerhalb einer Lehrveranstaltung, öffne ein Issue im
+und Co. auf Ihrem Rechner und das Zusammenspiel damit
+haben wir nicht durchgespielt. Rechnen Sie damit, dass Sie
+an der einen oder anderen Stelle selbst nachlesen müssen.
+Wenn Sie einen Weg erfolgreich gegangen sind oder an einer
+Stelle hängen, sagen Sie es der Betreuung Ihrer
+Lehrveranstaltung — das hilft allen. Nutzen Sie clawbook
+außerhalb einer Lehrveranstaltung, öffnen Sie ein Issue im
 GitHub-Repository des Projekts
 (`schlingensiepen/clawbook-lehre`).
 
@@ -28,19 +28,19 @@ Der **Hauptweg** ist die [Installation](../installation.md)
 unter Windows mit WSLC: ein Befehl, ein Menü, keine
 Administrator-Rechte, nichts wird dauerhaft im System
 installiert. Er ist für Hochschul-Rechner gedacht, geht
-aber genauso auf deinem eigenen Windows-Rechner. Wenn du
-unsicher bist, nimm ihn — er ist getestet.
+aber genauso auf Ihrem eigenen Windows-Rechner. Wenn Sie
+unsicher sind, nehmen Sie ihn — er ist getestet.
 
 Dieser Weg lohnt sich, wenn mindestens eins zutrifft:
 
-- Dein Rechner läuft unter **macOS oder Linux**. Dort gibt
+- Ihr Rechner läuft unter **macOS oder Linux**. Dort gibt
   es WSLC nicht.
-- Du willst, dass der Container **von selbst wieder läuft**,
-  wenn du den Rechner neu startest oder dich neu anmeldest.
-  Im Hauptweg musst du ihn nach jedem Neustart von Windows
-  mit dem Befehl neu starten.
-- Du hast **Administrator-Rechte** und willst Docker oder
-  podman ohnehin auf dem Rechner haben.
+- Sie wollen, dass der Container **von selbst wieder
+  läuft**, wenn Sie den Rechner neu starten oder sich neu
+  anmelden. Im Hauptweg müssen Sie ihn nach jedem Neustart
+  von Windows mit dem Befehl neu starten.
+- Sie haben **Administrator-Rechte** und wollen Docker
+  oder podman ohnehin auf dem Rechner haben.
 
 ## Was anders ist als im Hauptweg
 
@@ -58,7 +58,7 @@ die Werkzeuge, der Befehl `clawbook`, das Home-Volume
 `clawbook-home`, SSH auf Port 2222, der Bildschirm auf
 Port 3390. Die Anleitungen zum [Setup](../setup/README.md)
 der Accounts und Werkzeuge gelten unverändert. Auch eine
-Sicherung (`home-<datum>.tar`) aus dem Hauptweg kannst du
+Sicherung (`home-<datum>.tar`) aus dem Hauptweg können Sie
 hier importieren und umgekehrt.
 
 ## Was das Image braucht
@@ -71,13 +71,13 @@ dasselbe:
   Apple-Silicon-Macs läuft es nur übersetzt, siehe
   [macOS](macos.md).
 - **Home-Volume** `clawbook-home`, eingehängt als
-  `/home/student`. Darin liegen deine Anmeldungen, dein
-  SSH-Schlüssel und deine Projekte unter `~/source`. Ein
+  `/home/student`. Darin liegen Ihre Anmeldungen, Ihr
+  SSH-Schlüssel und Ihre Projekte unter `~/source`. Ein
   Volume ist ein Speicherbereich, den Docker oder podman
   verwaltet; er überlebt das Entfernen des Containers und
   damit jede Aktualisierung des Images.
 - **Ports**, nur auf `127.0.0.1` veröffentlicht, also nur
-  von deinem Rechner aus erreichbar: `2222` → SSH (22),
+  von Ihrem Rechner aus erreichbar: `2222` → SSH (22),
   `3390` → Bildschirm per Remote-Desktop (3389, ohne
   Passwort — deshalb niemals auf anderen Adressen
   veröffentlichen, und auf einem Rechner mit mehreren
@@ -88,25 +88,25 @@ dasselbe:
   auch Anmeldungen und Schlüssel. Unter Windows ist sie
   nicht nutzbar: Der Explorer öffnet Freigaben nur über
   Port 445, und den belegt Windows selbst.
-- **Das Volume ist nicht im Image hinterlegt.** Vergisst
-  du beim Anlegen `-v clawbook-home:/home/student`, liegt
-  dein Home im Container und ist beim nächsten Entfernen
-  weg. Die Seiten zeigen vor jedem Entfernen, wie du das
-  prüfst — und sichern geht immer vorher.
-- Unter Linux kannst du zusätzlich deinen Projektordner
-  `~/source` einhängen — **nur diesen**, nie dein ganzes
+- **Das Volume ist nicht im Image hinterlegt.** Vergessen
+  Sie beim Anlegen `-v clawbook-home:/home/student`, liegt
+  Ihr Home im Container und ist beim nächsten Entfernen
+  weg. Die Seiten zeigen vor jedem Entfernen, wie Sie das
+  prüfen — und sichern geht immer vorher.
+- Unter Linux können Sie zusätzlich Ihren Projektordner
+  `~/source` einhängen — **nur diesen**, nie Ihr ganzes
   Home: Im Container laufen Agenten mit vollen
   Schreibrechten und passwortlosem `sudo`.
-- **Platz:** Das Image ist mehrere Gigabyte groß; rechne
-  mit mindestens 20 GB frei, mehr mit deinen Projekten.
+- **Platz:** Das Image ist mehrere Gigabyte groß; rechnen
+  Sie mit mindestens 20 GB frei, mehr mit Ihren Projekten.
 
 Beim ersten Start erzeugt der Container einen SSH-Schlüssel
 für `student` und zeigt die Verbindungsdaten **und den
-privaten Schlüssel** im Log an. Den Schlüssel holst du auf
-deinen Rechner und trägst ihn in deine SSH-Konfiguration
+privaten Schlüssel** im Log an. Den Schlüssel holen Sie auf
+Ihren Rechner und tragen ihn in Ihre SSH-Konfiguration
 ein; danach geht `ssh clawbook` und VS Code „Remote - SSH"
 genau wie im Hauptweg. Das steht Schritt für Schritt auf
-der Seite deines Betriebssystems.
+der Seite Ihres Betriebssystems.
 
 ## Betriebssystem wählen
 
@@ -118,7 +118,7 @@ der Seite deines Betriebssystems.
   Image übersetzt und deutlich langsamer; die Seite sagt
   ehrlich, was das heißt.
 - **[Linux](linux.md)** — Docker oder podman direkt, ohne
-  virtuelle Maschine; Projekte als Ordner deines Rechners;
+  virtuelle Maschine; Projekte als Ordner Ihres Rechners;
   Autostart per Neustart-Richtlinie bzw. systemd.
 
 ## Begriffe, die auf allen Seiten vorkommen
@@ -127,16 +127,16 @@ der Seite deines Betriebssystems.
   allen Werkzeugen; wird heruntergeladen, nicht verändert.
 - **Container** — das laufende Exemplar des Images. Er
   lässt sich jederzeit entfernen und aus dem Image neu
-  anlegen; deine Daten sind im Volume, nicht im Container.
+  anlegen; Ihre Daten sind im Volume, nicht im Container.
 - **Volume** — ein von Docker/podman verwalteter
-  Speicherbereich, hier dein Home.
+  Speicherbereich, hier Ihr Home.
 - **Port veröffentlichen** (`-p`) — einen Dienst im
-  Container unter einer Adresse und Portnummer deines
+  Container unter einer Adresse und Portnummer Ihres
   Rechners erreichbar machen, zum Beispiel
   `127.0.0.1:2222` für SSH.
 - **Neustart-Richtlinie** (`--restart`) — Docker/podman
   startet den Container nach einem Neustart des Rechners
-  bzw. des Dienstes wieder, ohne dein Zutun.
+  bzw. des Dienstes wieder, ohne Ihr Zutun.
 - **Docker und podman** — zwei Programme, die Container
   ausführen. Die Befehle sind weitgehend gleich (`docker
   run` ↔ `podman run`). Docker braucht einen Dienst mit
@@ -144,17 +144,17 @@ der Seite deines Betriebssystems.
   die Seiten nennen jeweils beide Befehle, Docker ist der
   einfachere und besser beschriebene Weg.
 - **rootless** — podman-Betriebsart, in der alles unter
-  deinem normalen Benutzer läuft, ohne Dienst mit
+  Ihrem normalen Benutzer läuft, ohne Dienst mit
   Systemrechten. „root" im Container ist dann nur im
-  Container root; auf dem Rechner bleibt es dein Benutzer.
+  Container root; auf dem Rechner bleibt es Ihr Benutzer.
 - **Quadlet** — podmans Verbindung zu systemd (dem
   Dienst-Verwalter von Linux): eine kleine Datei
   beschreibt den Container, systemd startet ihn beim
   Hochfahren und startet ihn neu, wenn er abstürzt.
-- **Linger** — eine systemd-Einstellung, mit der deine
+- **Linger** — eine systemd-Einstellung, mit der Ihre
   Benutzer-Dienste (und damit der Container) schon beim
   Hochfahren starten und nach dem Abmelden weiterlaufen,
-  nicht erst ab deiner Anmeldung.
+  nicht erst ab Ihrer Anmeldung.
 - **SELinux** — ein Sicherheitssystem, das Fedora und
   verwandte Distributionen benutzen. Es verbietet
   Containern den Zugriff auf Ordner des Rechners, bis man

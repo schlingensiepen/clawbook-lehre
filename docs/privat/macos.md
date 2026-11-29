@@ -2,22 +2,22 @@
 
 Stand: 2026-10-12
 
-**Nicht vom Kurs getestet.** Das Image ist für Windows mit
+**Vom Projekt nicht getestet.** Das Image ist für Windows mit
 WSLC gebaut und wird dort geprüft. Auf dem Mac läuft es in
 einer kleinen Linux-Maschine, die Docker Desktop, OrbStack
-oder podman für dich anlegen. Wann sich dieser Weg lohnt,
+oder podman für Sie anlegen. Wann sich dieser Weg lohnt,
 steht in der [Übersicht](README.md).
 
-Wo du welchen Befehl eingibst: Befehle in `bash`-Blöcken
-laufen **im Terminal deines Macs**, solange nichts anderes
-dabeisteht. Nach `ssh clawbook` bist du **im Container**;
-das erkennst du an der Eingabeaufforderung `student@…:~$`.
-Mit `exit` bist du wieder auf dem Mac.
+Wo Sie welchen Befehl eingeben: Befehle in `bash`-Blöcken
+laufen **im Terminal Ihres Macs**, solange nichts anderes
+dabeisteht. Nach `ssh clawbook` sind Sie **im Container**;
+das erkennen Sie an der Eingabeaufforderung `student@…:~$`.
+Mit `exit` sind Sie wieder auf dem Mac.
 
 ## 0. Zuerst lesen: Apple Silicon oder Intel?
 
 Das Image gibt es **nur für `linux/amd64`**, also für
-Intel/AMD-Prozessoren. Welcher Mac du hast, steht unter
+Intel/AMD-Prozessoren. Welchen Mac Sie haben, steht unter
 Apple-Menü → „Über diesen Mac": „Chip Apple M…" ist
 **Apple Silicon**, „Prozessor Intel …" ist **Intel**.
 
@@ -36,7 +36,7 @@ Apple-Menü → „Über diesen Mac": „Chip Apple M…" ist
     laufen.** Rosetta übersetzt nicht alles; Fehler wie
     „exec format error" oder abstürzende Prozesse sind
     möglich. Wir haben das **nicht getestet**.
-  - **Rosetta einschalten ist Pflicht**, sonst nimmt dein
+  - **Rosetta einschalten ist Pflicht**, sonst nimmt Ihr
     Werkzeug QEMU. Wie, steht beim jeweiligen Werkzeug.
   - Einmalig Rosetta installieren, falls noch nicht da:
 
@@ -44,27 +44,27 @@ Apple-Menü → „Über diesen Mac": „Chip Apple M…" ist
     softwareupdate --install-rosetta --agree-to-license
     ```
 
-Wenn du einen Apple-Silicon-Mac hast und einen
+Wenn Sie einen Apple-Silicon-Mac haben und einen
 Windows-Rechner oder einen Linux-Rechner in Reichweite,
 ist der oft die bessere Wahl. Ein Image für `arm64` gibt
 es derzeit nicht.
 
 ## 1. Werkzeug wählen
 
-| Werkzeug | Kosten (Stand Oktober 2026, prüfe selbst) | Rosetta für `amd64` | Bemerkung |
+| Werkzeug | Kosten (Stand Oktober 2026, prüfen Sie selbst) | Rosetta für `amd64` | Bemerkung |
 |---|---|---|---|
 | **Docker Desktop** | kostenlos für „personal use, education" (Docker-Bedingungen akzeptieren) | ja, Einstellung setzen | am weitesten verbreitet, viele Anleitungen im Netz |
 | **OrbStack** | kostenlos für „personal, non-commercial use" | ja, automatisch | leichtgewichtig, schnell, nur für Mac |
 | **podman** | frei (Apache-Lizenz), kein Konto | ja, beim Anlegen der Maschine einschalten | Befehle wie Docker mit `podman` statt `docker`; am wenigsten erprobt |
 
-Alle drei stellen dir den Befehl `docker` bzw. `podman` im
-Terminal bereit. Die Abschnitte 3 bis 9 sind für alle
+Alle drei stellen Ihnen den Befehl `docker` bzw. `podman`
+im Terminal bereit. Die Abschnitte 3 bis 9 sind für alle
 gleich; nur die Installation (Abschnitt 2) unterscheidet
-sich. Du brauchst mindestens 20 GB freien Platz und
+sich. Sie brauchen mindestens 20 GB freien Platz und
 macOS in einer aktuellen Version (Docker Desktop
 unterstützt laut Docker „the current and two previous
 major macOS releases"). Lizenzbedingungen ändern sich;
-prüfe sie vor der Installation auf der Seite des
+prüfen Sie sie vor der Installation auf der Seite des
 Anbieters.
 
 ## 2. Installation
@@ -73,14 +73,14 @@ Anbieters.
 
 1. Laden von
    <https://docs.docker.com/desktop/setup/install/mac-install/>
-   — die Fassung **für deinen Chip** (Apple Silicon oder
+   — die Fassung **für Ihren Chip** (Apple Silicon oder
    Intel). `.dmg` öffnen, Docker in „Programme" ziehen,
    starten, Nutzungsbedingungen akzeptieren; ein Konto
-   brauchst du nicht.
+   brauchen Sie nicht.
 2. **Settings → General:**
    - **„Start Docker Desktop when you sign in to your
      computer"** einschalten — sonst läuft der Container
-     nach einem Neustart erst, wenn du Docker öffnest.
+     nach einem Neustart erst, wenn Sie Docker öffnen.
    - Nur Apple Silicon: bei **„Choose Virtual Machine
      Manager (VMM)"** das **Apple Virtualization
      framework** wählen. Dockers eigener „Docker VMM"
@@ -99,7 +99,7 @@ Anbieters.
 
 1. Laden von <https://orbstack.dev> und in „Programme"
    ziehen, oder im Terminal `brew install orbstack`
-   (falls du Homebrew nutzt). Starten; der Befehl `docker`
+   (falls Sie Homebrew nutzen). Starten; der Befehl `docker`
    wird mitinstalliert und auf OrbStack eingestellt.
 2. Auf Apple Silicon nutzt OrbStack laut Dokumentation
    Rosetta für `amd64`-Images von selbst; es gibt nichts
@@ -138,13 +138,13 @@ Anbieters.
 
    Podman Desktop startet die Maschine mit „Start on
    login" und „Autostart engine on launch" in seinen
-   Einstellungen selbst; den Container startest du
-   trotzdem mit `podman start clawbook`. Lass bei podman
-   die Zeile `--restart unless-stopped` im Befehl unten
-   weg; sie greift in der Maschine nicht zuverlässig.
+   Einstellungen selbst; den Container starten Sie
+   trotzdem mit `podman start clawbook`. Lassen Sie bei
+   podman die Zeile `--restart unless-stopped` im Befehl
+   unten weg; sie greift in der Maschine nicht zuverlässig.
 
 In allen Befehlen unten steht `docker`; mit podman
-ersetzt du es durch `podman`.
+ersetzen Sie es durch `podman`.
 
 ## 3. Container anlegen und starten
 
@@ -165,8 +165,8 @@ Was die Teile bedeuten:
 - `docker volume create clawbook-home` — legt das
   Home-Volume an; `-v clawbook-home:/home/student` hängt
   es als Home ein. **Diese Zeile ist die wichtigste:** Das
-  Image bringt kein eigenes Volume mit. Vergisst du sie,
-  liegt dein Home im Container selbst und ist beim
+  Image bringt kein eigenes Volume mit. Vergessen Sie sie,
+  liegt Ihr Home im Container selbst und ist beim
   nächsten `docker rm` weg.
 - `-d` — der Container läuft im Hintergrund.
 - `--platform linux/amd64` — sagt ausdrücklich, dass das
@@ -174,16 +174,17 @@ Was die Teile bedeuten:
   Warnungen, auf Intel ändert es nichts.
 - `--restart unless-stopped` — die **Neustart-Richtlinie**:
   Der Container startet wieder, sobald Docker startet,
-  außer du hast ihn selbst mit `docker stop` angehalten.
+  außer Sie haben ihn selbst mit `docker stop` angehalten.
   Bei podman weglassen (Abschnitt 2).
 - `-p 127.0.0.1:2222:22` — SSH unter `localhost:2222`;
   `-p 127.0.0.1:3390:3389` — der Bildschirm unter
   `localhost:3390`; `-p 127.0.0.1:4445:445` — die
   Dateifreigabe (Samba) unter `localhost:4445`. Alle nur
-  von deinem Mac aus erreichbar. Die Freigabe ist
+  von Ihrem Mac aus erreichbar. Die Freigabe ist
   optional und zeigt das **ganze Home** von `student`,
-  auch Anmeldungen und Schlüssel; lass die Zeile weg und
-  gib `-e CLAWBOOK_SAMBA=0` mit, wenn du sie nicht willst.
+  auch Anmeldungen und Schlüssel; lassen Sie die Zeile weg
+  und geben Sie `-e CLAWBOOK_SAMBA=0` mit, wenn Sie sie
+  nicht wollen.
 
 Beim ersten Mal lädt Docker das Image (mehrere Gigabyte).
 Der erste Start („Kaltstart") dauert danach bis zu drei
@@ -195,7 +196,7 @@ docker ps
 docker logs clawbook
 ```
 
-**Warte, bis `docker logs clawbook` den Kasten mit den
+**Warten Sie, bis `docker logs clawbook` den Kasten mit den
 Verbindungsdaten zeigt** — vorher gibt es den SSH-Schlüssel
 noch nicht. Der Kasten nennt den **privaten SSH-Schlüssel**
 und das **Passwort der Dateifreigabe**. Er ist für den
@@ -207,7 +208,7 @@ Bildschirm und SSH wie unten, Samba unter
 
 Ob alles läuft: Bei Docker steht in `docker ps` nach dem
 Kaltstart `(healthy)` — das Image prüft selbst, ob seine
-Dienste antworten. Bei podman prüfst du mit
+Dienste antworten. Bei podman prüfen Sie mit
 `podman healthcheck run clawbook` (Rückgabewert 0 =
 gesund) oder einfach mit `ssh clawbook` im nächsten
 Abschnitt.
@@ -235,11 +236,11 @@ Host clawbook
 ```
 
 Prüfen mit `ssh clawbook` — beim ersten Mal „Permanently
-added …". **Ab hier bist du im Container**, als `student`;
+added …". **Ab hier sind Sie im Container**, als `student`;
 die Eingabeaufforderung zeigt `student@…:~$`.
 Vorher fragt der Container beim ersten Mal nach der
 GitHub-Anmeldung (siehe [GitHub](../setup/github.md));
-danach öffnet sich das clawbook-Menü. Mit `0` kommst du
+danach öffnet sich das clawbook-Menü. Mit `0` kommen Sie
 in die Eingabezeile, mit `clawbook` jederzeit zurück ins
 Menü. Dort:
 
@@ -248,7 +249,7 @@ clawbook check
 ```
 
 zeigt, ob alle Werkzeuge da sind (der ältere Befehl
-`clawbook-check` tut dasselbe). `exit` bringt dich
+`clawbook-check` tut dasselbe). `exit` bringt Sie
 zurück auf den Mac.
 
 ## 5. VS Code und Bildschirm
@@ -256,25 +257,25 @@ zurück auf den Mac.
 - **VS Code:** wie in der [Installation](../installation.md),
   Abschnitt 5 — Erweiterung „Remote - SSH", „Connect to
   Host…" → `clawbook`, Ordner `/home/student/source`.
-- **Bildschirm:** Auf dem Mac brauchst du einen
+- **Bildschirm:** Auf dem Mac brauchen Sie einen
   Remote-Desktop-Client. Microsofts Client heißt im Mac
   App Store **„Windows App"** (früher „Microsoft Remote
   Desktop"). Dort einen PC hinzufügen mit Adresse
   `127.0.0.1:3390`, verbinden, die Zertifikatswarnung
   bestätigen; ein Passwort gibt es nicht. Oben in der
-  Leiste findest du Chromium und ein Terminal, beide als
+  Leiste finden Sie Chromium und ein Terminal, beide als
   `student`.
 
-**Nur auf einem Mac, den du allein benutzt:** Der
-Bildschirm hat kein Passwort. Jeder, der sich an deinem
+**Nur auf einem Mac, den Sie allein benutzen:** Der
+Bildschirm hat kein Passwort. Jeder, der sich an Ihrem
 Mac anmelden kann, kommt damit in den Container — und
-dort gibt es passwortloses `sudo` und deine Anmeldungen.
+dort gibt es passwortloses `sudo` und Ihre Anmeldungen.
 Auf einem Mac mit mehreren Benutzern die Zeile
 `-p 127.0.0.1:3390:3389` weglassen.
 
 ## 6. Dateien im Finder (optional)
 
-Wenn du Samba veröffentlicht hast (Port 4445): im Finder
+Wenn Sie Samba veröffentlicht haben (Port 4445): im Finder
 **Gehe zu → Mit Server verbinden** (`⌘K`) und eingeben:
 
 ```text
@@ -283,7 +284,7 @@ smb://127.0.0.1:4445/student
 
 Benutzer `student`, Passwort aus dem Start-Kasten
 (`docker logs clawbook`). Nicht getestet; falls der Finder
-den Port nicht annimmt, bleibt VS Code der Weg zu deinen
+den Port nicht annimmt, bleibt VS Code der Weg zu Ihren
 Dateien. Projekte gehören in jedem Fall nach `~/source`
 im Container, nicht in Ordner des Macs: Zugriffe aus dem
 Container auf Mac-Ordner sind langsam.
@@ -292,15 +293,15 @@ Container auf Mac-Ordner sind langsam.
 
 Wie jeder Account angelegt und jedes Werkzeug angemeldet
 wird, steht im [Setup](../setup/README.md). Die Befehle
-dort gibst du **im Container** ein (nach `ssh clawbook`
+dort geben Sie **im Container** ein (nach `ssh clawbook`
 oder im VS-Code-Terminal). Links, die die Werkzeuge im
-Terminal zeigen, öffnest du im Browser auf dem Mac; nur
+Terminal zeigen, öffnen Sie im Browser auf dem Mac; nur
 NotebookLM braucht den Browser im Container über den
 Bildschirm.
 
 ## 8. Alltag, aktualisieren
 
-Nach einem Neustart des Macs startet dein Werkzeug (siehe
+Nach einem Neustart des Macs startet Ihr Werkzeug (siehe
 Abschnitt 2) und mit ihm der Container (podman: von Hand,
 `podman start clawbook`).
 
@@ -313,8 +314,8 @@ docker logs clawbook      # Start-Kasten und Meldungen
 
 ### Aktualisieren
 
-Ein neues Image bringt neuere Werkzeuge. Du entfernst den
-Container und legst ihn mit demselben Volume neu an — das
+Ein neues Image bringt neuere Werkzeuge. Sie entfernen den
+Container und legen ihn mit demselben Volume neu an — das
 Home bleibt, **wenn es im Volume liegt**. Deshalb vorher
 prüfen und sichern:
 
@@ -327,7 +328,7 @@ prüfen und sichern:
 
    In der Ausgabe muss `"Name":"clawbook-home"` mit
    `"Destination":"/home/student"` stehen. Fehlt das,
-   liegt dein Home im Container — dann **nicht**
+   liegt Ihr Home im Container — dann **nicht**
    entfernen, sondern erst mit `docker exec clawbook tar
    -C /home/student -cpf - . > home-rettung.tar` sichern.
 
@@ -349,11 +350,11 @@ Installationen außerhalb des Homes (siehe
 
 ## 9. Sichern und mitnehmen
 
-Ein `tar`-Archiv deines Homes, im selben Format wie die
+Ein `tar`-Archiv Ihres Homes, im selben Format wie die
 Sicherungen des Windows-Skripts (`home-<datum>.tar`) —
 also auch dort importierbar. Ein Hilfscontainer (ein
 kleines Debian) packt das Volume und macht die Datei nur
-für dich lesbar.
+für Sie lesbar.
 
 ```bash
 ziel="$HOME/clawbook/sicherungen"
@@ -366,13 +367,14 @@ docker run --rm -v clawbook-home:/h -v "$ziel:/out" \
 docker start clawbook
 ```
 
-**Das Archiv enthält deine Anmeldungen und deinen privaten
-SSH-Schlüssel** — behandle es wie ein Passwort. Lege den
-Ordner **nicht** in einen Cloud-Ordner (iCloud Drive,
-Dropbox, OneDrive); prüfe, dass „Schreibtisch & Dokumente"
-nicht über iCloud synchronisiert werden, wenn du einen
-anderen Ordner wählst. Ein Umzug per USB-Stick oder
-verschlüsseltem Speicher ist der richtige Weg.
+**Das Archiv enthält Ihre Anmeldungen und Ihren privaten
+SSH-Schlüssel** — behandeln Sie es wie ein Passwort. Legen
+Sie den Ordner **nicht** in einen Cloud-Ordner (iCloud
+Drive, Dropbox, OneDrive); prüfen Sie, dass „Schreibtisch
+& Dokumente" nicht über iCloud synchronisiert werden,
+wenn Sie einen anderen Ordner wählen. Ein Umzug per
+USB-Stick oder verschlüsseltem Speicher ist der richtige
+Weg.
 
 ### Importieren
 
@@ -386,15 +388,15 @@ docker stop clawbook && docker rm clawbook
 docker volume rm clawbook-home
 ```
 
-Dann importieren — `<deine-datei>.tar` durch den Namen
-deiner Sicherung ersetzen:
+Dann importieren — `<ihre-datei>.tar` durch den Namen
+Ihrer Sicherung ersetzen:
 
 ```bash
 ziel="$HOME/clawbook/sicherungen"
 docker volume create clawbook-home
 docker run --rm -v clawbook-home:/h -v "$ziel:/in" \
   docker.io/library/debian:trixie-slim \
-  tar -C /h -xpf /in/<deine-datei>.tar
+  tar -C /h -xpf /in/<ihre-datei>.tar
 ```
 
 Dann Abschnitt 3 (`docker run`) und Abschnitt 4 (SSH)
@@ -414,7 +416,7 @@ ssh-keygen -R "[127.0.0.1]:2222"
   umstellen (Abschnitt 2); bei podman die Maschine mit
   `--rosetta` neu anlegen (`podman machine rm`, dann
   `init`). Bleibt der Fehler, läuft dieses Image auf
-  deinem Mac nicht.
+  Ihrem Mac nicht.
 - **Kaltstart dauert ewig** (Apple Silicon) — normal
   unter Übersetzung; `docker logs -f clawbook` zeigt, ob
   etwas passiert. Mehr CPU und RAM zuteilen (Abschnitt 2).
@@ -428,12 +430,13 @@ ssh-keygen -R "[127.0.0.1]:2222"
   fehlt oder ist unvollständig (zu früh kopiert, vor dem
   Kasten im Log): Abschnitt 4 wiederholen; die Datei muss
   mit `-----BEGIN OPENSSH PRIVATE KEY-----` beginnen.
-- **Nach dem Neustart läuft nichts** — startet dein
+- **Nach dem Neustart läuft nichts** — startet Ihr
   Werkzeug bei der Anmeldung (Abschnitt 2)? Wurde der
   Container mit `docker stop` angehalten? Bei podman:
   `podman machine start`, dann `podman start clawbook`.
 
-Kommst du nicht weiter, wende dich an die Betreuung deiner
-Lehrveranstaltung. Nutzt du clawbook außerhalb einer
-Lehrveranstaltung, öffne ein Issue im GitHub-Repository
-des Projekts (`schlingensiepen/clawbook-lehre`).
+Kommen Sie nicht weiter, wenden Sie sich an die Betreuung
+Ihrer Lehrveranstaltung. Nutzen Sie clawbook außerhalb
+einer Lehrveranstaltung, öffnen Sie ein Issue im
+GitHub-Repository des Projekts
+(`schlingensiepen/clawbook-lehre`).

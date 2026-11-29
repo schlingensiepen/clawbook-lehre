@@ -131,7 +131,7 @@ Abschnitt 1.
 Von Zeit zu Zeit gibt es ein neues Image mit neueren
 Versionen der Werkzeuge. Die Werkzeuge im Container
 aktualisieren sich absichtlich **nicht selbst**; so
-arbeiten alle im Kurs mit demselben, geprüften Stand. Die
+arbeiten alle mit demselben, geprüften Stand. Die
 Betreuung Ihrer Lehrveranstaltung sagt Ihnen, wann es
 ein neues Image gibt.
 

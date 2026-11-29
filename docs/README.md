@@ -43,8 +43,8 @@ Datei auf einen anderen Rechner mitnehmen lässt.
 Auf einem **eigenen Rechner**, auf dem alles dauerhaft
 eingerichtet bleiben darf, gibt es außerdem einen Weg mit
 Docker oder podman für Windows, macOS und Linux:
-[Eigener Rechner](privat/README.md). Er ist nicht vom
-Kurs getestet.
+[Eigener Rechner](privat/README.md). Er ist vom
+Projekt nicht getestet.
 
 Bei Problemen: Jede Seite hat am Ende einen Abschnitt
 „Wenn etwas nicht geht". Wenn der nicht weiterhilft,
@@ -61,7 +61,7 @@ erklärt das [Setup](setup/README.md).
 - **Image** — die fertige Vorlage des Arbeitsrechners:
   Linux samt allen Werkzeugen, als eine Datei von mehreren
   Gigabyte. Sie ändern sie nicht; neue Versionen kommen
-  vom Kurs.
+  vom Projekt.
 - **Container** — das laufende Exemplar des Images auf
   Ihrem Rechner, ein abgeschlossener Linux-Rechner, den
   Windows wie ein Programm startet und anhält. Ein neues
