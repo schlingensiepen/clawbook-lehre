@@ -1,6 +1,6 @@
 # clawbook-lehre
 
-Stand: 2026-11-28
+Stand: 2026-11-29
 
 Ein Container-Image eines fertig eingerichteten
 Arbeitsrechners für die Arbeit mit KI-Agenten — und eine
@@ -65,8 +65,38 @@ verbinden, steht in der [Installation](docs/installation.md).
   oder Linux (vom Projekt nicht getestet)
 
 Bei Problemen hilft der Abschnitt „Wenn etwas nicht geht"
-am Ende jeder Seite — und sonst die Betreuung Ihrer
+am Ende jeder Anleitung — und sonst die Betreuung Ihrer
 Lehrveranstaltung.
+
+## Neu in Version 0.11
+
+- **Sicherung direkt auf den USB-Stick:** Menüpunkt [3]
+  fragt, wohin die Sicherung soll, und bietet
+  angesteckte Wechsellaufwerke an; danach räumt er auf
+  Wunsch alte Sicherungen weg
+  ([Pflege](docs/pflege.md), Abschnitte 5 und 9).
+- **Mehrere clawbooks auf einem Rechner („Bücher“):**
+  Menüpunkte [13] und [14]. Ihr bisheriges clawbook ist
+  das Buch `standard`; Austauschordner und Sicherungen
+  liegen deshalb jetzt unter
+  `%USERPROFILE%\clawbook\standard\`. Das Skript bietet
+  den Umzug beim ersten Start an
+  ([Pflege](docs/pflege.md), Abschnitt 11).
+- **Technikpakete, die sich aktuell halten:** `clawbook`
+  fragt beim Öffnen des Menüs, wenn es für ein solches
+  Paket eine neue Version gibt; nachholen mit
+  `clawbook pakete aktualisieren`
+  ([Kurse und Technikpakete](docs/kurse-und-pakete.md#neue-versionen-beim-start)).
+- **Im Container:** `~/.local/bin` steht in jedem
+  Terminal im Suchpfad; der Container trägt seinen Namen
+  als Rechnernamen (`student@clawbook`); Node.js, `uv`,
+  `gh` und die Agenten-Werkzeuge sind auf neuerem Stand.
+- **Meldungen in der Sie-Form:** Verwaltungs-Skript und
+  `clawbook` sprechen Sie jetzt durchgehend mit „Sie“
+  an, ebenso alle Anleitungen.
+- **tmux-helper:** Das Skript lädt eine feste Fassung
+  und prüft sie gegen eine Prüfsumme, die im Skript
+  selbst steht.
 
 ## Empfehlung: tmux-helper
 
