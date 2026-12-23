@@ -1,6 +1,6 @@
 # Kurs-Dienste: Wiki.js-MCP und Docling
 
-Stand: 2026-10-12
+Stand: 2026-12-23
 
 > Die Anbieter ändern ihre Seiten, Menüs und Angebote
 > laufend. Sieht etwas anders aus als hier beschrieben,
@@ -232,7 +232,8 @@ Erst „Typische Fehler" oben, dann prüfen, ob die
 Adresse im Browser unter Windows erreichbar ist — wenn
 nicht, liegt es am Netz (VPN) oder am Server, und die
 Kursleitung weiß Bescheid. Sonst `clawbook agenten`,
-`claude mcp get wikijs` und `wsm config --validate`. Im
-Kurs melden mit Befehl und Meldung, ohne den Schlüssel; ein
-abgelaufener oder verlorener Schlüssel wird dort
-ersetzt.
+`claude mcp get wikijs` und `wsm config --validate`.
+Wenden Sie sich an die Betreuung Ihrer
+Lehrveranstaltung, mit Befehl und Meldung, ohne den
+Schlüssel; ein abgelaufener oder verlorener Schlüssel
+wird dort ersetzt.

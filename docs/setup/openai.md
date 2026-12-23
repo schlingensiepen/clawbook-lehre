@@ -1,6 +1,6 @@
 # OpenAI: Codex
 
-Stand: 2026-10-12
+Stand: 2026-12-23
 
 > Die Anbieter ändern ihre Seiten, Menüs und Angebote
 > laufend. Sieht etwas anders aus als hier beschrieben,
@@ -28,8 +28,8 @@ Studierenden-Angebot für Deutschland konnten wir zum
 Stand nicht belegen; OpenAI hat in der Vergangenheit
 zeitlich begrenzte Aktionen für Studierende angeboten
 — prüfen Sie <https://openai.com/chatgpt/pricing/> und
-fragen Sie im Kurs, ob Ihre Hochschule ChatGPT Edu
-hat.
+fragen Sie die Betreuung Ihrer Lehrveranstaltung, ob
+Ihre Hochschule ChatGPT Edu hat.
 
 ## Beim Anbieter
 
@@ -162,8 +162,9 @@ Durchgang.
 ## Wenn etwas nicht geht
 
 Erst „Typische Fehler" oben, dann `codex doctor`.
-Bleibt es beim Fehler: im Kurs melden mit der Ausgabe
-von `codex doctor` und der Fehlermeldung — ohne
+Bleibt es beim Fehler: Wenden Sie sich an die Betreuung
+Ihrer Lehrveranstaltung, mit der Ausgabe von
+`codex doctor` und der Fehlermeldung — ohne
 Gerätecode und ohne `~/.codex/auth.json`. Fragen zu
 Kontingent und Abo klärt nur OpenAI
 (<https://help.openai.com>).

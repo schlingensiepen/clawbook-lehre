@@ -1,6 +1,6 @@
 # Ohne Account: Playwright, Graphify, uv, Node.js, Python, wsm
 
-Stand: 2026-11-29
+Stand: 2026-12-23
 
 > Die Anbieter ändern ihre Seiten, Menüs und Angebote
 > laufend. Sieht etwas anders aus als hier beschrieben,
@@ -241,12 +241,26 @@ uv run python main.py
 
 `uv` legt dabei eine virtuelle Umgebung `.venv` im
 Projekt an, ein eigener Python-Ordner nur für dieses
-Projekt. Ein Python-Werkzeug für überall (zum Beispiel
-ein Linter):
+Projekt. Ein Python-Werkzeug (zum Beispiel einen Linter)
+einmal ausführen, ohne es zu installieren:
 
 ```bash
-uv tool install ruff
+uvx ruff check .
 ```
+
+Dauerhaft für alle Projekte installieren Sie es in Ihr
+Home:
+
+```bash
+UV_TOOL_DIR=~/.local/share/uv/tools UV_TOOL_BIN_DIR=~/.local/bin uv tool install ruff
+```
+
+Die beiden Angaben vor `uv` gehören dazu: Ohne sie will
+`uv tool install` in einen Ordner des Images schreiben
+und bricht mit „Permission denied" ab. Mit ihnen liegt
+das Werkzeug in Ihrem Home, übersteht also ein neues
+Image, und `~/.local/bin` steht in jedem Terminal im
+Suchpfad.
 
 Node.js-Projekt:
 
@@ -396,7 +410,8 @@ In Claude Code zeigt `/mcp` den Playwright-Server und
   `graphify .` von der Kommandozeile.
 - **`pip install` meldet „externally-managed-environment"**
   → Debian schützt das System-Python. Nehmen Sie
-  `uv add` im Projekt oder `uv tool install` für Werkzeuge.
+  `uv add` im Projekt; für Werkzeuge `uvx` oder
+  `uv tool install` wie unter „uv, Python, Node.js" oben.
 - **`wsm` meldet „Konfigurationsdatei nicht
   gefunden"** → Die Datei wurde gelöscht. `wsm`
   erneut starten; es legt sie neu an. Oder
@@ -415,5 +430,6 @@ Steht dort `FEHLT`, liegt es am Image — melden. Sonst
 `claude mcp get playwright` und
 `wsm config --validate`. Bei `wsm` hilft oft schon ein
 Blick in `~/.workspacemanager.yml` (GitHub-Name,
-Einrückung). Im Kurs melden mit Befehl und
-vollständiger Meldung.
+Einrückung). Sonst wenden Sie sich an die Betreuung
+Ihrer Lehrveranstaltung, mit Befehl und vollständiger
+Meldung.

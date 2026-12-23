@@ -1,6 +1,6 @@
 # pi: ein weiterer Agent zum Nachinstallieren
 
-Stand: 2026-11-28
+Stand: 2026-12-23
 
 > Die Anbieter ändern ihre Seiten, Menüs und Angebote
 > laufend. Sieht etwas anders aus als hier beschrieben,
@@ -19,8 +19,8 @@ Homepage: <https://pi.dev>, Quelltext:
 `@mariozechner/pi-coding-agent` ist abgekündigt).
 
 pi ist **nicht im Image**. Diese Seite ist für alle, die
-ihn zusätzlich ausprobieren wollen; für den Kurs
-brauchen Sie ihn nicht. Auf dieser Seite gibt es deshalb
+ihn zusätzlich ausprobieren wollen; für die Arbeit mit
+clawbook brauchen Sie ihn nicht. Auf dieser Seite gibt es deshalb
 fast nur Schritte der Art **„Das tun Sie selbst"**.
 
 **Kosten:** pi selbst ist kostenlos. Sie bezahlen den
@@ -243,7 +243,8 @@ einfache Frage, ist der Zugang gültig.
 ## Wenn etwas nicht geht
 
 Erst „Typische Fehler" oben, dann die Dokumentation von
-pi (<https://pi.dev>). pi gehört nicht zum Image; im
-Kurs gibt es dafür Hilfe nur, soweit Zeit bleibt. Melden
-Sie sich dann mit Befehl und vollständiger Meldung —
+pi (<https://pi.dev>). pi gehört nicht zum Image; die
+Betreuung Ihrer Lehrveranstaltung hilft dabei nur,
+soweit Zeit bleibt. Melden Sie sich dann mit Befehl und
+vollständiger Meldung —
 ohne Inhalte aus `~/.pi/agent/auth.json`.

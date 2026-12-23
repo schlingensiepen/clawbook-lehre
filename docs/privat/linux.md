@@ -1,6 +1,6 @@
 # Linux: clawbook auf dem eigenen Rechner
 
-Stand: 2026-10-12
+Stand: 2026-12-23
 
 **Vom Projekt nicht getestet.** Das Image ist für Windows mit
 WSLC gebaut und wird dort geprüft. Unter Linux läuft es
@@ -318,11 +318,12 @@ bis `docker logs clawbook` den Kasten mit den
 Verbindungsdaten zeigt** — vorher gibt es den
 SSH-Schlüssel noch nicht.
 Der Kasten nennt den **privaten SSH-Schlüssel** und das
-**Passwort der Dateifreigabe**. Er ist für den Hauptweg
-unter Windows formuliert (`mstsc`, `%USERPROFILE%`, Samba
-über Port 445 und die IP der WSL-Distribution); auf diesem
-Weg gilt stattdessen: Bildschirm und SSH wie unten, Samba
-unter `127.0.0.1:4445`.
+**Passwort der Dateifreigabe**. Er ist für Windows
+formuliert (`mstsc`, `%USERPROFILE%`; die Zeile zur
+Dateifreigabe nennt Port 445 und die IP einer
+WSL-Distribution, wie sie für podman in WSL gilt); auf
+diesem Weg gilt stattdessen: Bildschirm und SSH wie
+unten, Samba unter `127.0.0.1:4445`.
 
 Ob alles läuft, zeigt bei Docker `docker ps`: Nach dem
 Kaltstart steht in der Spalte „STATUS" `(healthy)` — das
@@ -449,8 +450,8 @@ Container und legen ihn mit demselben Volume neu an — das
 Home bleibt, **wenn es im Volume liegt**. Deshalb vorher
 prüfen und sichern:
 
-0. **Sicherung schreiben** (Abschnitt 9). Immer.
-1. **Prüfen, dass das Home im Volume liegt:**
+1. **Sicherung schreiben** (Abschnitt 9). Immer.
+2. **Prüfen, dass das Home im Volume liegt:**
 
    ```bash
    docker inspect clawbook --format '{{json .Mounts}}'
@@ -462,7 +463,7 @@ prüfen und sichern:
    entfernen, sondern erst mit `docker exec clawbook tar
    -C /home/student -cpf - . > home-rettung.tar` sichern.
 
-2. **Docker:** neues Image ziehen, Container anhalten und
+3. **Docker:** neues Image ziehen, Container anhalten und
    entfernen, neu anlegen:
 
    ```bash
@@ -494,8 +495,8 @@ Sicherungen des Windows-Skripts (`home-<datum>.tar`) —
 also auch dort importierbar. Ein Hilfscontainer (ein
 kleines Debian) packt das Volume; er läuft als root,
 deshalb übergibt er die Datei am Ende an Sie und macht
-sie nur für Sie lesbar. Vorher den Container anhalten
-(Quadlet: `systemctl --user stop clawbook`).
+sie nur für Sie lesbar. Der Container muss dabei
+angehalten sein.
 
 ```bash
 ziel="$HOME/clawbook/sicherungen"
@@ -510,6 +511,14 @@ docker start clawbook
 
 Bei rootless podman gehört die Datei ohnehin Ihnen; das
 `chown` schadet nicht.
+
+**Mit Quadlet** nehmen Sie statt `docker stop clawbook`
+und `docker start clawbook` die Befehle
+`systemctl --user stop clawbook` und
+`systemctl --user start clawbook`. Ein `podman stop`
+genügt dort nicht: systemd startet den Container wegen
+`Restart=always` gleich wieder, und die Sicherung liefe
+bei laufendem Container.
 
 **Das Archiv enthält Ihre Anmeldungen und Ihren privaten
 SSH-Schlüssel** — behandeln Sie es wie ein Passwort. Legen
@@ -531,7 +540,7 @@ Container und Volume entfernen — **`docker volume rm`
 ist unwiderruflich**, danach ist das alte Home weg:
 
 ```bash
-docker stop clawbook && docker rm clawbook   # Quadlet: systemctl --user stop clawbook
+docker stop clawbook && docker rm clawbook   # Quadlet: nur systemctl --user stop clawbook
 docker volume rm clawbook-home
 ```
 

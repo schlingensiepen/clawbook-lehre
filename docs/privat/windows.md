@@ -1,6 +1,6 @@
 # Windows: clawbook dauerhaft auf dem eigenen Rechner
 
-Stand: 2026-11-28
+Stand: 2026-12-23
 
 **Vom Projekt nicht getestet.** Dieser Weg ist für Ihren
 eigenen Windows-Rechner, auf dem Sie Administrator sind. Der
@@ -234,8 +234,8 @@ Container und legen ihn mit demselben Volume neu an — das
 Home bleibt, **wenn es im Volume liegt**. Deshalb vorher
 prüfen und sichern:
 
-0. **Sicherung schreiben** (Abschnitt 9). Immer.
-1. **Prüfen, dass das Home im Volume liegt:**
+1. **Sicherung schreiben** (Abschnitt 9). Immer.
+2. **Prüfen, dass das Home im Volume liegt:**
 
    ```powershell
    docker inspect clawbook --format '{{json .Mounts}}'
@@ -248,7 +248,7 @@ prüfen und sichern:
    `docker exec clawbook tar -C /home/student -cpf /tmp/home.tar .`
    und `docker cp clawbook:/tmp/home.tar .`.
 
-2. Neues Image ziehen, Container anhalten und entfernen,
+3. Neues Image ziehen, Container anhalten und entfernen,
    neu anlegen:
 
    ```powershell

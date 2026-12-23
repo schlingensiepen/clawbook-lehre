@@ -1,6 +1,6 @@
 # Installation: clawbook starten und verbinden
 
-Stand: 2026-11-29
+Stand: 2026-12-23
 
 Diese Anleitung bringt clawbook auf Ihren Windows-Rechner:
 Sie führen einen Befehl aus, warten, bis der Arbeitsrechner
@@ -303,7 +303,7 @@ ausführlich.
 
 ### Das Menü ab dem zweiten Aufruf
 
-Die Menüpunkte [3] bis [12] gibt es erst, wenn der erste
+Die Menüpunkte [3] bis [13] gibt es erst, wenn der erste
 Start aus diesem Abschnitt einmal durchgelaufen ist (das
 Home-Volume also vorhanden ist). Ab dann zeigt der Befehl
 aus Abschnitt 2 das vollständige Menü:

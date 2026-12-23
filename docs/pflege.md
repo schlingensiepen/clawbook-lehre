@@ -1,6 +1,6 @@
 # Pflege: starten, aktualisieren, Daten behalten
 
-Stand: 2026-11-29
+Stand: 2026-12-23
 
 Diese Anleitung beschreibt den Alltag mit clawbook.
 Voraussetzung ist, dass die [Installation](installation.md)
@@ -261,27 +261,7 @@ nicht zur Sicherung.
 
 Menüpunkt **[3] mitnehmen: Home als Sicherung speichern**:
 
-1. Lief der Container, speichert das Skript zuerst den
-   Stand des Containers (Image-Version, Kurse und
-   Technikpakete) in Ihr Home und meldet „Stand gespeichert
-   (~/.clawbook/stand.json im Home)." So weiß die
-   Sicherung später, aus welchem Stand sie stammt
-   (Abschnitt 6).
-2. Es hält den Container an, damit die Sicherung in sich
-   stimmig ist. Speichern Sie also vorher offene Dateien
-   und beenden Sie Agenten.
-3. Es prüft, ob genug Platz frei ist (etwas mehr als die
-   Größe Ihres Homes). Reicht der Platz nicht, meldet es
-   das und startet den Container wieder.
-4. Es schreibt Ihr komplettes Home in die Datei
-
-   ```text
-   %USERPROFILE%\clawbook\standard\sicherungen\home-<datum>.tar
-   ```
-
-   zum Beispiel `home-2026-10-12-143012.tar` (Datum,
-   Uhrzeit mit Sekunden). Im Menü fragt das Skript
-   vorher, noch bevor es den Container anhält:
+1. Das Skript fragt zuerst, noch bevor es etwas ändert:
 
    ```text
    Wohin soll die Sicherung?
@@ -292,24 +272,48 @@ Menüpunkt **[3] mitnehmen: Home als Sicherung speichern**:
    Enter, Nummer oder Ordner (z. B. E:\clawbook)
    ```
 
-   Enter nimmt den Sicherungsordner, eine Nummer ein
-   angestecktes Wechsellaufwerk (USB-Stick; die Sicherung
-   kommt dort in den Ordner `clawbook`), oder Sie geben
-   einen Ordner mit vollständigem Pfad ein, zum Beispiel
+   Enter nimmt den Sicherungsordner in Ihrem
+   Windows-Profil, eine Nummer ein angestecktes
+   Wechsellaufwerk (USB-Stick; die Sicherung kommt dort
+   in den Ordner `clawbook`), oder Sie geben einen Ordner
+   mit vollständigem Pfad ein, zum Beispiel
    `E:\clawbook`. Haben Sie den Stick erst jetzt
    eingesteckt, zeigt `r` die Liste neu. Mit `0` brechen
    Sie ab; das Skript meldet „Abgebrochen, keine
-   Sicherung geschrieben." und ändert nichts. Solange es
-   schreibt, zeigt es
-   alle fünf Sekunden einen Punkt — bei einem Home von
-   einigen Gigabyte dauert das ein paar Minuten. Nicht
-   abbrechen. Am Ende steht „Sicherung geschrieben: …".
-   Liegt die Datei in Ihrem Windows-Profil, erinnert das
-   Skript daran, dass viele Poolrechner das Profil beim
-   Abmelden löschen (Abschnitt 9).
-5. Lief der Container vorher, startet das Skript ihn
+   Sicherung geschrieben." und ändert nichts.
+2. Lief der Container, speichert das Skript den Stand
+   des Containers (Image-Version, Kurse und
+   Technikpakete) in Ihr Home und meldet „Stand gespeichert
+   (~/.clawbook/stand.json im Home)." So weiß die
+   Sicherung später, aus welchem Stand sie stammt
+   (Abschnitt 6).
+3. Es hält den Container an, damit die Sicherung in sich
+   stimmig ist. Speichern Sie also vorher offene Dateien
+   und beenden Sie Agenten.
+4. Es prüft, ob am Ziel genug Platz frei ist (etwas mehr
+   als die Größe Ihres Homes) und ob das Laufwerk so
+   große Dateien aufnimmt (ein Stick im Format FAT32
+   fasst keine Datei ab 4 GB). Passt es nicht, meldet es
+   das und startet den Container wieder.
+5. Es schreibt Ihr komplettes Home in eine Datei
+   `home-<datum>.tar`, zum Beispiel
+   `home-2026-10-12-143012.tar` (Datum, Uhrzeit mit
+   Sekunden) — ohne andere Wahl in den Sicherungsordner:
+
+   ```text
+   %USERPROFILE%\clawbook\standard\sicherungen\home-<datum>.tar
+   ```
+
+   Solange es schreibt, zeigt es alle fünf Sekunden
+   einen Punkt — bei einem Home von einigen Gigabyte
+   dauert das ein paar Minuten. Nicht abbrechen. Am Ende
+   steht „Sicherung geschrieben: …". Liegt die Datei in
+   Ihrem Windows-Profil, erinnert das Skript daran, dass
+   viele Poolrechner das Profil beim Abmelden löschen
+   (Abschnitt 9).
+6. Lief der Container vorher, startet das Skript ihn
    wieder — auch, wenn die Sicherung scheitert.
-6. Liegen im Sicherungsordner in Ihrem Windows-Profil
+7. Liegen im Sicherungsordner in Ihrem Windows-Profil
    mehr als drei Sicherungen dieses Buchs (Abschnitt 11;
    ohne weitere Bücher: Ihres clawbooks), nennt das
    Skript die ältesten mit Namen, Datum und Größe und
@@ -370,7 +374,10 @@ Alternative für später.
    (Abschnitt 5).
 2. Die Datei `home-<datum>.tar` auf einen USB-Stick oder
    einen verschlüsselten Speicher kopieren (siehe Warnung
-   in Abschnitt 5). Die Datei ist oft größer als 4 GB:
+   in Abschnitt 5). Das Kopieren entfällt, wenn Sie in
+   Schritt 1 bei „Wohin soll die Sicherung?" gleich den
+   Stick gewählt haben: Die Datei liegt dann dort im
+   Ordner `clawbook`. Die Datei ist oft größer als 4 GB:
    Ein Stick im Format **FAT32** kann sie nicht
    aufnehmen. Nehmen Sie einen Stick mit **exFAT** oder
    **NTFS** (im Explorer: Rechtsklick auf den Stick →
@@ -382,7 +389,7 @@ Alternative für später.
    wählen. Das Skript fragt „Nummer wählen oder den
    vollständigen Pfad zu einer Sicherung eingeben". Geben
    Sie den **vollständigen Pfad** der Datei ein, zum
-   Beispiel `E:\home-2026-10-12-143012.tar`.
+   Beispiel `E:\clawbook\home-2026-10-12-143012.tar`.
    Anführungszeichen (etwa vom Explorer-Befehl „Als Pfad
    kopieren") stören nicht. Oder: die Datei vorher nach
    `%USERPROFILE%\clawbook\standard\sicherungen\` legen — den Ordner
@@ -526,8 +533,15 @@ Im Einzelnen:
    liegen nicht auf einem Server der Hochschule. Der
    Stick muss **exFAT** oder **NTFS** formatiert sein
    (FAT32 nimmt keine Dateien über 4 GB) und genug
-   freien Platz haben. Dafür gibt es die Sicherung
-   direkt auf ein anderes Laufwerk:
+   freien Platz haben; ein FAT32-Laufwerk erkennt das
+   Skript, bevor es schreibt. So geht es: Menüpunkt
+   **[3]** wählen und bei „Wohin soll die Sicherung?"
+   die Nummer des Sticks eingeben (Abschnitt 5). Die
+   Sicherung liegt danach auf dem Stick im Ordner
+   `clawbook`, zum Beispiel
+   `E:\clawbook\home-2026-10-12-143012.tar`.
+
+   Ohne Menü geht dasselbe mit einem Befehl:
 
    ```powershell
    powershell -ExecutionPolicy Bypass -File "$env:LOCALAPPDATA\clawbook\clawbook.ps1" -Action export -File "E:\clawbook\home-2026-10-12.tar"
@@ -541,10 +555,8 @@ Im Einzelnen:
    ohne Menü (mehr dazu in Abschnitt 11) und tut sonst
    dasselbe wie Menüpunkt [3]. Geben Sie statt einer
    Datei einen Ordner an (`-File "E:\clawbook\"`), wählt
-   das Skript den Dateinamen selbst. Einfacher:
-   Menüpunkt [3] und bei „Wohin soll die Sicherung?" die
-   Nummer des Sticks wählen. Ein FAT32-Laufwerk erkennt
-   das Skript, bevor es schreibt.
+   das Skript den Dateinamen selbst.
+
    Planen Sie dafür am Ende der Sitzung einige Minuten
    ein: Das Skript hält den Container an und schreibt
    mehrere Gigabyte. Warten Sie die Meldung „Sicherung

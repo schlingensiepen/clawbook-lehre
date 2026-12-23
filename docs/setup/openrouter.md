@@ -1,6 +1,6 @@
 # OpenRouter: ein Schlüssel für viele Modelle
 
-Stand: 2026-10-05
+Stand: 2026-12-23
 
 > Die Anbieter ändern ihre Seiten, Menüs und Angebote
 > laufend. Sieht etwas anders aus als hier beschrieben,
@@ -133,7 +133,8 @@ Verbrauch und Guthaben sehen Sie jederzeit auf
 Erst „Typische Fehler" oben, dann den Schlüssel mit
 dem Test unter „Prüfen" abfragen und auf
 <https://openrouter.ai/activity> nachsehen, ob
-Anfragen ankommen. Bleibt es beim Fehler: im Kurs
-melden mit Modellkennung und Fehlercode — nie mit dem
+Anfragen ankommen. Bleibt es beim Fehler: Wenden Sie
+sich an die Betreuung Ihrer Lehrveranstaltung, mit
+Modellkennung und Fehlercode — nie mit dem
 Schlüssel; einen Schlüssel, den Sie irgendwo eingefügt
 haben, danach auf der Keys-Seite löschen.

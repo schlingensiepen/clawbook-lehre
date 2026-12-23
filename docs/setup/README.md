@@ -1,6 +1,6 @@
 # Zugänge einrichten: Übersicht
 
-Stand: 2026-10-12
+Stand: 2026-12-23
 
 Im clawbook sind die Werkzeuge schon installiert. Was
 fehlt, sind die **Zugänge**: Accounts, Logins und
@@ -191,9 +191,9 @@ Ausprobieren genügen die kostenlosen Wege: Copilot CLI
 nach Freischaltung des Studierenden-Plans, Codex mit
 dem kostenlosen ChatGPT-Plan, Antigravity und
 NotebookLM mit einem Google-Konto, OpenRouter mit
-`:free`-Modellen. Welche Werkzeuge im Kurs
-verpflichtend sind und ob die Hochschule Zugänge
-stellt, sagt Ihnen die Kursleitung. Preise und
+`:free`-Modellen. Welche Werkzeuge in Ihrer
+Lehrveranstaltung verpflichtend sind und ob die
+Hochschule Zugänge stellt, sagt Ihnen die Kursleitung. Preise und
 Angebote ändern sich; jede Anbieter-Seite nennt Quelle
 und Datum — prüfen Sie vor einer Zahlung die Seite des
 Anbieters.
@@ -226,11 +226,12 @@ allen Seiten dasselbe:
    ein falscher Name) und weil der
    Studierenden-Antrag ein paar Tage dauern kann.
    Stellen Sie ihn gleich am Anfang.
-2. **Ein Coding-Agent.** Im Kurs arbeiten wir vor
-   allem mit **Claude Code**; die MCP-Dienste (Stitch,
-   Wiki.js, Playwright) richtet clawbook aber bei allen
-   Agenten ein. Für Claude Code brauchen Sie
-   [Anthropic](anthropic.md). Wer erst einmal nichts
+2. **Ein Coding-Agent.** Welcher in Ihrer
+   Lehrveranstaltung im Mittelpunkt steht, sagt Ihnen
+   die Kursleitung; die MCP-Dienste (Stitch, Wiki.js,
+   Playwright) richtet clawbook bei allen Agenten ein.
+   `wsm` startet in Ihren Projekten **Claude Code**;
+   dafür brauchen Sie [Anthropic](anthropic.md). Wer erst einmal nichts
    ausgeben will, startet mit der Copilot CLI aus dem
    Student Developer Pack ([GitHub](github.md)) oder
    mit Codex ([OpenAI](openai.md)).
@@ -331,7 +332,8 @@ nachsehen. Danach in dieser Reihenfolge:
    im Container.
 2. `clawbook check` — fehlt ein Werkzeug, liegt es am
    Image, nicht an Ihnen: melden.
-3. Hilfe im Kurs holen. Nennen Sie dabei die Seite,
+3. Hilfe bei der Betreuung Ihrer Lehrveranstaltung
+   holen. Nennen Sie dabei die Seite,
    den genauen Befehl und die vollständige
    Fehlermeldung — aber **nie** einen Schlüssel, Code
    aus einer Anmeldung oder den Inhalt einer

@@ -1,6 +1,6 @@
 # Anthropic: Claude Code
 
-Stand: 2026-10-05
+Stand: 2026-12-23
 
 > Die Anbieter ändern ihre Seiten, Menüs und Angebote
 > laufend. Sieht etwas anders aus als hier beschrieben,
@@ -10,9 +10,8 @@ Stand: 2026-10-05
 **Claude Code** (`claude`) ist der Coding-Agent von
 Anthropic im Terminal: Er liest Ihr Projekt, ändert
 Dateien, führt Befehle aus und spricht über MCP mit
-weiteren Diensten (Stitch, Wiki.js, Playwright). Im
-Kurs ist er das Hauptwerkzeug; der WorkspaceManager
-`wsm` startet ihn in Ihren Projekten.
+weiteren Diensten (Stitch, Wiki.js, Playwright). Der
+WorkspaceManager `wsm` startet ihn in Ihren Projekten.
 
 **Kosten:** Claude Code ist kostenpflichtig. Es braucht
 ein Claude-Abo (Pro oder Max) oder ein Konto auf der
@@ -25,8 +24,9 @@ Einen Rabatt für einzelne Studierende gibt es nach
 unserer Recherche nicht; „Claude for Education" ist
 ein Vertrag mit der ganzen Hochschule
 (<https://claude.com/solutions/education>). Fragen Sie
-im Kurs, ob Ihre Hochschule teilnimmt und ob Claude
-Code für den Kurs verpflichtend ist — zum Kennenlernen
+die Betreuung Ihrer Lehrveranstaltung, ob Ihre
+Hochschule teilnimmt und ob Claude Code dort
+verpflichtend ist — zum Kennenlernen
 von Agenten reichen auch die kostenlosen Wege in der
 [Übersicht](README.md).
 
@@ -200,8 +200,9 @@ ohne eine Sitzung zu starten.
 ## Wenn etwas nicht geht
 
 Erst „Typische Fehler" oben, dann `claude doctor` und
-in der Sitzung `/status`. Bleibt es beim Fehler: im
-Kurs melden mit der Ausgabe von `claude doctor` und
-der Fehlermeldung — ohne Anmeldecode und ohne Inhalte
+in der Sitzung `/status`. Bleibt es beim Fehler:
+Wenden Sie sich an die Betreuung Ihrer
+Lehrveranstaltung, mit der Ausgabe von `claude doctor`
+und der Fehlermeldung — ohne Anmeldecode und ohne Inhalte
 aus `~/.claude/`. Fragen zu Abrechnung und Abo klärt
 nur Anthropic (<https://support.claude.com>).

@@ -1,6 +1,6 @@
 # macOS: clawbook auf dem eigenen Mac
 
-Stand: 2026-10-12
+Stand: 2026-12-23
 
 **Vom Projekt nicht getestet.** Das Image ist für Windows mit
 WSLC gebaut und wird dort geprüft. Auf dem Mac läuft es in
@@ -199,12 +199,12 @@ docker logs clawbook
 **Warten Sie, bis `docker logs clawbook` den Kasten mit den
 Verbindungsdaten zeigt** — vorher gibt es den SSH-Schlüssel
 noch nicht. Der Kasten nennt den **privaten SSH-Schlüssel**
-und das **Passwort der Dateifreigabe**. Er ist für den
-Hauptweg unter Windows formuliert (`mstsc`,
-`%USERPROFILE%`, Samba über Port 445 und die IP der
-WSL-Distribution); auf diesem Weg gilt stattdessen:
-Bildschirm und SSH wie unten, Samba unter
-`127.0.0.1:4445`.
+und das **Passwort der Dateifreigabe**. Er ist für
+Windows formuliert (`mstsc`, `%USERPROFILE%`; die Zeile
+zur Dateifreigabe nennt Port 445 und die IP einer
+WSL-Distribution, wie sie für podman in WSL gilt); auf
+diesem Weg gilt stattdessen: Bildschirm und SSH wie
+unten, Samba unter `127.0.0.1:4445`.
 
 Ob alles läuft: Bei Docker steht in `docker ps` nach dem
 Kaltstart `(healthy)` — das Image prüft selbst, ob seine
@@ -319,8 +319,8 @@ Container und legen ihn mit demselben Volume neu an — das
 Home bleibt, **wenn es im Volume liegt**. Deshalb vorher
 prüfen und sichern:
 
-0. **Sicherung schreiben** (Abschnitt 9). Immer.
-1. **Prüfen, dass das Home im Volume liegt:**
+1. **Sicherung schreiben** (Abschnitt 9). Immer.
+2. **Prüfen, dass das Home im Volume liegt:**
 
    ```bash
    docker inspect clawbook --format '{{json .Mounts}}'
@@ -332,7 +332,7 @@ prüfen und sichern:
    entfernen, sondern erst mit `docker exec clawbook tar
    -C /home/student -cpf - . > home-rettung.tar` sichern.
 
-2. Neues Image ziehen, Container anhalten und entfernen:
+3. Neues Image ziehen, Container anhalten und entfernen:
 
    ```bash
    docker pull ghcr.io/schlingensiepen/clawbook-lehre:latest

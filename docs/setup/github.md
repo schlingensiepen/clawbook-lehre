@@ -1,6 +1,6 @@
 # GitHub: git, gh und Copilot CLI
 
-Stand: 2026-11-28
+Stand: 2026-12-23
 
 > Die Anbieter ändern ihre Seiten, Menüs und Angebote
 > laufend. Sieht etwas anders aus als hier beschrieben,
@@ -25,7 +25,7 @@ Stand 2026-10-05). Ohne Studierenden-Nachweis gibt es
 den Plan „Copilot Free" mit kleinem Kontingent; Copilot
 Pro kostet laut derselben Seite 10 US-Dollar im Monat
 und verlängert sich automatisch (Kündigung unter
-Settings → Billing). Für den Kurs brauchen Sie kein
+Settings → Billing). Zum Einstieg brauchen Sie kein
 bezahltes Copilot.
 
 ## Beim Anbieter
@@ -413,8 +413,9 @@ GitHub-Konto unter Settings → Copilot.
 Erst „Typische Fehler" oben, dann
 `clawbook github status`, `ssh -T git@github.com` und
 `git config --global --list` ausführen. Bleibt es beim
-Fehler: im Kurs melden mit Befehl und Meldung — ohne
+Fehler: Wenden Sie sich an die Betreuung Ihrer
+Lehrveranstaltung, mit Befehl und Meldung — ohne
 den Anmeldecode und ohne Inhalte aus `~/.config/gh/`.
 Fragen zum Studierenden-Antrag beantwortet nur GitHub
-Education (<https://education.github.com>); der Kurs
-kann die Prüfung nicht beschleunigen.
+Education (<https://education.github.com>); die
+Betreuung kann die Prüfung nicht beschleunigen.

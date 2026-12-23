@@ -1,6 +1,6 @@
 # Agenten-Ausstattung: Werkzeuge für alle Agenten
 
-Stand: 2026-11-28
+Stand: 2026-12-23
 
 Im clawbook sind fünf Coding-Agenten installiert: Claude
 Code (`claude`), Codex (`codex`), GitHub Copilot CLI
@@ -239,8 +239,10 @@ Umgebungsvariablen an den Wiki.js-Server weiter.
 **Wann:** bei jedem Start des Containers, im
 Hintergrund nach der Wiederherstellung der Pakete (die
 Anmeldung per SSH wartet nicht darauf), nach jedem
-`clawbook pakete add` und `clawbook pakete remove` und
-nach jedem `clawbook agenten schluessel`. Von Hand
+`clawbook pakete add`, `clawbook pakete remove` und
+`clawbook pakete aktualisieren` (auch über das
+Update-Angebot beim Start) und nach jedem
+`clawbook agenten schluessel`. Von Hand
 jederzeit mit:
 
 ```bash

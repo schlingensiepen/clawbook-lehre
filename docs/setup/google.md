@@ -1,6 +1,6 @@
 # Google: Antigravity, NotebookLM, Stitch
 
-Stand: 2026-10-12
+Stand: 2026-12-23
 
 > Die Anbieter ändern ihre Seiten, Menüs und Angebote
 > laufend. Sieht etwas anders aus als hier beschrieben,
@@ -46,7 +46,7 @@ Studierendenstatus, gültig bis 31.12.2026
 laut Google-Hilfe unter anderem die NotebookLM-Limits.
 Nach dem Gratisjahr wird der Plan kostenpflichtig,
 wenn Sie ihn nicht kündigen — Datum in den Kalender.
-Für den Kurs reichen die kostenlosen Stufen.
+Zum Einstieg reichen die kostenlosen Stufen.
 
 Menüpfade unten gelten zum genannten Stand; Google
 baut seine Oberflächen oft um.
@@ -412,7 +412,8 @@ echter Entwurf zeigt es.
 Erst „Typische Fehler" oben. Bei NotebookLM in dieser
 Reihenfolge prüfen: Fenster B zeigt den Bildschirm?
 Was meldet `clawbook notebooklm`? Bei Stitch `clawbook agenten` und `claude
-mcp get stitch`. Im Kurs melden mit Befehl und Meldung —
+mcp get stitch`. Wenden Sie sich an die Betreuung Ihrer
+Lehrveranstaltung, mit Befehl und Meldung —
 ohne Schlüssel und ohne Dateien aus `~/.notebooklm/`,
 `~/.clawbook/secrets` oder
 `~/.gemini/config/mcp_config.json`. Probleme mit dem

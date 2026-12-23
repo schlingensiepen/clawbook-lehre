@@ -1,6 +1,6 @@
 # OpenCode mit verschiedenen Anbietern
 
-Stand: 2026-10-12
+Stand: 2026-12-23
 
 > Die Anbieter ändern ihre Seiten, Menüs und Angebote
 > laufend. Sieht etwas anders aus als hier beschrieben,
@@ -177,6 +177,7 @@ und `opencode models`. Meist liegt es nicht an
 OpenCode, sondern am Anbieter dahinter — die Lösung
 steht dann auf dessen Seite ([OpenRouter](openrouter.md),
 [OpenAI](openai.md), [Anthropic](anthropic.md),
-[GitHub](github.md)). Im Kurs melden mit Anbieter,
+[GitHub](github.md)). Sonst wenden Sie sich an die
+Betreuung Ihrer Lehrveranstaltung, mit Anbieter,
 Modellkennung und Meldung — ohne Inhalte aus
 `~/.local/share/opencode/auth.json`.
