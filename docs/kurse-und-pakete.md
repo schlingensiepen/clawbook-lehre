@@ -24,7 +24,7 @@ Anführungszeichen.
 >   Dort finden Sie **[11] Kurse und Technikpakete** und **[9] VS Code
 >   starten**.
 > - **VS Code**: über **[9] VS Code starten** oder den Startmenü-Eintrag
->   „clawbook VS Code" (je Kurs „clawbook VS Code – <Kurs>").
+>   „clawbook VS Code“ (je Kurs „clawbook VS Code – <Kurs>“).
 > - **Terminal im Container**: in VS Code im Menü **Terminal → Neues
 >   Terminal** (englisch *Terminal → New Terminal*), oder in PowerShell
 >   `ssh clawbook`. Befehle in `bash`-Blöcken tippen Sie dort, nicht in
@@ -82,11 +82,11 @@ Die drei Begriffe auf einen Blick:
 
 | Begriff | Was es ist | Wo es liegt | Wie es entsteht |
 |---|---|---|---|
-| Technikpaket | Werkzeuge einer Technik, zum Beispiel Java | im Container | als Teil eines Kurses oder einzeln im Menü „Pakete und Kurse" |
-| Kurs | Zusammenstellung von Technikpaketen für eine Lehrveranstaltung | im Container | im Menü „Pakete und Kurse" (Abschnitt 2) |
+| Technikpaket | Werkzeuge einer Technik, zum Beispiel Java | im Container | als Teil eines Kurses oder einzeln im Menü „Pakete und Kurse“ |
+| Kurs | Zusammenstellung von Technikpaketen für eine Lehrveranstaltung | im Container | im Menü „Pakete und Kurse“ (Abschnitt 2) |
 | VSCodePack | ein eigenes VS Code für einen Kurs (oder das Grundpack) | unter Windows | das Verwaltungs-Skript richtet es ein (Abschnitt 3) |
 
-Verwechseln Sie „Pack" und „Paket" nicht: Ein
+Verwechseln Sie „Pack“ und „Paket“ nicht: Ein
 **VSCodePack** ist ein VS Code unter Windows. Ein
 **Paket** (Kurs oder Technikpaket) ist Software im
 Container, installiert von der Paketverwaltung `apt`.
@@ -107,8 +107,8 @@ Lehrveranstaltung.
 
 Sie brauchen dafür eine Internetverbindung und, je nach
 Kurs, einige Minuten Zeit. Es gibt zwei Wege zum selben
-Menü. Der Menüpunkt „Kurse und Technikpakete" im
-Windows-Skript und der Menüpunkt „Pakete und Kurse" im
+Menü. Der Menüpunkt „Kurse und Technikpakete“ im
+Windows-Skript und der Menüpunkt „Pakete und Kurse“ im
 Container sind dasselbe Menü; das Windows-Skript öffnet
 nur das Menü im Container.
 
@@ -124,7 +124,7 @@ nur das Menü im Container.
   Im Menü **[11] Kurse und Technikpakete** wählen. Läuft
   der Container nicht, startet das Skript ihn zuerst
   („Der Container läuft nicht – ich starte ihn
-  zuerst."). Der Vorteil dieses Wegs: Wenn Sie das Menü
+  zuerst.“). Der Vorteil dieses Wegs: Wenn Sie das Menü
   im Container mit Enter verlassen, richtet das Skript
   gleich das passende VS Code ein (Abschnitt 3). Danach
   endet das Skript; VS Code starten Sie mit einem
@@ -140,8 +140,8 @@ nur das Menü im Container.
   (Abschnitt 3).
 
 Zuerst meldet `clawbook` „Paketquellen werden aktualisiert
-...". Dann zeigt es die Kurse; `[ ]` heißt „nicht
-installiert", `[x]` heißt „installiert":
+...“. Dann zeigt es die Kurse; `[ ]` heißt „nicht
+installiert“, `[x]` heißt „installiert“:
 
 ```text
 Pakete und Kurse - Kurse
@@ -159,7 +159,7 @@ Geben Sie die Nummer des Kurses ein und drücken Sie Enter. Wollen Sie
 vorher wissen, was ein Kurs mitbringt, geben Sie `d` und seine Nummer
 ein (zum Beispiel `d1`); `clawbook` zeigt dann seine Doku.
 `clawbook` bestätigt die Wahl, zum Beispiel „kurs-inf
-hinzufügen (Kurs Ingenieurinformatik).", und übergibt an
+hinzufügen (Kurs Ingenieurinformatik).“, und übergibt an
 die Paketverwaltung von Debian (`apt`). Die zeigt, welche
 Pakete sie installiert und wie viel sie herunterlädt, und
 fragt, ob sie fortfahren soll — etwa so (gekürzt; Zahlen
@@ -178,9 +178,9 @@ durch; das ist normal.
 Bei `kurs-iot` kommt jetzt noch die Frage nach
 PlatformIO (unten). Am Ende meldet `clawbook`
 „Installiert: kurs-inf. Stand gespeichert in
-/home/student/.clawbook/stand.json." und „Für VS Code
+/home/student/.clawbook/stand.json.“ und „Für VS Code
 unter Windows: Das passende VSCodePack richtet das
-Windows-Skript ein." In der Liste steht der Kurs jetzt
+Windows-Skript ein.“ In der Liste steht der Kurs jetzt
 mit `[x]`. Mit Enter kommen Sie zurück.
 
 **So viel wird heruntergeladen** (ungefähre Werte):
@@ -209,7 +209,7 @@ bringt PlatformIO mit, das Werkzeug für Programme auf
 Mikrocontrollern wie dem ESP32. Für den ersten Build
 braucht PlatformIO noch eine große Plattform mit Compiler.
 Nach der Installation, noch vor der Meldung
-„Installiert: …", fragt `clawbook` deshalb:
+„Installiert: …“, fragt `clawbook` deshalb:
 
 ```text
 PlatformIO für ESP32 vorladen
@@ -224,13 +224,13 @@ PlatformIO jetzt vorladen? [j/N]
 - Antworten Sie mit `j`, wenn Sie eine stabile Verbindung
   und genug Platz haben. `clawbook` meldet „PlatformIO
   lädt jetzt die ESP32-Plattform (etwa 6 GB) und baut ein
-  Testprojekt. Bitte warten ..." und am Ende
+  Testprojekt. Bitte warten ...“ und am Ende
   „PlatformIO ist vorgeladen (…); ~/.platformio belegt
-  …". Bis zu 20 Minuten Warten sind dabei normal;
+  …“. Bis zu 20 Minuten Warten sind dabei normal;
   brechen Sie nicht ab und lassen Sie das Fenster offen.
-- Enter heißt „nein". Dann erscheint „PlatformIO
+- Enter heißt „nein“. Dann erscheint „PlatformIO
   vorladen (etwa 6 GB) später mit: clawbook pakete
-  vorladen". Sie können das jederzeit nachholen:
+  vorladen“. Sie können das jederzeit nachholen:
 
   ```bash
   clawbook pakete vorladen
@@ -257,7 +257,7 @@ Im Container ist der Kurs „Ingenieurinformatik“ (kurs-inf) installiert, das 
 
 Enter bestätigt. Das Skript lädt VS Code bei Microsoft
 (etwa 150 MB), prüft und entpackt es und richtet es ein —
-dieselben Schritte „[1/4]" bis „[4/4]" wie bei der
+dieselben Schritte „[1/4]“ bis „[4/4]“ wie bei der
 [Installation](installation.md), Abschnitt 5. Jedes
 VSCodePack ist ein eigenes VS Code und braucht unter
 Windows etwa 1 GB Platz. Zum Schluss legt das Skript
@@ -296,9 +296,9 @@ ein VSCodePack ein und bringt vorhandene auf den neuesten
 Stand. Das ist auch der richtige Weg, wenn Ihnen in
 VS Code Erweiterungen fehlen, nachdem Sie einen weiteren
 Kurs oder ein Technikpaket hinzugefügt haben. Am Ende
-meldet das Skript „… von … VSCodePacks sind bereit." und
+meldet das Skript „… von … VSCodePacks sind bereit.“ und
 fragt „VS Code jetzt starten und mit clawbook verbinden?
-[J/n]".
+[J/n]“.
 
 ## 4. VS Code starten
 
@@ -316,8 +316,8 @@ fragt „VS Code jetzt starten und mit clawbook verbinden?
   ```
 
 - **Startmenü.** Jedes VSCodePack hat einen eigenen
-  Eintrag: „clawbook VS Code" für das Grundpack,
-  „clawbook VS Code – Ingenieurinformatik" und so weiter
+  Eintrag: „clawbook VS Code“ für das Grundpack,
+  „clawbook VS Code – Ingenieurinformatik“ und so weiter
   für die Kurse. Der Eintrag startet zuerst den Container
   und dann VS Code.
 
@@ -341,7 +341,7 @@ Ihre Dateien im Home bleiben.
 `apt` zeigt, was es entfernt, und fragt nach; Enter
 bestätigt. Technikpakete, die ein anderer installierter
 Kurs noch braucht, bleiben. Am Ende steht „Entfernt:
-kurs-inf. Stand gespeichert in …".
+kurs-inf. Stand gespeichert in …“.
 
 Das passende VSCodePack entfernt das Skript nicht von
 selbst; es fragt (nach [11] gleich danach, sonst beim
@@ -399,7 +399,7 @@ VSCodePack. Seine Erweiterungen kommen in alle
 VSCodePacks: Beim nächsten **[9]** oder **[1]** gleicht
 das Skript die vorhandenen VSCodePacks ab („Die
 Beschreibung des VSCodePacks … hat sich geändert; ich
-gleiche Erweiterungen und Einstellungen ab."); dasselbe
+gleiche Erweiterungen und Einstellungen ab.“); dasselbe
 tut **[10]**, dann **[1]**.
 
 Dasselbe geht ohne Menü:
@@ -436,7 +436,7 @@ Für Craft Anything gibt es eine neue Version. Jetzt aktualisieren? [j/N]
 
 - Mit `j` aktualisiert `clawbook` die Paketquellen und
   spielt die neue Version ein; `apt` zeigt dabei, was es
-  tut. Am Ende steht „Craft Anything ist jetzt aktuell."
+  tut. Am Ende steht „Craft Anything ist jetzt aktuell.“
 - Mit Enter (nein) bleibt alles, wie es ist. Die Frage
   kommt beim nächsten Öffnen des Menüs wieder; nachholen
   können Sie es jederzeit mit
@@ -482,7 +482,7 @@ So läuft das ab:
 - Die Wiederherstellung läuft **im Hintergrund**. Sie
   können sich währenddessen schon mit `ssh clawbook`
   anmelden; das clawbook-Menü zeigt dann die Zeile
-  „Pakete nach neuem Image: werden eingespielt (…)" mit
+  „Pakete nach neuem Image: werden eingespielt (…)“ mit
   den Paketnamen. Bis sie fertig ist, fehlen im Container
   noch Werkzeuge.
 - **[9] und [10] warten** auf die Wiederherstellung,
@@ -495,13 +495,13 @@ So läuft das ab:
 
   Während des Wartens erscheint alle paar Sekunden ein
   Punkt. Ist alles da, meldet das Skript „Die Kurse und
-  Technikpakete sind wiederhergestellt." und macht
+  Technikpakete sind wiederhergestellt.“ und macht
   weiter.
 - **[1] wartet nicht**, sondern verschiebt nur den
   Abgleich der VSCodePacks: „Im Container werden gerade
   die Kurse und Technikpakete wiederhergestellt. Den
   Abgleich mit den VSCodePacks macht das Skript beim
-  nächsten Start von VS Code (Menüpunkt [9])."
+  nächsten Start von VS Code (Menüpunkt [9]).“
 
 Dauert es länger als 10 Minuten (langsame Verbindung)
 oder haben Sie eine Taste gedrückt, geht das Skript
@@ -509,12 +509,12 @@ trotzdem weiter: „Die Wiederherstellung läuft im
 Hintergrund weiter. Es geht trotzdem weiter; bis sie
 fertig ist, fehlen im Container noch Werkzeuge. Fehlen
 danach Erweiterungen in VS Code, richten Sie die
-VSCodePacks mit Menüpunkt [10] erneut ein."
+VSCodePacks mit Menüpunkt [10] erneut ein.“
 
 Den Fortschritt sehen Sie im Container mit `clawbook
 status` (oder Menüpunkt 1) in der Zeile
-„Wiederherstellung:" — mit „läuft", „fertig" oder
-„FEHLER" — und ausführlich im Protokoll:
+„Wiederherstellung:“ — mit „läuft“, „fertig“ oder
+„FEHLER“ — und ausführlich im Protokoll:
 
 ```bash
 tail -f ~/.clawbook/restore.log
@@ -624,46 +624,46 @@ Ihrem Home.
 
 - **„Warnung: Keine Verbindung zum Internet: Die
   Paketquellen sind nicht erreichbar. clawbook arbeitet
-  mit den zuletzt geladenen Paketlisten."** — prüfen Sie
+  mit den zuletzt geladenen Paketlisten.“** — prüfen Sie
   die Verbindung und versuchen Sie es erneut. Ohne
   Internet lässt sich nur installieren, was schon im
   Paket-Cache liegt.
 - **„Die Paketquelle clawbook-apt kennt noch keine Pakete;
-  aktualisieren mit: clawbook pakete katalog"** — die
+  aktualisieren mit: clawbook pakete katalog“** — die
   Paketliste wurde noch nie geladen, meist wegen fehlender
   Verbindung. Mit Internet erneut versuchen.
-- **„Nicht in der Paketquelle: …"** — der Name ist
+- **„Nicht in der Paketquelle: …“** — der Name ist
   vertippt, oder das Paket gibt es nicht mehr. Die
   richtigen Namen zeigt `clawbook pakete katalog`.
 - **„Die Installation ist fehlgeschlagen oder wurde
-  abgebrochen (apt-get …)."** — Sie haben die Frage von
+  abgebrochen (apt-get …).“** — Sie haben die Frage von
   `apt` verneint, oder der Download ist abgebrochen.
   Wählen Sie den Kurs einfach noch einmal; was schon
   geladen ist, lädt `apt` nicht erneut.
 - **„Hinweis: Die Wiederherstellung der Pakete läuft
   noch. Die Installation wartet, bis sie fertig ist; die
   Paketlisten werden dabei vielleicht nicht
-  aktualisiert."** — kein Fehler: Nach einer
+  aktualisiert.“** — kein Fehler: Nach einer
   Aktualisierung läuft noch die Wiederherstellung
   (Abschnitt 7); `clawbook` macht danach von selbst
   weiter. Bei **„Die Paketverwaltung ist gerade belegt
-  (läuft eine Installation?)."** warten Sie ebenfalls,
+  (läuft eine Installation?).“** warten Sie ebenfalls,
   bis die andere Installation fertig ist, und versuchen
   es dann erneut.
 - **„Das Menü für Kurse und Technikpakete gibt es erst
-  mit einem neueren Image."** — das Image ist älter als
+  mit einem neueren Image.“** — das Image ist älter als
   das Skript. Aktualisieren Sie mit Menüpunkt [2]
   (siehe [Pflege](pflege.md), Abschnitt 3).
 - **Im clawbook-Menü steht „Pakete nach neuem Image:
   FEHLER, siehe Status (1); erneut: clawbook
-  wiederherstellen"**, oder das Skript meldet „Hinweis:
+  wiederherstellen“**, oder das Skript meldet „Hinweis:
   Die Wiederherstellung der Kurse und Technikpakete im
   Container ist fehlgeschlagen. Prüfen Sie sie mit
-  Menüpunkt [11]." — Menüpunkt 1 (`clawbook status`)
+  Menüpunkt [11].“ — Menüpunkt 1 (`clawbook status`)
   nennt den Grund. Häufig ist es fehlendes Internet:
   „Ohne Internet gelingt das nur, wenn alle Pakete im
-  Cache liegen." oder „Kein Netz, und im Paket-Cache
-  fehlt etwas für: …". Sorgen Sie für eine Verbindung
+  Cache liegen.“ oder „Kein Netz, und im Paket-Cache
+  fehlt etwas für: …“. Sorgen Sie für eine Verbindung
   und starten Sie die Wiederherstellung im Container
   neu:
 
@@ -672,7 +672,7 @@ Ihrem Home.
   ```
 
   Ist alles da, meldet sie „Nichts wiederherzustellen:
-  Alle Pakete aus dem Stand sind installiert."
+  Alle Pakete aus dem Stand sind installiert.“
 - **Die Wiederherstellung dauert sehr lange** — sie lädt
   nach, was nicht im Cache liegt, etwa nach einem Umzug
   mit einer älteren Sicherung. Den Fortschritt zeigt
@@ -680,11 +680,11 @@ Ihrem Home.
 - **„Für den Kurs „…“ gibt es keine brauchbare
   Beschreibung aus dem Container. Dieses VSCodePack wird
   übersprungen. Ist der Kurs im Container installiert
-  (Menüpunkt [11])?"** — der Kurs fehlt im Container,
+  (Menüpunkt [11])?“** — der Kurs fehlt im Container,
   oder die Wiederherstellung ist noch nicht fertig.
   Prüfen Sie mit [11], ob der Kurs `[x]` hat. Meldet das
-  Skript stattdessen „Die Kursbeschreibung für „…“ …"
-  mit „Das VSCodePack „…“ wird übersprungen.", ist die
+  Skript stattdessen „Die Kursbeschreibung für „…“ …“
+  mit „Das VSCodePack „…“ wird übersprungen.“, ist die
   Beschreibung des Kurses fehlerhaft oder zu neu für das
   Skript; führen Sie den Befehl von der Startseite
   erneut aus (er holt das neueste Skript) und melden Sie
@@ -695,12 +695,12 @@ Ihrem Home.
   Skript bringt alle VSCodePacks auf den Stand des
   Containers. Danach VS Code neu starten.
 - **„Das Vorladen hat nicht geklappt (pio …). Später
-  erneut: clawbook pakete vorladen"** — meist ist die
+  erneut: clawbook pakete vorladen“** — meist ist die
   Verbindung abgebrochen oder der Platz knapp. Mit
   stabiler Verbindung `clawbook pakete vorladen`
   wiederholen.
 - **„PlatformIO fehlt: zuerst clawbook pakete add
-  clawbook-embedded (oder kurs-iot)."** — PlatformIO
+  clawbook-embedded (oder kurs-iot).“** — PlatformIO
   kommt erst mit `kurs-iot` (Abschnitt 2).
 - **`tshark` darf nach der Installation nicht
   mitschneiden** — das Recht dazu gilt ab der nächsten
@@ -710,10 +710,10 @@ Ihrem Home.
   ersten Start noch die Datenbank an. Einige Sekunden
   warten und erneut versuchen.
 - **<http://localhost:1880> geht nicht** — ist VS Code
-  verbunden und steht 1880 im Reiter „Ports"? Ist
+  verbunden und steht 1880 im Reiter „Ports“? Ist
   `kurs-iot` (oder `clawbook-nodered`) installiert?
 - **Das Home wird voll** — `clawbook status` zeigt in
-  der Zeile „Paket-Cache:", wie viel die aufbewahrten
+  der Zeile „Paket-Cache:“, wie viel die aufbewahrten
   Pakete belegen; dazu kommt gegebenenfalls
   `~/.platformio`. Den Paket-Cache leeren Sie mit
   `sudo apt-get clean`. Dann braucht die nächste

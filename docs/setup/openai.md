@@ -41,7 +41,7 @@ automatisieren.
 1. Auf <https://chatgpt.com> ein Konto anlegen oder
    das bestehende nutzen.
 2. Zum Ausprobieren reicht der kostenlose Plan. Wenn
-   das Kontingent nicht reicht, unter „Upgrade" einen
+   das Kontingent nicht reicht, unter „Upgrade“ einen
    Plan wählen. **Abos verlängern sich monatlich
    automatisch**; kündigen unter Settings →
    Subscription, Datum in den Kalender.
@@ -49,11 +49,11 @@ automatisieren.
 ### Weg 2: API-Schlüssel
 
 1. Auf <https://platform.openai.com> ein Konto
-   anlegen, unter „Billing" Guthaben aufladen.
-   Automatisches Nachladen („auto recharge")
-   ausschalten und unter „Limits" ein monatliches
+   anlegen, unter „Billing“ Guthaben aufladen.
+   Automatisches Nachladen („auto recharge“)
+   ausschalten und unter „Limits“ ein monatliches
    Ausgabenlimit setzen.
-2. Unter „API keys" einen Schlüssel erzeugen und
+2. Unter „API keys“ einen Schlüssel erzeugen und
    sofort kopieren — er wird nur einmal angezeigt.
 
 Abgerechnet wird dann pro Token zu den API-Preisen,
@@ -83,7 +83,7 @@ Codex zeigt einen Link und einen Code. Öffnen Sie den
 Link im Browser unter Windows, melden Sie sich bei
 ChatGPT an und geben Sie den Code ein (siehe
 [Übersicht](README.md), „So klappt die Anmeldung im
-Browser"). Codex meldet im Terminal, dass die
+Browser“). Codex meldet im Terminal, dass die
 Anmeldung geklappt hat. Der Zugang liegt danach in
 `~/.codex/auth.json` — behandeln Sie die Datei wie ein
 Passwort; Codex erneuert die Anmeldung von selbst.
@@ -127,7 +127,7 @@ codex login status
 ```
 
 zeigt, ob und womit Sie angemeldet sind („Logged in
-using ChatGPT" oder „using API key").
+using ChatGPT“ oder „using API key“).
 
 ```bash
 codex doctor
@@ -142,7 +142,7 @@ Durchgang.
   oder meldet, dass der Browser nicht geöffnet werden
   kann** → Im Container gibt es keinen Browser. Immer
   `codex login --device-auth` verwenden.
-- **„Usage limit reached"** oder ähnliche Meldung →
+- **„Usage limit reached“** oder ähnliche Meldung →
   Das Kontingent Ihres ChatGPT-Plans ist für diesen
   Zeitraum verbraucht. Warten, bis es sich erneuert,
   oder den Plan erhöhen. Mit API-Schlüssel gibt es
@@ -161,7 +161,7 @@ Durchgang.
 
 ## Wenn etwas nicht geht
 
-Erst „Typische Fehler" oben, dann `codex doctor`.
+Erst „Typische Fehler“ oben, dann `codex doctor`.
 Bleibt es beim Fehler: Wenden Sie sich an die Betreuung
 Ihrer Lehrveranstaltung, mit der Ausgabe von
 `codex doctor` und der Fehlermeldung — ohne

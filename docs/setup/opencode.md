@@ -41,7 +41,7 @@ Was die Anbieter erlauben (Stand 2026-10-05):
 
 - **OpenAI** erlaubt ausdrücklich, das
   ChatGPT-Kontingent in Partnerprogrammen zu nutzen
-  („Sign in with ChatGPT"); OpenCode ist Partner. Das
+  („Sign in with ChatGPT“); OpenCode ist Partner. Das
   gilt nur für Plus und Pro, nicht für den kostenlosen
   Plan, und Sie können in ChatGPT unter Settings →
   Usage je App ein Wochenlimit setzen (Quelle:
@@ -49,13 +49,13 @@ Was die Anbieter erlauben (Stand 2026-10-05):
 - **Anthropic verbietet** die Nutzung eines
   Claude-Pro/Max-Abos in Fremdprogrammen; OpenCode hat
   diesen Anmeldeweg entfernt und schreibt in seiner
-  Doku: „Anthropic explicitly prohibits this"
+  Doku: „Anthropic explicitly prohibits this“
   (<https://opencode.ai/docs/providers/>). Für
   Anthropic-Modelle in OpenCode brauchen Sie also einen
   API-Schlüssel mit Guthaben aus der Claude Console —
   oder Sie nehmen sie über OpenRouter.
 - **GitHub** schließt im kostenlosen Studierenden-Plan
-  „Drittanbieter-Agenten" aus
+  „Drittanbieter-Agenten“ aus
   (<https://docs.github.com/en/copilot/get-started/plans>).
   Ob OpenCode über Ihren Copilot-Zugang Modelle
   bekommt, probieren Sie am besten aus; die Copilot CLI
@@ -85,12 +85,12 @@ Befehl — so landen sie nicht in der Historie. Dann je
 nach Anbieter:
 
 - **OpenRouter:** Schlüssel einfügen, Enter.
-- **OpenAI:** „ChatGPT Plus/Pro" wählen; OpenCode
+- **OpenAI:** „ChatGPT Plus/Pro“ wählen; OpenCode
   zeigt einen Link für die Anmeldung im Browser unter
   Windows (siehe [Übersicht](README.md), „So klappt
-  die Anmeldung im Browser"). Oder „API key" wählen
+  die Anmeldung im Browser“). Oder „API key“ wählen
   und den Schlüssel einfügen.
-- **Anthropic:** „API key" wählen und den Schlüssel
+- **Anthropic:** „API key“ wählen und den Schlüssel
   aus der Claude Console einfügen. So landet er in
   OpenCodes eigener Datei — und nicht als
   `ANTHROPIC_API_KEY` in Ihrer Shell, wo er Claude
@@ -149,7 +149,7 @@ Liste, ist der Zugang gültig.
 ## Typische Fehler
 
 - **`opencode` startet, aber bei der ersten Frage kommt
-  „no providers configured" oder eine
+  „no providers configured“ oder eine
   Anmeldefehlermeldung** → Kein Anbieter angemeldet
   oder Schlüssel ungültig. `opencode auth list`
   prüfen, mit `opencode auth login` nachholen.
@@ -172,7 +172,7 @@ Liste, ist der Zugang gültig.
 
 ## Wenn etwas nicht geht
 
-Erst „Typische Fehler" oben, dann `opencode auth list`
+Erst „Typische Fehler“ oben, dann `opencode auth list`
 und `opencode models`. Meist liegt es nicht an
 OpenCode, sondern am Anbieter dahinter — die Lösung
 steht dann auf dessen Seite ([OpenRouter](openrouter.md),

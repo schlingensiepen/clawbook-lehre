@@ -14,9 +14,9 @@ Sie haben zwei Möglichkeiten:
   Autostart des Containers per Neustart-Richtlinie.
   Einfach, aber: Wer `docker` aufrufen darf, hat damit
   Root-Rechte auf dem Rechner.
-- **podman** (Abschnitt 3) — läuft „rootless" als Ihr
+- **podman** (Abschnitt 3) — läuft „rootless“ als Ihr
   Benutzer, kein Dienst mit Systemrechten; Autostart über
-  systemd („Quadlet"). Mehr Einrichtung, und **dieser Weg
+  systemd („Quadlet“). Mehr Einrichtung, und **dieser Weg
   ist besonders ungetestet**: Das Image startet als root
   (Prozess-Verwalter, SSH, Bildschirm, Samba), und das
   Zusammenspiel mit rootless podman haben wir nicht
@@ -105,11 +105,11 @@ docker version
 ```
 
 **Hinweis von Docker:** Die Gruppe `docker` gewährt
-„root-level privileges". Auf Ihrem eigenen Rechner ist
+„root-level privileges“. Auf Ihrem eigenen Rechner ist
 das vertretbar, auf einem geteilten nicht.
 
 Nehmen Sie **Docker Engine**, nicht „Docker Desktop for
-Linux": Letzteres startet eine zusätzliche virtuelle
+Linux“: Letzteres startet eine zusätzliche virtuelle
 Maschine, die hier nur bremst.
 
 ### Container anlegen und starten
@@ -214,9 +214,9 @@ mit drei Unterschieden:
 - `--user root` — `keep-id` lässt den Startprozess sonst
   als Ihr Benutzer laufen („the init process within the
   container will run under the current user's UID … unless
-  you explicitly set `--user`", podman-Dokumentation). Das
+  you explicitly set `--user`“, podman-Dokumentation). Das
   Image muss aber als root starten: Der Prozess-Verwalter
-  startet SSH, Bildschirm und Samba. „root" ist hier nur
+  startet SSH, Bildschirm und Samba. „root“ ist hier nur
   root **im Container**; auf Ihrem Rechner bleibt es Ihr
   Benutzer.
 - **Kein `--restart`:** Bei rootless podman startet die
@@ -312,7 +312,7 @@ docker ps
 docker logs clawbook
 ```
 
-Der erste Start („Kaltstart") dauert bis zu drei Minuten;
+Der erste Start („Kaltstart“) dauert bis zu drei Minuten;
 der Container erzeugt dabei seine Schlüssel. **Warten Sie,
 bis `docker logs clawbook` den Kasten mit den
 Verbindungsdaten zeigt** — vorher gibt es den
@@ -326,7 +326,7 @@ diesem Weg gilt stattdessen: Bildschirm und SSH wie
 unten, Samba unter `127.0.0.1:4445`.
 
 Ob alles läuft, zeigt bei Docker `docker ps`: Nach dem
-Kaltstart steht in der Spalte „STATUS" `(healthy)` — das
+Kaltstart steht in der Spalte „STATUS“ `(healthy)` — das
 Image prüft selbst, ob SSH, Bildschirm und Samba
 antworten. Bei podman prüfen Sie mit
 `podman healthcheck run clawbook` (keine Ausgabe und
@@ -356,7 +356,7 @@ Host clawbook
 ```
 
 Prüfen mit `ssh clawbook` — beim ersten Mal „Permanently
-added …". **Ab hier sind Sie im Container**, als `student`;
+added …“. **Ab hier sind Sie im Container**, als `student`;
 die Eingabeaufforderung zeigt `student@…:~$`.
 Vorher fragt der Container beim ersten Mal nach der
 GitHub-Anmeldung (siehe [GitHub](../setup/github.md));
@@ -375,8 +375,8 @@ zurück auf Ihren Rechner.
 ## 6. VS Code, Bildschirm, Dateien
 
 - **VS Code:** wie in der [Installation](../installation.md),
-  Abschnitt 5 — Erweiterung „Remote - SSH", „Connect to
-  Host…" → `clawbook`, Ordner `/home/student/source`.
+  Abschnitt 5 — Erweiterung „Remote - SSH“, „Connect to
+  Host…“ → `clawbook`, Ordner `/home/student/source`.
   Haben Sie `~/source` eingebunden, können Sie den Ordner
   auch direkt lokal öffnen; Terminal und Werkzeuge haben
   Sie dann aber nur über die Remote-Verbindung.
@@ -405,7 +405,7 @@ zurück auf Ihren Rechner.
 - **Dateien:** Mit dem Ordner aus Abschnitt 1 liegen Ihre
   Projekte in `~/source` auf Ihrem Rechner. Die
   Samba-Freigabe (Port 4445) zeigt das ganze Home von
-  `student`; Dateimanager wie GNOME „Dateien" nehmen
+  `student`; Dateimanager wie GNOME „Dateien“ nehmen
   `smb://127.0.0.1:4445/student` (Benutzer `student`,
   Passwort aus dem Start-Kasten) — nicht getestet.
   Zuverlässiger geht es mit `mount.cifs` (Paket
@@ -561,7 +561,7 @@ Mit rootless podman gehören die entpackten Dateien danach
 (`podman run --rm --userns=keep-id:uid=1000,gid=1000 …`).
 Dann Container anlegen (Abschnitt 2 bzw. 3) und SSH
 (Abschnitt 5) wiederholen. Meldet SSH „REMOTE HOST
-IDENTIFICATION HAS CHANGED":
+IDENTIFICATION HAS CHANGED“:
 
 ```bash
 ssh-keygen -R "[127.0.0.1]:2222"
@@ -569,7 +569,7 @@ ssh-keygen -R "[127.0.0.1]:2222"
 
 ## Wenn etwas nicht geht
 
-- **„permission denied" beim Aufruf von `docker`** — Sie
+- **„permission denied“ beim Aufruf von `docker`** — Sie
   sind nicht in der Gruppe `docker`, oder die
   Mitgliedschaft gilt noch nicht: `newgrp docker` oder
   neu anmelden.
@@ -581,7 +581,7 @@ ssh-keygen -R "[127.0.0.1]:2222"
   neben `keep-id`? Ohne das startet der Prozess-Verwalter
   nicht als root.
 - **Quadlet: `systemctl --user start clawbook` meldet
-  „Unit clawbook.service not found"** — Datei liegt nicht
+  „Unit clawbook.service not found“** — Datei liegt nicht
   unter `~/.config/containers/systemd/` oder endet nicht
   auf `.container`; nach Änderungen `daemon-reload`.
   Fehler in der Datei zeigt
@@ -590,12 +590,12 @@ ssh-keygen -R "[127.0.0.1]:2222"
   `loginctl enable-linger` gesetzt? `systemctl --user
   status clawbook` und `journalctl --user -u clawbook`
   zeigen, was passiert ist.
-- **„port is already allocated"** — Port belegt; andere
+- **„port is already allocated“** — Port belegt; andere
   Ports nehmen und `-e CLAWBOOK_SSH_PORT=…` bzw.
   `-e CLAWBOOK_RDP_PORT=…` (Quadlet: `Environment=…`)
   mitgeben, damit der Start-Kasten stimmt; SSH-Config
   anpassen.
-- **`ssh clawbook`: „Connection refused"** — Container
+- **`ssh clawbook`: „Connection refused“** — Container
   läuft nicht oder ist im Kaltstart: `docker ps`.
 - **`ssh clawbook` fragt nach einem Passwort** — Schlüssel
   fehlt, ist unvollständig (zu früh kopiert, vor dem

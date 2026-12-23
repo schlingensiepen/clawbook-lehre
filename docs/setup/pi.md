@@ -8,7 +8,7 @@ Stand: 2026-12-23
 > Seite des Anbieters.
 
 **pi** (`pi`) ist ein quelloffener, bewusst schlanker
-Agent im Terminal („agent harness", MIT-Lizenz). Er
+Agent im Terminal („agent harness“, MIT-Lizenz). Er
 bringt nur wenige Werkzeuge mit — Dateien lesen,
 schreiben und ändern, Befehle ausführen — und lässt sich
 mit Erweiterungen, Skills und eigenen Vorlagen ausbauen.
@@ -21,7 +21,7 @@ Homepage: <https://pi.dev>, Quelltext:
 pi ist **nicht im Image**. Diese Seite ist für alle, die
 ihn zusätzlich ausprobieren wollen; für die Arbeit mit
 clawbook brauchen Sie ihn nicht. Auf dieser Seite gibt es deshalb
-fast nur Schritte der Art **„Das tun Sie selbst"**.
+fast nur Schritte der Art **„Das tun Sie selbst“**.
 
 **Kosten:** pi selbst ist kostenlos. Sie bezahlen den
 Anbieter, dessen Modell Sie benutzen — über einen der
@@ -39,7 +39,7 @@ läuft sofort — mit allen Rechten des Benutzers
 `student`. pi zeigt jeden Schritt an, wartet aber nicht
 auf Ihre Zustimmung. Die Dokumentation von pi sagt das
 selbst („does not ask for approval before every tool
-call") und empfiehlt für alles Unbeaufsichtigte oder
+call“) und empfiehlt für alles Unbeaufsichtigte oder
 Ungeprüfte einen Container
 (<https://github.com/earendil-works/pi/blob/main/packages/coding-agent/docs/security.md>,
 Stand 2026-11-26).
@@ -64,7 +64,7 @@ Im clawbook heißt das:
 - **Texte können den Agenten lenken.** Eine Webseite,
   eine Datei oder ein fremdes Repository kann
   Anweisungen enthalten, denen das Modell folgt („Prompt
-  Injection"). Ohne Rückfrage wird daraus sofort ein
+  Injection“). Ohne Rückfrage wird daraus sofort ein
   ausgeführter Befehl.
 
 Benutzen Sie pi deshalb **nur in einem Container, in dem
@@ -136,7 +136,7 @@ Pakete bei der Installation eigene Skripte ausführen. pi
 braucht sie nicht; die Installationsanleitung von pi
 nennt den Befehl selbst mit dieser Option („Pi does not
 require dependency lifecycle scripts for a normal npm
-installation",
+installation“,
 <https://github.com/earendil-works/pi/blob/main/packages/coding-agent/README.md>,
 Stand 2026-11-26).
 
@@ -151,7 +151,7 @@ Suchpfad, auch im Terminal von VS Code; ein neues
 Terminal brauchen Sie dafür nicht. (In Images vor
 Version 0.11 gilt das nur für neue Anmeldungen per SSH:
 Dort hilft `exec bash -l` oder der Eintrag aus „Typische
-Fehler" unten.)
+Fehler“ unten.)
 
 ### Das tun Sie selbst: anmelden und starten
 
@@ -166,7 +166,7 @@ In pi `/login` eingeben, einen Anbieter wählen und der
 Abfrage folgen. Den Schlüssel geben Sie dort ein, nicht
 in einem Befehl und nicht in `~/.bashrc` (siehe
 [Übersicht](README.md), „Drei Regeln für Schlüssel und
-Zugänge"). pi speichert ihn in `~/.pi/agent/auth.json` —
+Zugänge“). pi speichert ihn in `~/.pi/agent/auth.json` —
 nicht weitergeben. Mit `/model` wählen Sie ein Modell.
 Verlassen mit `/quit` oder zweimal `Strg+C`.
 
@@ -212,7 +212,7 @@ einfache Frage, ist der Zugang gültig.
 
 ## Typische Fehler
 
-- **`npm` meldet `EACCES` oder „permission denied" für
+- **`npm` meldet `EACCES` oder „permission denied“ für
   `/usr/local`** → `--prefix ~/.local` fehlt im Befehl.
   Nicht mit `sudo` wiederholen: Was im System liegt,
   geht mit der nächsten Image-Version verloren.
@@ -242,7 +242,7 @@ einfache Frage, ist der Zugang gültig.
 
 ## Wenn etwas nicht geht
 
-Erst „Typische Fehler" oben, dann die Dokumentation von
+Erst „Typische Fehler“ oben, dann die Dokumentation von
 pi (<https://pi.dev>). pi gehört nicht zum Image; die
 Betreuung Ihrer Lehrveranstaltung hilft dabei nur,
 soweit Zeit bleibt. Melden Sie sich dann mit Befehl und

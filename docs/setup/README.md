@@ -21,7 +21,7 @@ Werkzeuge für einzelne Lehrveranstaltungen — etwa Java,
 .NET, Datenbanken oder PlatformIO für den ESP32 — sind
 nicht von Anfang an im Image. Sie kommen mit einem
 **Kurs**, den Sie hinzufügen: im Verwaltungs-Skript mit
-Menüpunkt [11] „Kurse und Technikpakete" oder nach
+Menüpunkt [11] „Kurse und Technikpakete“ oder nach
 `ssh clawbook` im clawbook-Menü (Punkt 6). Einen Account
 brauchen Sie dafür nicht. Wie das geht, steht in
 [Kurse und Technikpakete](../kurse-und-pakete.md). Nicht
@@ -57,7 +57,7 @@ abläuft, steht auf der [GitHub-Seite](github.md).
 Erst danach starten Sie den WorkspaceManager `wsm`: Er
 übernimmt beim ersten Start Ihren GitHub-Namen. Die
 Reihenfolge aller Accounts steht unten unter
-„Empfohlene Reihenfolge".
+„Empfohlene Reihenfolge“.
 
 ## Begriffe, die auf allen Seiten vorkommen
 
@@ -85,7 +85,7 @@ Hier nur, was bei den Zugängen dazukommt:
 - **Abo oder nach Verbrauch** — ein Abo kostet einen
   festen Betrag im Monat und enthält ein Kontingent,
   das sich regelmäßig erneuert. Beim Bezahlen nach
-  Verbrauch („API-Guthaben", „Credits") laden Sie
+  Verbrauch („API-Guthaben“, „Credits“) laden Sie
   Guthaben auf, und jede Anfrage zieht davon ab — je
   nach Modell und Textmenge. Das Abo ist planbar, das
   Guthaben flexibel; mit einem Agenten, der viel Text
@@ -120,7 +120,7 @@ zwei Wege, die beide in der
 
 - das Terminal in VS Code, nachdem Sie sich mit dem
   Host `clawbook` verbunden haben (Menü „Terminal →
-  New Terminal"; unten links steht „SSH: clawbook"),
+  New Terminal“; unten links steht „SSH: clawbook“),
   oder
 - PowerShell unter Windows, darin `ssh clawbook`. Dort
   öffnet sich zuerst das clawbook-Menü; mit `0`
@@ -131,7 +131,7 @@ die Eingabeaufforderung mit `student@…`; in PowerShell
 mit `PS C:\…`. Befehle für den Container stehen auf
 diesen Seiten in `bash`-Blöcken, Befehle für Windows
 in `powershell`-Blöcken. Meldet `ssh clawbook`
-„Connection refused", läuft der Container nicht —
+„Connection refused“, läuft der Container nicht —
 starten Sie ihn wie in [Pflege](../pflege.md),
 Abschnitt 1.
 
@@ -177,7 +177,7 @@ dafür gibt es den Bildschirm per Remote-Desktop, siehe
 
 | Account | Werkzeuge im clawbook | Kosten für Studierende (Stand 2026-10-05) |
 |---|---|---|
-| [GitHub](github.md) | `git`, `gh`, Copilot CLI (`copilot`), `wsm` (legt Repositories an) | kostenlos; Copilot kostenlos über den Plan „Copilot Student" des GitHub Student Developer Pack |
+| [GitHub](github.md) | `git`, `gh`, Copilot CLI (`copilot`), `wsm` (legt Repositories an) | kostenlos; Copilot kostenlos über den Plan „Copilot Student“ des GitHub Student Developer Pack |
 | [Anthropic](anthropic.md) | Claude Code (`claude`) | kostenpflichtig: Abo Claude Pro oder Max, oder Guthaben nach Verbrauch; kein eigener Studierenden-Rabatt |
 | [OpenAI](openai.md) | Codex (`codex`) | ChatGPT-Konto; schon der kostenlose Plan enthält laut OpenAI ein Codex-Kontingent, mehr mit Go/Plus/Pro |
 | [OpenRouter](openrouter.md) | OpenCode und andere Werkzeuge mit OpenAI-kompatiblem Zugang | Guthaben nach Verbrauch; einige Modelle kostenlos mit Tageslimit |
@@ -324,7 +324,7 @@ erkennen, dass es geklappt hat.
 ## Wenn etwas nicht geht
 
 Jede Anbieter-Seite hat einen Abschnitt „Typische
-Fehler" mit Symptom und Lösung — dort zuerst
+Fehler“ mit Symptom und Lösung — dort zuerst
 nachsehen. Danach in dieser Reihenfolge:
 
 1. Sind Sie im Container (`student@…`) oder in

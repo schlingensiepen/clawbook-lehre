@@ -28,7 +28,7 @@ unter Windows.
   Docker-Dokumentation: Windows 10 ab 22H2, Windows 11 ab
   23H2, WSL ab 2.1.5, 8 GB RAM). Prüfen in PowerShell mit
   `wsl --version`; fehlt WSL, installiert es
-  `wsl --install` in einer PowerShell „als Administrator",
+  `wsl --install` in einer PowerShell „als Administrator“,
   danach Windows neu starten. Das erstmalige Einrichten
   von WSL 2 braucht laut Docker Administrator-Rechte —
   einmalig pro Rechner.
@@ -37,7 +37,7 @@ unter Windows.
 - **Mindestens 20 GB** freier Platz.
 - **Lizenz** (Stand Oktober 2026, prüfen Sie selbst):
   Docker Desktop ist laut Docker kostenlos für „personal
-  use, education, and non-commercial open source projects"
+  use, education, and non-commercial open source projects“
   sowie Firmen unter 250 Beschäftigten und 10 Mio. USD
   Umsatz. Als Studierende mit eigenem Rechner fallen Sie
   darunter. Beim ersten Start müssen Sie die
@@ -50,19 +50,19 @@ unter Windows.
 1. Installer laden von
    <https://docs.docker.com/desktop/setup/install/windows-install/>
    und ausführen. Der Installer fragt zwei Dinge:
-   - **Installationsart:** „per-user" (Vorgabe, empfohlen)
+   - **Installationsart:** „per-user“ (Vorgabe, empfohlen)
      installiert nach `%LOCALAPPDATA%\Programs\DockerDesktop`
-     und „requires no administrator privileges"; „all
-     users" fragt nach Administrator-Rechten. Nehmen Sie
-     „per-user".
-   - **Unterbau:** „Use WSL 2 instead of Hyper-V"
+     und „requires no administrator privileges“; „all
+     users“ fragt nach Administrator-Rechten. Nehmen Sie
+     „per-user“.
+   - **Unterbau:** „Use WSL 2 instead of Hyper-V“
      angehakt lassen.
 2. Docker Desktop starten, die Nutzungsbedingungen
    akzeptieren. Ein Docker-Konto brauchen Sie nicht;
-   „Skip" bzw. „Continue without signing in" wählen.
+   „Skip“ bzw. „Continue without signing in“ wählen.
 3. In Docker Desktop unter **Settings → General** das
    Häkchen **„Start Docker Desktop when you sign in to
-   your computer"** setzen. Ohne das Häkchen läuft der
+   your computer“** setzen. Ohne das Häkchen läuft der
    Container nach einem Neustart erst, wenn Sie Docker
    Desktop von Hand öffnen.
 4. Prüfen — in PowerShell:
@@ -71,7 +71,7 @@ unter Windows.
    docker version
    ```
 
-   Zeigt es einen „Server"-Abschnitt, läuft Docker.
+   Zeigt es einen „Server“-Abschnitt, läuft Docker.
 
 ## 3. Container anlegen und starten
 
@@ -114,7 +114,7 @@ Was die Teile bedeuten:
   VS Code (Abschnitt 5).
 
 Beim ersten Mal lädt Docker zuerst das Image (mehrere
-Gigabyte, einige Minuten). Der erste Start („Kaltstart")
+Gigabyte, einige Minuten). Der erste Start („Kaltstart“)
 dauert danach bis zu drei Minuten: Der Container erzeugt
 seine Schlüssel. Prüfen:
 
@@ -123,7 +123,7 @@ docker ps
 docker logs clawbook
 ```
 
-`docker ps` zeigt den Container; in der Spalte „STATUS"
+`docker ps` zeigt den Container; in der Spalte „STATUS“
 steht nach dem Kaltstart `(healthy)` — das Image prüft
 selbst, ob seine Dienste antworten. **Warten Sie, bis
 `docker logs clawbook` den Kasten mit den Verbindungsdaten
@@ -170,7 +170,7 @@ ssh clawbook
 ```
 
 Beim ersten Mal merkt sich SSH den Container als bekannten
-Rechner („Permanently added …"). **Ab hier sind Sie im
+Rechner („Permanently added …“). **Ab hier sind Sie im
 Container**, als `student`; die Eingabeaufforderung zeigt
 `student@…:~$`.
 Vorher fragt der Container beim ersten Mal nach der
@@ -192,8 +192,8 @@ zurück nach Windows.
 Beides geht genau wie im Hauptweg — siehe
 [Installation](../installation.md), Abschnitte 5 und 6:
 
-- **VS Code:** Erweiterung „Remote - SSH", „Connect to
-  Host…" → `clawbook`, Ordner `/home/student/source`.
+- **VS Code:** Erweiterung „Remote - SSH“, „Connect to
+  Host…“ → `clawbook`, Ordner `/home/student/source`.
 - **Bildschirm:** `mstsc /v:localhost:3390`,
   Zertifikatswarnung bestätigen, kein Passwort.
 
@@ -328,7 +328,7 @@ Danach den `docker run`-Befehl aus Abschnitt 3 ausführen
 und SSH wie in Abschnitt 4 einrichten — der Schlüssel aus
 der Sicherung ist jetzt der gültige. Hat der Rechner den
 Container schon einmal gekannt, meldet SSH „REMOTE HOST
-IDENTIFICATION HAS CHANGED"; dann:
+IDENTIFICATION HAS CHANGED“; dann:
 
 ```powershell
 ssh-keygen -R "[127.0.0.1]:2222"
@@ -364,7 +364,7 @@ von der Startseite. Entfernen mit
 
 Podman ist frei (Apache-Lizenz) und braucht kein Konto und
 keine Nutzungsbedingungen. Unter Windows läuft es ebenfalls
-in einer WSL-2-Maschine („Podman machine"). Die Befehle
+in einer WSL-2-Maschine („Podman machine“). Die Befehle
 sind dieselben wie oben mit `podman` statt `docker` —
 aber dieser Weg ist **noch weniger erprobt** als Docker
 Desktop, und der automatische Start nach einem Neustart
@@ -376,10 +376,10 @@ fehlt.
    die Dokumentation nennt Administrator-Rechte als
    Voraussetzung). Beim ersten Start bietet es an, Podman
    selbst zu installieren und eine Maschine anzulegen —
-   zustimmen; die Vorgabe ist „rootless". Das reicht: Alle
+   zustimmen; die Vorgabe ist „rootless“. Das reicht: Alle
    Ports von clawbook liegen über 1024.
 2. In **Settings → Preferences** die Punkte „Start on
-   login" und „Autostart engine on launch" eingeschaltet
+   login“ und „Autostart engine on launch“ eingeschaltet
    lassen — dann läuft die Podman-Maschine nach der
    Anmeldung von selbst.
 3. Volume und Container anlegen, ohne Neustart-Richtlinie:
@@ -415,12 +415,12 @@ gehen wie in den Abschnitten 8 und 9 mit `podman` statt
 
 ## Wenn etwas nicht geht
 
-- **`docker version` zeigt keinen „Server"** — Docker
+- **`docker version` zeigt keinen „Server“** — Docker
   Desktop läuft nicht; aus dem Startmenü öffnen und
   warten, bis das Wal-Symbol ruhig ist. Beim ersten Start
   nach der Installation kann Docker eine WSL-Aktualisierung
   verlangen.
-- **„port is already allocated"** bei `docker run` — Port
+- **„port is already allocated“** bei `docker run` — Port
   2222 oder 3390 ist belegt, zum Beispiel vom Container
   des Hauptwegs (WSLC). Den anderen Container anhalten
   oder hier andere Ports nehmen; dann
@@ -428,21 +428,21 @@ gehen wie in den Abschnitten 8 und 9 mit `podman` statt
   `-e CLAWBOOK_RDP_PORT=<port>` mitgeben, damit der
   Start-Kasten die richtigen Nummern zeigt, und die
   SSH-Config anpassen.
-- **`ssh clawbook`: „Connection refused"** — der Container
+- **`ssh clawbook`: „Connection refused“** — der Container
   läuft nicht oder ist noch im Kaltstart: `docker ps`,
   `docker logs clawbook`.
 - **`ssh clawbook` fragt nach einem Passwort** oder meldet
-  „Permissions … are too open" — Schlüsseldatei fehlt,
+  „Permissions … are too open“ — Schlüsseldatei fehlt,
   ist unvollständig (zu früh kopiert, vor dem Kasten im
   Log) oder hat falsche Rechte: Abschnitt 4 wiederholen.
-- **„Could not resolve hostname clawbook"** — der Block
+- **„Could not resolve hostname clawbook“** — der Block
   in `%USERPROFILE%\.ssh\config` fehlt oder die Datei
   heißt `config.txt`. Im Explorer die Endung prüfen.
 - **Remotedesktop zeigt nur Schwarz** — ein paar Sekunden
   warten und neu verbinden; der Bildschirm startet kurz
   nach SSH.
 - **Nach einem Neustart läuft der Container nicht** —
-  Häkchen „Start Docker Desktop when you sign in" gesetzt?
+  Häkchen „Start Docker Desktop when you sign in“ gesetzt?
   Wurde der Container mit `docker stop` angehalten? Dann
   gilt die Neustart-Richtlinie erst nach `docker start`
   wieder.

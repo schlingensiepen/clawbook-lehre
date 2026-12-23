@@ -94,7 +94,7 @@ Google-Konto. Weil Sie per SSH verbunden sind, erkennt
 `agy` das und zeigt einen Link: im Browser unter
 Windows öffnen, Google-Konto wählen, Zugriff erlauben
 (siehe [Übersicht](README.md), „So klappt die
-Anmeldung im Browser"). Der Browser zeigt einen Code,
+Anmeldung im Browser“). Der Browser zeigt einen Code,
 den Sie ins Terminal einfügen. Danach startet die
 Oberfläche; `agy "Frage"` erledigt eine Aufgabe und
 beendet sich. Verlassen mit `/exit`, abmelden mit
@@ -146,14 +146,14 @@ mit einer Anfrage an NotebookLM.
    ```
 
    clawbook sagt: „Ich warte, bis die Anmeldung erkannt
-   ist (höchstens 5 Minuten; Abbrechen mit Strg+C)."
+   ist (höchstens 5 Minuten; Abbrechen mit Strg+C).“
    Etwa jede Minute erscheint „Warte noch auf die
-   Anmeldung ... 3:00 verbleibend".
+   Anmeldung ... 3:00 verbleibend“.
 
    Alternativ: im clawbook-Menü Punkt **9** oder
    `clawbook notebooklm`. Das prüft zuerst die
    Anmeldung; fehlt sie, fragt es „Jetzt anmelden
-   (Chromium-Fenster auf dem Remotedesktop)? [J/n]" —
+   (Chromium-Fenster auf dem Remotedesktop)? [J/n]“ —
    Enter startet dieselbe Anmeldung.
 
 3. In **Fenster B** erscheint ein Chromium-Fenster
@@ -161,12 +161,12 @@ mit einer Anfrage an NotebookLM.
    Passwort, Zwei-Faktor-Code), bis NotebookLM
    erscheint. Fragt Google noch nach einer Bestätigung
    (etwa auf dem Handy), meldet Fenster A „NotebookLM
-   ist noch nicht offen" und wartet weiter. Sobald
+   ist noch nicht offen“ und wartet weiter. Sobald
    NotebookLM geladen ist, speichert clawbook und
    schließt das Chromium-Fenster.
 
 4. Am Ende steht in Fenster A „NotebookLM: angemeldet
-   als …; die Verbindung zu NotebookLM klappt."
+   als …; die Verbindung zu NotebookLM klappt.“
    Fenster B können Sie schließen; das trennt nur die
    Anzeige.
 
@@ -188,7 +188,7 @@ hat; bei Abbruch kommt es zurück.
 Die Anmeldung läuft nach einiger Zeit ab; dann
 `clawbook notebooklm anmelden` wiederholen. Ob Sie
 angemeldet sind, zeigt jederzeit `clawbook notebooklm`.
-Auch `clawbook check` hat eine Zeile „NotebookLM"
+Auch `clawbook check` hat eine Zeile „NotebookLM“
 (angemeldet, unvollständig oder nicht angemeldet) —
 dort ohne Anfrage an NotebookLM, also auch ohne
 Internet. Die Daten liegen in `~/.notebooklm/` — nicht
@@ -198,16 +198,16 @@ Warum die Anpassung an die neue Adresse: Google hat
 NotebookLM auf `notebook.google.com` umgezogen, das
 Kommandozeilen-Werkzeug erwartet die Anmeldedaten aber
 noch unter der alten Adresse. Ohne die Anpassung meldet
-jeder Befehl „Authentication expired", obwohl die
+jeder Befehl „Authentication expired“, obwohl die
 Anmeldung geklappt hat. Meldet `clawbook notebooklm`
-„Die Anmeldung ist unvollständig" und fragt „Jetzt
-reparieren? [J/n]", drücken Sie Enter.
+„Die Anmeldung ist unvollständig“ und fragt „Jetzt
+reparieren? [J/n]“, drücken Sie Enter.
 
 Warum clawbook die Anmeldung selbst übernimmt: Das
 Werkzeug hat mit `notebooklm login` eine eigene
 Anmeldung. Die hält in der Version im Image schon die
-Startseite von `notebook.google.com` für „angemeldet",
-meldet „Already logged in" und speichert keine
+Startseite von `notebook.google.com` für „angemeldet“,
+meldet „Already logged in“ und speichert keine
 Google-Sitzung.
 
 **Falls die Automatik nicht geht** (für
@@ -299,7 +299,7 @@ unset KEY
 Die Reihenfolge ist wichtig: `--header` steht am Ende.
 Davor geschrieben, hält Claude Code auch die Adresse
 für einen Header und bricht mit „missing required
-argument 'commandOrUrl'" ab. `-s user` heißt: gilt für
+argument 'commandOrUrl'“ ab. `-s user` heißt: gilt für
 alle Ihre Projekte; gespeichert in `~/.claude.json`. Die
 Wege für die anderen Agenten stehen in der
 [Agenten-Ausstattung](../agenten-ausstattung.md),
@@ -317,7 +317,7 @@ clawbook notebooklm
 notebooklm list
 ```
 
-Der erste Befehl muss „NotebookLM: angemeldet" melden;
+Der erste Befehl muss „NotebookLM: angemeldet“ melden;
 der zweite zeigt Ihre Notizbücher (bei einem neuen
 Konto eine leere Liste, aber keinen Fehler).
 
@@ -331,7 +331,7 @@ claude mcp list
 Der erste Befehl zeigt in der Zeile `stitch` bei jedem
 Agenten `ja`; steht dort `SCHLÜSSEL`, fehlt der
 Schlüssel noch. Der zweite zeigt `stitch` mit
-„Connected". In einer Claude-Code-Sitzung zeigt `/mcp`
+„Connected“. In einer Claude-Code-Sitzung zeigt `/mcp`
 die Werkzeuge des Servers. „Connected“ allein beweist
 nicht, dass der Schlüssel stimmt (Stitch antwortet auf
 die Probe auch mit falschem Schlüssel); erst ein
@@ -339,40 +339,40 @@ echter Entwurf zeigt es.
 
 ## Typische Fehler
 
-- **`notebooklm list` meldet „Authentication expired",
+- **`notebooklm list` meldet „Authentication expired“,
   obwohl Sie sich gerade angemeldet haben** →
   `clawbook notebooklm` aufrufen und die Reparatur
   bestätigen. Meldet der Befehl danach weiter
-  „unvollständig oder abgelaufen", melden Sie sich neu
+  „unvollständig oder abgelaufen“, melden Sie sich neu
   an; hilft auch das nicht, mit zurückgesetztem
   Browserprofil: `clawbook notebooklm anmelden --neu`.
 - **`clawbook notebooklm anmelden` meldet „Der
-  Bildschirm des Containers … antwortet nicht"** → Den
+  Bildschirm des Containers … antwortet nicht“** → Den
   Container neu starten ([Pflege](../pflege.md)) und
   noch einmal versuchen.
 - **`clawbook notebooklm anmelden` meldet „Das
-  Browserprofil von NotebookLM ist belegt"** → Ein
+  Browserprofil von NotebookLM ist belegt“** → Ein
   Chromium-Fenster einer früheren Anmeldung ist noch
   offen. clawbook bietet an, es zu schließen (bzw. eine
   veraltete Sperre zu entfernen); mit Enter bestätigen.
 - **Kein Chromium-Fenster in Fenster B** → Fenster B
   schließen und neu verbinden.
-- **`notebooklm login` sagt „Already logged in", aber
-  `clawbook notebooklm` meldet „unvollständig"** →
+- **`notebooklm login` sagt „Already logged in“, aber
+  `clawbook notebooklm` meldet „unvollständig“** →
   Melden Sie sich mit `clawbook notebooklm anmelden`
   an (Grund siehe oben).
-- **„NotebookLM ist nicht erschienen"** → Google wollte
+- **„NotebookLM ist nicht erschienen“** → Google wollte
   noch eine Bestätigung, die nicht rechtzeitig kam.
   Noch einmal `clawbook notebooklm anmelden` und die
   Bestätigung gleich erledigen.
-- **Remote-Desktop meldet „Verbindung fehlgeschlagen"**
+- **Remote-Desktop meldet „Verbindung fehlgeschlagen“**
   → Läuft der Container? Die Adresse ist
   `localhost:3390`, nicht `3389`. Siehe
   [Installation](../installation.md) und
   [Pflege](../pflege.md).
 - **Google verweigert die Anmeldung im Chromium des
   Containers („Dieser Browser ist möglicherweise nicht
-  sicher")** → Nochmal versuchen; die
+  sicher“)** → Nochmal versuchen; die
   Zwei-Faktor-Anmeldung im Google-Konto erhöht Googles
   Vertrauen in den Login. Hilft das nicht, wenden Sie
   sich an die Betreuung Ihrer Lehrveranstaltung.
@@ -384,17 +384,17 @@ echter Entwurf zeigt es.
   `SCHLÜSSEL`** → Der Schlüssel ist noch nicht gesetzt:
   `clawbook agenten schluessel STITCH_API_KEY`.
 - **`claude mcp list` warnt „Missing environment
-  variables: STITCH_API_KEY"** → Das Terminal ist älter
+  variables: STITCH_API_KEY“** → Das Terminal ist älter
   als der Schlüssel. Neues Terminal öffnen (oder
   `. /etc/profile.d/clawbook-secrets.sh`) und den Agenten
   neu starten.
 - **Stitch-Aufträge scheitern, obwohl `stitch`
-  „Connected" zeigt, oder „Failed to connect"** →
+  „Connected“ zeigt, oder „Failed to connect“** →
   Schlüssel falsch kopiert oder in Stitch gelöscht.
   Neuen Schlüssel erzeugen und mit `clawbook agenten
   schluessel STITCH_API_KEY` neu setzen.
 - **Fehler „Incompatible auth server: does not support
-  dynamic client registration"** → Claude Code hat den
+  dynamic client registration“** → Claude Code hat den
   Schlüssel-Header ignoriert und versucht eine andere
   Anmeldung. Das ist ein bekanntes Problem von Claude
   Code. Eintrag prüfen (`claude mcp get stitch` muss
@@ -409,7 +409,7 @@ echter Entwurf zeigt es.
 
 ## Wenn etwas nicht geht
 
-Erst „Typische Fehler" oben. Bei NotebookLM in dieser
+Erst „Typische Fehler“ oben. Bei NotebookLM in dieser
 Reihenfolge prüfen: Fenster B zeigt den Bildschirm?
 Was meldet `clawbook notebooklm`? Bei Stitch `clawbook agenten` und `claude
 mcp get stitch`. Wenden Sie sich an die Betreuung Ihrer

@@ -1,6 +1,6 @@
 # clawbook auf dem eigenen Rechner
 
-Stand: 2026-10-12
+Stand: 2026-11-29
 
 Diese Anleitungen richten sich an Sie, wenn Sie clawbook
 auf **Ihrem eigenen Rechner** einrichten wollen — einem
@@ -51,7 +51,7 @@ Dieser Weg lohnt sich, wenn mindestens eins zutrifft:
 | Nach Neustart | Container von Hand starten | Container startet von selbst (Neustart-Richtlinie) |
 | Projekte | nur im Home-Volume | im Home-Volume; unter Linux auch als Ordner des Rechners |
 | Dateifreigabe (Samba) | nicht verfügbar | unter Linux und macOS möglich; unter Windows nicht (Explorer öffnet Freigaben nur über Port 445, den Windows selbst belegt) |
-| Sicherung | Menüpunkt „mitnehmen" | `tar`-Befehl; Format ist dasselbe |
+| Sicherung | Menüpunkt „mitnehmen“ | `tar`-Befehl; Format ist dasselbe |
 
 Gleich bleibt alles im Container: der Benutzer `student`,
 die Werkzeuge, der Befehl `clawbook`, das Home-Volume
@@ -104,7 +104,7 @@ Beim ersten Start erzeugt der Container einen SSH-Schlüssel
 für `student` und zeigt die Verbindungsdaten **und den
 privaten Schlüssel** im Log an. Den Schlüssel holen Sie auf
 Ihren Rechner und tragen ihn in Ihre SSH-Konfiguration
-ein; danach geht `ssh clawbook` und VS Code „Remote - SSH"
+ein; danach geht `ssh clawbook` und VS Code „Remote - SSH“
 genau wie im Hauptweg. Das steht Schritt für Schritt auf
 der Seite Ihres Betriebssystems.
 
@@ -145,7 +145,7 @@ der Seite Ihres Betriebssystems.
   einfachere und besser beschriebene Weg.
 - **rootless** — podman-Betriebsart, in der alles unter
   Ihrem normalen Benutzer läuft, ohne Dienst mit
-  Systemrechten. „root" im Container ist dann nur im
+  Systemrechten. „root“ im Container ist dann nur im
   Container root; auf dem Rechner bleibt es Ihr Benutzer.
 - **Quadlet** — podmans Verbindung zu systemd (dem
   Dienst-Verwalter von Linux): eine kleine Datei

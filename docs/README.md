@@ -47,7 +47,7 @@ Docker oder podman für Windows, macOS und Linux:
 Projekt nicht getestet.
 
 Bei Problemen: Jede Anleitung hat am Ende einen Abschnitt
-„Wenn etwas nicht geht". Wenn der nicht weiterhilft,
+„Wenn etwas nicht geht“. Wenn der nicht weiterhilft,
 wenden Sie sich an die Betreuung Ihrer
 Lehrveranstaltung.
 
@@ -96,7 +96,7 @@ erklärt das [Setup](setup/README.md).
   WSLC ist der Teil davon, der Container verwaltet; das
   Skript nutzt ihn. Beide haben dieselbe Versionsnummer.
 - **Remotedesktop** — das Windows-Programm
-  „Remotedesktopverbindung" (`mstsc`), mit dem Sie den
+  „Remotedesktopverbindung“ (`mstsc`), mit dem Sie den
   Bildschirm des Containers sehen: einen Browser und ein
   Terminal, für Anmeldungen im Browser des Containers.
 - **Austauschordner** — der einzige Ordner, den Windows und
@@ -120,9 +120,9 @@ erklärt das [Setup](setup/README.md).
   Technikpaket bringt eine Technik mit (zum Beispiel
   Java), ein Kurs mehrere Technikpakete auf einmal. Sie
   fügen sie über das Verwaltungs-Skript hinzu
-  (Menüpunkt [11] „Kurse und Technikpakete") oder nach
+  (Menüpunkt [11] „Kurse und Technikpakete“) oder nach
   `ssh clawbook` im clawbook-Menü (Punkt 6 „Pakete und
-  Kurse") — beides ist dasselbe Menü.
+  Kurse“) — beides ist dasselbe Menü.
 - **VSCodePack** — ein eigenes, fertig eingerichtetes
   VS Code unter Windows, das sich mit dem Container
   verbindet; je Kurs eines, dazu das Grundpack

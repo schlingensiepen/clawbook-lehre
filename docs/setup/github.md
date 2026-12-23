@@ -17,12 +17,12 @@ GitHub an.
 
 **Kosten:** Das GitHub-Konto ist kostenlos. Copilot
 ist für verifizierte Studierende im Plan
-„Copilot Student" kostenlos (Teil des GitHub Student
+„Copilot Student“ kostenlos (Teil des GitHub Student
 Developer Pack; Quelle:
 <https://education.github.com/pack> und
 <https://docs.github.com/en/copilot/get-started/plans>,
 Stand 2026-10-05). Ohne Studierenden-Nachweis gibt es
-den Plan „Copilot Free" mit kleinem Kontingent; Copilot
+den Plan „Copilot Free“ mit kleinem Kontingent; Copilot
 Pro kostet laut derselben Seite 10 US-Dollar im Monat
 und verlängert sich automatisch (Kündigung unter
 Settings → Billing). Zum Einstieg brauchen Sie kein
@@ -36,7 +36,7 @@ automatisieren.
 ### Konto anlegen
 
 1. Auf <https://github.com> ein Konto anlegen
-   („Sign up"). Nehmen Sie einen Benutzernamen, den
+   („Sign up“). Nehmen Sie einen Benutzernamen, den
    Sie auch in zwei Jahren noch tragen wollen — er
    steht in jeder Repository-Adresse.
 2. Die E-Mail-Adresse bestätigen.
@@ -56,7 +56,7 @@ kostenlose Angebote für Studierende, darunter den
 Copilot-Plan für Studierende.
 
 1. <https://education.github.com/pack> öffnen,
-   „Sign up for Student Developer Pack" wählen.
+   „Sign up for Student Developer Pack“ wählen.
 2. Im Antrag Ihre Hochschule angeben und einen
    Nachweis hochladen. GitHub akzeptiert laut
    Anleitung zum Beispiel ein Foto des
@@ -73,10 +73,10 @@ Copilot-Plan für Studierende.
 3. Warten. Die Prüfung kann einige Tage dauern; Sie
    bekommen eine E-Mail.
 4. Nach der Freischaltung: Settings → Copilot prüfen.
-   Dort sollte der Plan „Copilot Student" angeboten
+   Dort sollte der Plan „Copilot Student“ angeboten
    werden oder schon aktiv sein. Der Plan enthält laut
    GitHub unbegrenzte Code-Vervollständigungen und ein
-   monatliches Kontingent an „AI Credits" für Chat und
+   monatliches Kontingent an „AI Credits“ für Chat und
    Agenten, bei automatischer Modellwahl. GitHub
    prüft den Studierenden-Status regelmäßig neu.
 
@@ -96,12 +96,12 @@ Damit Sie das nicht vergessen, hilft der Container
 nach: Die Anmeldung kommt beim ersten `ssh clawbook`
 von selbst (nächster Abschnitt). Und starten Sie `wsm`
 zum ersten Mal ohne GitHub-Anmeldung, fragt er zuerst
-nach GitHub („1 Jetzt bei GitHub anmelden (empfohlen)"
-oder „2 Abbrechen"), bevor er sich einrichtet. Brechen
+nach GitHub („1 Jetzt bei GitHub anmelden (empfohlen)“
+oder „2 Abbrechen“), bevor er sich einrichtet. Brechen
 Sie dort ab, fragt `wsm` noch einmal „Trotzdem mit wsm
-fortfahren? [j/N]". Antworten Sie mit Enter (nein) und
+fortfahren? [j/N]“. Antworten Sie mit Enter (nein) und
 melden Sie sich zuerst an; mit `j` trägt `wsm` den
-falschen Namen „student" ein.
+falschen Namen „student“ ein.
 
 ### Bei GitHub anmelden: beim ersten `ssh clawbook`
 
@@ -135,18 +135,18 @@ Drücken Sie **Enter** (oder `1`). Die Anmeldung
    Enter zu drücken. Drücken Sie Enter. Statt einen
    Browser zu öffnen, zeigt der Container die Adresse:
    „Adresse für den Browser unter Windows:
-   https://github.com/login/device".
+   https://github.com/login/device“.
 2. Öffnen Sie <https://github.com/login/device> im
    **Browser unter Windows**, melden Sie sich bei
    GitHub an, geben Sie den Code ein und erlauben Sie
-   den Zugriff („Authorize"). Das Terminal wartet,
+   den Zugriff („Authorize“). Das Terminal wartet,
    bis Sie im Browser fertig sind. Wie das Kopieren im
    Terminal geht, steht in der
    [Übersicht](README.md), „So klappt die Anmeldung im
-   Browser".
+   Browser“.
 3. Zurück im Terminal meldet `clawbook`: „Bei GitHub
-   angemeldet als <Ihr-Name>." und „SSH-Schlüssel
-   dieses Containers ist bei GitHub hinterlegt." Den
+   angemeldet als <Ihr-Name>.“ und „SSH-Schlüssel
+   dieses Containers ist bei GitHub hinterlegt.“ Den
    Schlüssel (`/home/student/.ssh/id_ed25519.pub`)
    lädt `clawbook` selbst zu Ihrem GitHub-Konto hoch;
    `gh` stellt dazu keine Fragen. Danach arbeitet
@@ -167,7 +167,7 @@ Sie für die Anmeldung nicht; er kann später folgen.
 Wählen Sie `2`, geht es ohne Anmeldung weiter zum
 Menü; beim nächsten `ssh clawbook` fragt `clawbook`
 wieder. Jederzeit nachholen können Sie die Anmeldung
-mit Menüpunkt **7 „GitHub anmelden"** oder mit:
+mit Menüpunkt **7 „GitHub anmelden“** oder mit:
 
 ```bash
 clawbook github login
@@ -185,7 +185,7 @@ WorkspaceManager `wsm` zum ersten Mal starten (siehe
 
 Jeder Commit trägt einen Namen und eine
 E-Mail-Adresse. Das übernimmt die Anmeldung für Sie:
-Direkt nach „Bei GitHub angemeldet als …" zeigt
+Direkt nach „Bei GitHub angemeldet als …“ zeigt
 `clawbook` die Angaben aus Ihrem GitHub-Konto — den
 Namen, den Sie dort eingetragen haben (ohne Namen Ihren
 GitHub-Benutzernamen), und eine Adresse der Form
@@ -204,10 +204,10 @@ Drücken Sie **Enter**; `clawbook` trägt beides mit
 `git config --global` in `~/.gitconfig` in Ihrem
 Home-Verzeichnis ein. Stehen dort schon andere Angaben,
 zeigt `clawbook` alte und neue nebeneinander und fragt
-„Die Angaben aus GitHub übernehmen? [j/N]" — hier heißt
+„Die Angaben aus GitHub übernehmen? [j/N]“ — hier heißt
 Enter nein, Ihre Angaben bleiben. Haben Sie die Frage
 verpasst, bietet Menüpunkt **7 „GitHub-Anmeldung
-prüfen"** sie erneut an, solange Name oder E-Mail
+prüfen“** sie erneut an, solange Name oder E-Mail
 fehlen; jederzeit geht es auch mit:
 
 ```bash
@@ -230,7 +230,7 @@ zeigt sie Ihnen auch unter Settings → Emails. Tragen
 Sie von Hand ebenfalls **diese** als `user.email` ein;
 GitHub ordnet Ihnen die Commits trotzdem zu. Setzen
 Sie dort auch den Haken „Keep my email addresses
-private".
+private“.
 
 ### Kürzer: von Hand mit gh
 
@@ -243,13 +243,13 @@ gh auth login --hostname github.com --git-protocol ssh --web
 ```
 
 Auf diesem Weg fragt `gh` selbst nach dem SSH-Schlüssel:
-„Upload your SSH public key to your GitHub account?" →
+„Upload your SSH public key to your GitHub account?“ →
 mit den Pfeiltasten `/home/student/.ssh/id_ed25519.pub`
-wählen und Enter drücken; „Title for your SSH key" →
+wählen und Enter drücken; „Title for your SSH key“ →
 Enter genügt. Dann den Code unter
 <https://github.com/login/device> eingeben. Am Ende
-meldet `gh` „Logged in as <Ihr-Name>". Beim ersten
-`ssh -T git@github.com` (siehe „Prüfen") fragt SSH auf
+meldet `gh` „Logged in as <Ihr-Name>“. Beim ersten
+`ssh -T git@github.com` (siehe „Prüfen“) fragt SSH auf
 diesem Weg einmal, ob es GitHub vertrauen soll —
 antworten Sie mit `yes`. Der Weg über `clawbook` trägt
 GitHub dagegen schon vorher als bekannten Rechner ein
@@ -288,7 +288,7 @@ copilot
 ```
 
 Beim ersten Start fragt das Programm, ob Sie diesem
-Ordner vertrauen („Trust this folder?"). Die Frage
+Ordner vertrauen („Trust this folder?“). Die Frage
 heißt: Darf der Agent hier Dateien lesen und ändern?
 Für Ihren eigenen Projektordner: ja. Dann fordert es
 Sie auf, `/login` einzugeben. Tippen Sie
@@ -309,10 +309,10 @@ Der Zugang liegt danach in `~/.copilot/`.
 ## Prüfen
 
 Im clawbook-Menü (`clawbook` eingeben) steht oben
-„GitHub: angemeldet als <Ihr-Name>". Menüpunkt **7
-„GitHub-Anmeldung prüfen"** zeigt mehr: ob Ihr
+„GitHub: angemeldet als <Ihr-Name>“. Menüpunkt **7
+„GitHub-Anmeldung prüfen“** zeigt mehr: ob Ihr
 SSH-Schlüssel bei GitHub hinterlegt ist („SSH-Schlüssel
-bei GitHub: hinterlegt") und was `gh` über die
+bei GitHub: hinterlegt“) und was `gh` über die
 Anmeldung sagt; fehlen Name oder E-Mail für `git`,
 bietet er sie an. Dasselbe ohne Menü:
 
@@ -328,8 +328,8 @@ ssh -T git@github.com
 
 Die Antwort „Hi <Ihr-Name>! You've successfully
 authenticated, but GitHub does not provide shell
-access." heißt: alles in Ordnung (das „no shell
-access" ist normal).
+access.“ heißt: alles in Ordnung (das „no shell
+access“ ist normal).
 
 ```bash
 git config --global --list
@@ -340,7 +340,7 @@ Anmeldung über `clawbook` die Angaben aus GitHub).
 
 Für Copilot: im Beispielprojekt `copilot` starten und
 eine kleine Aufgabe stellen, zum Beispiel „Lege eine
-Datei hallo.txt mit einem Gruß an". Fragt der Agent
+Datei hallo.txt mit einem Gruß an“. Fragt der Agent
 nach Erlaubnis und legt die Datei an, ist alles
 eingerichtet. Das Kontingent sehen Sie in Ihrem
 GitHub-Konto unter Settings → Copilot.
@@ -352,12 +352,12 @@ GitHub-Konto unter Settings → Copilot.
   <https://github.com/login/device> selbst im Browser
   unter Windows und geben Sie den Code ein.
 - **„Die GitHub-Anmeldung hat nicht geklappt. Sie
-  können sie im Menü wiederholen."** → Code zu spät
+  können sie im Menü wiederholen.“** → Code zu spät
   eingegeben oder im Browser abgebrochen. Menüpunkt 7
   wählen oder `clawbook github login` eingeben und
   neu beginnen.
 - **Nach der Anmeldung: „Hinweis: GitHub kennt den
-  SSH-Schlüssel dieses Containers noch nicht."** →
+  SSH-Schlüssel dieses Containers noch nicht.“** →
   `clawbook` konnte den Schlüssel nicht hinterlegen,
   etwa weil GitHub gerade nicht erreichbar war oder die
   Berechtigung dafür fehlte. Hinterlegen Sie ihn von
@@ -369,10 +369,10 @@ GitHub-Konto unter Settings → Copilot.
   ```
 
 - **`git push` oder `git clone` meldet „Permission
-  denied (publickey)"** → GitHub kennt Ihren aktuellen
+  denied (publickey)“** → GitHub kennt Ihren aktuellen
   SSH-Schlüssel nicht, etwa nach `clawbook key new`
   oder nach einem Zurücksetzen. Schlüssel hinterlegen
-  wie im Abschnitt „Neuer SSH-Schlüssel".
+  wie im Abschnitt „Neuer SSH-Schlüssel“.
 - **`git push` fragt nach Benutzername und Passwort**
   → Das Repository ist über eine `https://`-Adresse
   eingebunden, und `git` kennt die Anmeldung von `gh`
@@ -410,7 +410,7 @@ GitHub-Konto unter Settings → Copilot.
 
 ## Wenn etwas nicht geht
 
-Erst „Typische Fehler" oben, dann
+Erst „Typische Fehler“ oben, dann
 `clawbook github status`, `ssh -T git@github.com` und
 `git config --global --list` ausführen. Bleibt es beim
 Fehler: Wenden Sie sich an die Betreuung Ihrer

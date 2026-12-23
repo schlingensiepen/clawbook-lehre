@@ -47,7 +47,7 @@ Sie brauchen:
 
 - **Windows 11 oder Windows 10** mit **WSL ab Version
   3.0.1** (Prüfung unten). WSL, das „Windows-Subsystem
-  für Linux", ist ein Bestandteil von Windows, der
+  für Linux“, ist ein Bestandteil von Windows, der
   Linux-Programme ausführt. WSLC ist der Teil davon, der
   Container verwaltet; er bringt den Befehl `wslc` mit,
   den das Skript nutzt. Beide haben dieselbe
@@ -68,7 +68,7 @@ Sie brauchen:
 
 ### WSL prüfen
 
-Windows PowerShell öffnen: Startmenü, „PowerShell"
+Windows PowerShell öffnen: Startmenü, „PowerShell“
 eintippen, Enter. Es öffnet sich ein Fenster (meist mit
 blauem Hintergrund), in dem jede Zeile mit `PS C:\…>`
 beginnt — das ist das Terminal von Windows. Dort
@@ -81,7 +81,7 @@ wsl --version
 Die erste Zeile zeigt die WSL-Version. Das Skript prüft
 später dieselbe Versionsreihe über den Befehl `wslc` und
 meldet, wenn sie nicht reicht: „Ihre WSL-Version ist zu
-alt: wslc 3.x.y, nötig ist mindestens 3.0.1." Ist die
+alt: wslc 3.x.y, nötig ist mindestens 3.0.1.“ Ist die
 Version älter als 3.0.1, aktualisieren Sie WSL mit:
 
 ```powershell
@@ -106,8 +106,8 @@ WSLC einmalig selbst ein. Nur der erste Schritt braucht
 Administrator-Rechte.
 
 1. PowerShell **als Administrator** öffnen: Startmenü,
-   „PowerShell" eintippen, Rechtsklick → „Als
-   Administrator ausführen". Dann:
+   „PowerShell“ eintippen, Rechtsklick → „Als
+   Administrator ausführen“. Dann:
 
    ```powershell
    wsl --install --no-distribution
@@ -147,7 +147,7 @@ von früher vorhanden und haben Sie es nur mit
 `wsl --update` auf den neuen Stand gebracht, kann ein
 Windows-Feature fehlen, das clawbook braucht:
 `VirtualMachinePlatform` (in der Liste der
-Windows-Features „VM-Plattform"). `wsl --update` schaltet
+Windows-Features „VM-Plattform“). `wsl --update` schaltet
 keine Windows-Features ein. Der erste Start bricht dann
 mit der Meldung `HCS_E_SERVICE_NOT_AVAILABLE` ab.
 Schalten Sie das Feature in einer PowerShell **als
@@ -166,8 +166,8 @@ Installation mit `wsl --install` (Schritt 1) ist das
 Feature bereits eingeschaltet.
 
 Klappt Schritt 1 nicht, weil die Virtualisierung
-ausgeschaltet ist (Meldung mit „Virtual Machine Platform"
-oder „Virtualisierung"), muss sie im BIOS/UEFI des
+ausgeschaltet ist (Meldung mit „Virtual Machine Platform“
+oder „Virtualisierung“), muss sie im BIOS/UEFI des
 Rechners eingeschaltet werden; die Microsoft-Anleitung
 dazu: <https://learn.microsoft.com/windows/wsl/install>.
 
@@ -178,9 +178,9 @@ ssh -V
 ```
 
 Erscheint eine Versionsnummer (`OpenSSH_…`), ist alles da.
-Kommt „nicht erkannt", fehlt der OpenSSH-Client: Unter
-„Einstellungen → System → Optionale Features" (bei
-Windows 10: „Apps → Optionale Features") nach „OpenSSH"
+Kommt „nicht erkannt“, fehlt der OpenSSH-Client: Unter
+„Einstellungen → System → Optionale Features“ (bei
+Windows 10: „Apps → Optionale Features“) nach „OpenSSH“
 suchen und den **OpenSSH-Client** hinzufügen. Das geht
 meist ohne Administrator-Rechte; wenn nicht, IT fragen.
 
@@ -216,7 +216,7 @@ Sichern.
    aus. Das Skript landet unter
    `%LOCALAPPDATA%\clawbook\clawbook.ps1`; dort können Sie
    es jederzeit nachlesen. Als Erstes nennt es den Pfad
-   seines Protokolls („Protokoll: …") — den brauchen Sie
+   seines Protokolls („Protokoll: …“) — den brauchen Sie
    nur, wenn etwas schiefgeht.
 
 3. Das Skript prüft WSL und den OpenSSH-Client und sagt
@@ -249,13 +249,13 @@ noch einmal aus: im selben PowerShell-Fenster die
 **Pfeiltaste nach oben** drücken (holt den letzten Befehl
 zurück) und Enter, oder den Befehl erneut einfügen. Sobald
 VS Code eingerichtet ist, gibt es außerdem den Eintrag
-„clawbook VS Code" im Startmenü, der Container und VS Code
+„clawbook VS Code“ im Startmenü, der Container und VS Code
 in einem Zug startet (Abschnitt 5).
 
 Erscheint stattdessen eine **rote Fehlermeldung**: nicht
 schließen — das Skript wartet mit „Zum Beenden Enter
-drücken", damit Sie den Text lesen können. Schauen Sie in
-den Abschnitt „Wenn etwas nicht geht" am Ende dieser
+drücken“, damit Sie den Text lesen können. Schauen Sie in
+den Abschnitt „Wenn etwas nicht geht“ am Ende dieser
 Seite.
 
 ## 3. Was beim ersten Start passiert
@@ -268,7 +268,7 @@ sagt Ihnen, was es gerade tut:
   Gigabyte** groß. Das Skript zeigt den Fortschritt des
   Downloads und sagt dazu: „Das kann 5 bis 20 Minuten
   dauern – bitte nicht abbrechen und das Fenster offen
-  lassen." Genau das: nicht `Strg+C` drücken, das Fenster
+  lassen.“ Genau das: nicht `Strg+C` drücken, das Fenster
   nicht schließen, WLAN oder Netzkabel nicht trennen. Der
   Download passiert nur beim ersten Mal und bei einer
   Aktualisierung. Ein kleines Hilfsimage für spätere
@@ -281,14 +281,14 @@ sagt Ihnen, was es gerade tut:
 - **Container anlegen und starten** — der Container ist
   das laufende Exemplar des Images.
 - **Warten auf den Container** — der erste Start
-  („Kaltstart") dauert **bis zu drei Minuten**, weil der
+  („Kaltstart“) dauert **bis zu drei Minuten**, weil der
   Container seine Schlüssel erzeugt. Das Skript wartet und
   meldet sich dann.
 - **SSH einrichten** — damit Sie sich verbinden können
   (Erklärung im nächsten Abschnitt).
 
 Am Ende zeigt das Skript einen grünen Kasten „clawbook
-läuft. So geht es weiter:" mit drei nummerierten
+läuft. So geht es weiter:“ mit drei nummerierten
 Schritten: Terminal (`ssh clawbook` in einem neuen
 PowerShell-Fenster), VS Code und Remotedesktop
 (`mstsc /v:localhost:3390`). Beim Punkt VS Code steht,
@@ -296,7 +296,7 @@ dass das Skript jetzt endet: Um VS Code einzurichten oder
 zu starten, starten Sie das Skript noch einmal — mit
 demselben Befehl wie eben (im selben Fenster: Pfeiltaste
 nach oben, Enter) — und wählen Menüpunkt [9]. Danach geht
-es auch über den Eintrag „clawbook VS Code" im Startmenü.
+es auch über den Eintrag „clawbook VS Code“ im Startmenü.
 Diesen Kasten sehen Sie bei jedem Start wieder; die
 Abschnitte 4 bis 6 erklären die drei Schritte
 ausführlich.
@@ -378,7 +378,7 @@ ssh clawbook
 ```
 
 Beim allerersten Verbinden merkt sich SSH den Container als
-bekannten Rechner und zeigt „Permanently added …" — das ist
+bekannten Rechner und zeigt „Permanently added …“ — das ist
 normal und kommt nicht wieder.
 
 Sie sind jetzt im Container angemeldet, als Benutzer
@@ -388,9 +388,9 @@ Container, nicht unter Windows.
 **Beim ersten Mal: GitHub-Anmeldung.** Gleich nach dem
 Verbinden fragt der Container, ob Sie sich bei GitHub
 anmelden wollen („GitHub-Anmeldung … Sie sind in clawbook
-noch nicht bei GitHub angemeldet."), mit der Auswahl
-„1 Jetzt bei GitHub anmelden (empfohlen)" und
-„2 Abbrechen – weiter zum Menü". Haben Sie schon ein
+noch nicht bei GitHub angemeldet.“), mit der Auswahl
+„1 Jetzt bei GitHub anmelden (empfohlen)“ und
+„2 Abbrechen – weiter zum Menü“. Haben Sie schon ein
 GitHub-Konto, drücken Sie Enter und folgen Sie den
 Schritten in [Setup: GitHub](setup/github.md) — das
 dauert wenige Minuten. Haben Sie noch keins, legen Sie
@@ -430,12 +430,12 @@ der normalen Eingabezeile: Sie wechselt von `PS C:\…>`
 zu `student@…:~$`. Mit dem Befehl `clawbook` holen Sie
 das Menü jederzeit zurück; darauf weist auch die Meldung
 „Das clawbook-Menü öffnen Sie jederzeit wieder mit:
-clawbook" hin. Was die Menüpunkte tun, steht in
+clawbook“ hin. Was die Menüpunkte tun, steht in
 Abschnitt 8.
 
 Vor dem Menü kann noch eine Frage stehen wie „Für Craft
 Anything gibt es eine neue Version. Jetzt aktualisieren?
-[j/N]". Sie kommt nur, wenn Sie ein Technikpaket
+[j/N]“. Sie kommt nur, wenn Sie ein Technikpaket
 installiert haben, das sich auf diesem Weg aktuell hält,
 und wenn es dafür eine neuere Version gibt; mehr dazu in
 [Kurse und Technikpakete](kurse-und-pakete.md#neue-versionen-beim-start),
@@ -443,7 +443,7 @@ Abschnitt 6.
 
 Wollen Sie das Menü beim Verbinden nicht mehr sehen,
 wählen Sie **8 „Menü beim Anmelden per SSH nicht mehr
-zeigen"**; mit demselben Punkt (dann „… wieder zeigen")
+zeigen“**; mit demselben Punkt (dann „… wieder zeigen“)
 schalten Sie es wieder ein. Im Terminal von VS Code, in
 tmux-Fenstern und bei einzelnen Befehlen wie
 `ssh clawbook <befehl>` öffnet sich das Menü nie.
@@ -536,36 +536,36 @@ PowerShell-Fenster so lange offen.
    (Pfeiltaste nach oben, Enter) und im Menü `9`
    eingeben: **[9] VS Code starten**. Läuft der
    Container nicht, startet das Skript ihn zuerst („Der
-   Container läuft nicht – ich starte ihn zuerst.").
+   Container läuft nicht – ich starte ihn zuerst.“).
 2. Beim ersten Mal meldet das Skript „Das VSCodePack (ein
    eigenes VS Code für clawbook) ist noch nicht
-   installiert." und fragt „Jetzt installieren? Dafür
+   installiert.“ und fragt „Jetzt installieren? Dafür
    lädt das Skript VS Code (etwa 150 MB) direkt bei
-   Microsoft. [J/n]" — mit **Enter** bestätigen. Das
+   Microsoft. [J/n]“ — mit **Enter** bestätigen. Das
    sehen Sie dabei:
    - „[1/4] Lade VS Code … direkt bei Microsoft (etwa
-     150 MB)." — „Das dauert je nach Verbindung ein bis
+     150 MB).“ — „Das dauert je nach Verbindung ein bis
      zehn Minuten – bitte nicht abbrechen und das Fenster
-     offen lassen."
-   - „[2/4] Prüfe die heruntergeladene Datei …" — das
+     offen lassen.“
+   - „[2/4] Prüfe die heruntergeladene Datei …“ — das
      Skript vergleicht die Prüfsumme mit der Angabe von
      Microsoft und kontrolliert die digitale Signatur von
      `Code.exe`. Nur eine Datei, die wirklich von Microsoft
      stammt, wird weiterverwendet.
    - „[3/4] Entpacke VS Code. Das dauert ein bis drei
-     Minuten …" — nach
+     Minuten …“ — nach
      `%LOCALAPPDATA%\clawbook\vscode\clawbook\vscode-<version>`.
-   - „[4/4] Richte VS Code ein …" — installiert die
+   - „[4/4] Richte VS Code ein …“ — installiert die
      Erweiterungen Remote - SSH und tmux Sessions, setzt
      die Einstellungen (darunter die Erweiterungen für den
      Container, etwa Foam)
      und legt im Startmenü den Eintrag **„clawbook VS
-     Code"** an: „Verknüpfung ‚clawbook VS Code' im
+     Code“** an: „Verknüpfung ‚clawbook VS Code' im
      Startmenü angelegt. Sie startet zuerst den Container
-     und dann VS Code."
-   - Zum Schluss grün: „VSCodePack bereit: VS Code … in …"
+     und dann VS Code.“
+   - Zum Schluss grün: „VSCodePack bereit: VS Code … in …“
 3. Das Skript meldet „Starte VS Code … und verbinde es
-   mit clawbook (Ordner /home/student/source) …". VS Code
+   mit clawbook (Ordner /home/student/source) …“. VS Code
    öffnet sich in einem **eigenen Fenster**, schon
    verbunden mit `clawbook` und mit geöffnetem Ordner
    `/home/student/source`. Eine Frage nach dem
@@ -577,31 +577,31 @@ PowerShell-Fenster so lange offen.
    Images erhalten). Unten links läuft ein Fortschritt;
    das dauert ein bis zwei Minuten.
 5. Die Frage **„Vertrauen Sie den Autoren der Dateien in
-   diesem Ordner? (Do you trust the authors …?)"** mit
+   diesem Ordner? (Do you trust the authors …?)“** mit
    „Ja, ich vertraue den Autoren (Yes, I trust the
-   authors)" beantworten. Es ist Ihr eigener Ordner. Haben
+   authors)“ beantworten. Es ist Ihr eigener Ordner. Haben
    Sie die Frage versehentlich weggeklickt, arbeitet
    VS Code im **eingeschränkten Modus (Restricted Mode)**
    — so steht es dann unten in der Leiste. Klicken Sie
-   darauf und wählen Sie „Vertrauen (Trust)".
+   darauf und wählen Sie „Vertrauen (Trust)“.
 6. Links im Explorer sehen Sie das Beispielprojekt
    `samples/primer` — hier entstehen Ihre Projekte, nach
    dem Schema `~/source/<Bereich>/<Projekt>` (Abschnitt 8).
 7. Terminal im Container: Menü „Terminal → Neues Terminal
-   (New Terminal)". Es läuft im Container als `student`,
+   (New Terminal)“. Es läuft im Container als `student`,
    genau wie `ssh clawbook`.
 
-Unten links in VS Code steht jetzt „SSH: clawbook" — daran
+Unten links in VS Code steht jetzt „SSH: clawbook“ — daran
 erkennen Sie, dass Sie im Container arbeiten. Beim
 nächsten Mal genügt wieder Menüpunkt [9] — oder, ohne
-PowerShell, der Eintrag **„clawbook VS Code"** im
+PowerShell, der Eintrag **„clawbook VS Code“** im
 Startmenü: Er startet den Container und dann VS Code.
 
 Haben Sie später mehrere VSCodePacks (je Kurs eines),
-fragt [9] „Welches VS Code möchten Sie starten?" und
+fragt [9] „Welches VS Code möchten Sie starten?“ und
 schlägt das zuletzt gestartete vor; Enter übernimmt den
 Vorschlag. Im Startmenü hat dann jedes VSCodePack einen
-eigenen Eintrag „clawbook VS Code – <Titel des Kurses>".
+eigenen Eintrag „clawbook VS Code – <Titel des Kurses>“.
 Nach einer Aktualisierung des Images wartet [9]
 außerdem, bis die Kurse im Container wiederhergestellt
 sind (höchstens 10 Minuten). Beides beschreibt
@@ -625,11 +625,11 @@ Auswahl [1]
   den neuesten Stand — dieselben Schritte wie Schritt 2
   oben. Die Kursangaben kommen aus dem Container; ein
   angehaltener Container wird dafür gestartet. Am Ende
-  meldet das Skript „… von … VSCodePacks sind bereit."
+  meldet das Skript „… von … VSCodePacks sind bereit.“
   und fragt „VS Code jetzt starten und mit clawbook
-  verbinden? [J/n]"; Enter startet VS Code wie bei [9].
+  verbinden? [J/n]“; Enter startet VS Code wie bei [9].
 - **[2]** zeigt eine Liste („Welches VSCodePack möchten
-  Sie einrichten oder aktualisieren?") und richtet nur
+  Sie einrichten oder aktualisieren?“) und richtet nur
   das gewählte ein.
 - **[3]** entfernt ein VSCodePack samt seinen
   Erweiterungen, Einstellungen und seinem
@@ -640,11 +640,11 @@ Auswahl [1]
 Das VS Code aus dem VSCodePack aktualisiert sich nicht von
 selbst. Wählen Sie dafür gelegentlich [10] und dann [1] —
 etwa, wenn **[6] Status anzeigen** die Zeile „Neuestes
-VS Code: … – aktualisieren mit Menüpunkt [10]" zeigt.
+VS Code: … – aktualisieren mit Menüpunkt [10]“ zeigt.
 Schließen Sie vorher alle VS-Code-Fenster. Das Skript lädt
 die neue Version, Ihre Erweiterungen und Einstellungen
 ziehen um („Ihre Erweiterungen und Einstellungen sind in
-die neue Version umgezogen."), und die vorige Version
+die neue Version umgezogen.“), und die vorige Version
 bleibt als Rückfall liegen; ältere räumt das Skript weg.
 Ist die installierte Version schon die neueste, gleicht
 [10] nur Erweiterungen und Einstellungen ab.
@@ -659,13 +659,13 @@ Verwaltungs-Skript hat dafür alles vorbereitet: Der Host
 `clawbook` steht in Ihrer SSH-Config.
 
 1. VS Code installieren, falls noch nicht geschehen
-   (<https://code.visualstudio.com>, „User Installer",
+   (<https://code.visualstudio.com>, „User Installer“,
    braucht keine Administrator-Rechte).
 2. Die Erweiterung **Remote - SSH** installieren: links
-   die Ansicht „Erweiterungen (Extensions)" öffnen
+   die Ansicht „Erweiterungen (Extensions)“ öffnen
    (Symbol mit den vier Quadraten oder `Strg+Umschalt+X`),
    nach `Remote - SSH` suchen, die Erweiterung von
-   Microsoft wählen, „Installieren (Install)". Ist der
+   Microsoft wählen, „Installieren (Install)“. Ist der
    Marktplatz auf Ihrem Rechner gesperrt (vorinstalliertes
    VS Code der Hochschule), wenden Sie sich an die
    Betreuung Ihrer Lehrveranstaltung.
@@ -684,22 +684,22 @@ Verwaltungs-Skript hat dafür alles vorbereitet: Der Host
    Fortschritt; das dauert beim ersten Mal ein bis zwei
    Minuten.
 5. **Ordner öffnen**: Menü „Datei → Ordner öffnen…
-   (File → Open Folder…)". Oben erscheint ein Eingabefeld
+   (File → Open Folder…)“. Oben erscheint ein Eingabefeld
    mit einem Pfad; dort `/home/student/source` eintragen
-   und mit „OK" bestätigen. Darin liegt anfangs nur das
+   und mit „OK“ bestätigen. Darin liegt anfangs nur das
    Beispielprojekt `samples/primer` — hier entstehen
    Ihre Projekte.
 6. Die Frage **„Vertrauen Sie den Autoren der Dateien in
-   diesem Ordner? (Do you trust the authors …?)"** mit
+   diesem Ordner? (Do you trust the authors …?)“** mit
    „Ja, ich vertraue den Autoren (Yes, I trust the
-   authors)" beantworten. Es ist Ihr eigener Ordner.
+   authors)“ beantworten. Es ist Ihr eigener Ordner.
 7. Terminal im Container: Menü „Terminal → Neues Terminal
-   (New Terminal)". Es läuft im Container als `student`,
+   (New Terminal)“. Es läuft im Container als `student`,
    genau wie `ssh clawbook`.
 
-Auch hier steht unten links „SSH: clawbook". Beim nächsten
+Auch hier steht unten links „SSH: clawbook“. Beim nächsten
 Mal reichen Schritt 3 und „Datei → Zuletzt verwendet
-öffnen (Open Recent)". Denken Sie daran, den Container
+öffnen (Open Recent)“. Denken Sie daran, den Container
 vorher zu starten (Befehl aus Abschnitt 2, Enter).
 
 Haben Sie einen Kurs installiert, der weitere
@@ -719,14 +719,14 @@ NotebookLM — die meisten Werkzeuge nutzen stattdessen
 Ihren Browser unter Windows, siehe [Setup](setup/README.md)),
 oder wenn ein Agent Ihnen eine Webseite zeigen will.
 
-1. Unter Windows das Programm „Remotedesktopverbindung"
+1. Unter Windows das Programm „Remotedesktopverbindung“
    starten — am schnellsten in PowerShell:
 
    ```powershell
    mstsc /v:localhost:3390
    ```
 
-2. Die **Zertifikatsfrage** mit „Ja" beantworten. Das
+2. Die **Zertifikatsfrage** mit „Ja“ beantworten. Das
    Zertifikat hat der Container beim ersten Start selbst
    ausgestellt; Windows kennt es deshalb nicht. Es sichert
    nur die Verbindung zwischen Ihrem Windows und Ihrem
@@ -846,10 +846,10 @@ Das Skript schreibt alles, was es tut, in ein Protokoll
 unter `%LOCALAPPDATA%\clawbook\logs\` und nennt den Pfad
 am Anfang jedes Laufs und bei jeder Fehlermeldung. Ihren
 privaten Schlüssel schwärzt es darin („[privater Schlüssel
-entfernt]"), Sie dürfen das Protokoll also an die
+entfernt]“), Sie dürfen das Protokoll also an die
 Betreuung schicken — werfen Sie trotzdem vorher kurz einen
 Blick hinein. Bei einem Fehler bleibt das Fenster offen
-(„Zum Beenden Enter drücken"), damit Sie die Meldung
+(„Zum Beenden Enter drücken“), damit Sie die Meldung
 lesen können.
 
 ### Start und Verbindung
@@ -857,32 +857,32 @@ lesen können.
 - **Rote Meldung sofort nach dem Einfügen des Befehls**
   (Skripte gesperrt, Virenschutz, kein Zugriff auf
   GitHub) — siehe Abschnitt 1, „Wenn die Hochschule etwas
-  blockiert".
+  blockiert“.
 - **„WSL (Windows-Subsystem für Linux) ist auf diesem
-  Rechner nicht installiert."** — das Skript empfiehlt
+  Rechner nicht installiert.“** — das Skript empfiehlt
   dann `wsl --install`; das kann Administrator-Rechte
   brauchen. Folgen Sie Abschnitt 1, „WSL zu Hause
-  installieren" (dort mit `--no-distribution`, das spart
+  installieren“ (dort mit `--no-distribution`, das spart
   Platz; beides führt zum Ziel).
 - **Der erste Start bricht mit
   `HCS_E_SERVICE_NOT_AVAILABLE` ab** (eigener Rechner,
   auf dem WSL schon vorhanden war und nur mit
   `wsl --update` aktualisiert wurde) — das
-  Windows-Feature „VirtualMachinePlatform" fehlt.
+  Windows-Feature „VirtualMachinePlatform“ fehlt.
   Einschalten als Administrator mit
   `dism.exe /online /enable-feature /featurename:VirtualMachinePlatform /all /norestart`,
   dann Windows neu starten. Ist das Feature schon
   eingeschaltet, prüfen Sie, ob die Virtualisierung im
   BIOS/UEFI eingeschaltet ist. Einzelheiten in
-  Abschnitt 1, „WSL zu Hause installieren".
+  Abschnitt 1, „WSL zu Hause installieren“.
 - **„Ihre WSL-Version ist zu alt: wslc …, nötig ist
-  mindestens 3.0.1."** — das Skript fragt „Jetzt mit
+  mindestens 3.0.1.“** — das Skript fragt „Jetzt mit
   ‚wsl --update' aktualisieren? Das geht ohne
-  Administrator-Rechte. [J/n]": Bestätigen Sie mit Enter,
+  Administrator-Rechte. [J/n]“: Bestätigen Sie mit Enter,
   das Skript macht danach von selbst weiter (wenn nicht,
   siehe der nächste Eintrag). Dasselbe gilt für „WSL ist
   installiert, aber zu alt: Das Werkzeug wslc
-  (WSL-Container) fehlt noch."
+  (WSL-Container) fehlt noch.“
 - **Das Skript meldet nach `wsl --update` weiter, WSL sei
   zu alt, oder `wsl --update` sagt, die neueste Version
   sei bereits installiert** — ein schon offenes
@@ -891,11 +891,11 @@ lesen können.
   Fenster; erscheint keines, öffnen Sie selbst eines und
   führen Sie den Befehl aus Abschnitt 2 dort aus.
 - **„Der OpenSSH-Client (Befehl ssh) fehlt auf diesem
-  Rechner."** — fügen Sie den OpenSSH-Client hinzu, siehe
+  Rechner.“** — fügen Sie den OpenSSH-Client hinzu, siehe
   Abschnitt 1.
 - **„Der Container braucht länger als sonst. Warten Sie
   eine Minute und wählen Sie dann im Menü [1] ‚starten und
-  verbinden'."** — tun Sie genau das: eine Minute warten,
+  verbinden'.“** — tun Sie genau das: eine Minute warten,
   den Befehl erneut ausführen, Enter. Der Container läuft
   im Hintergrund meist schon an. Bleibt die Meldung beim
   zweiten Mal, schicken Sie das Protokoll an die
@@ -904,14 +904,14 @@ lesen können.
   belegt. clawbook braucht die Ports 2222 (SSH) und 3390
   (Remotedesktop). Beenden Sie das andere Programm oder
   starten Sie Windows neu und versuchen Sie es dann
-  erneut."** (oder
+  erneut.“** (oder
   dasselbe für Port 3390) — ein anderes Programm oder ein
   zweiter Benutzer auf demselben Rechner nutzt den Port.
   Beenden Sie die anderen Programme oder starten Sie
   Windows neu und versuchen Sie es dann erneut; hilft das
   nicht, fragen Sie die Betreuung.
 - **„Erkannt: Die WSL-Umgebung hat gerade keine
-  Namensauflösung (nameserver 0.0.0.0)."** — erscheint,
+  Namensauflösung (nameserver 0.0.0.0).“** — erscheint,
   wenn der Download des Images scheitert und die
   WSL-Umgebung nach einem VPN-Wechsel (zum Beispiel mit
   WireGuard) kein Netz mehr hat. Trennen Sie das VPN und
@@ -919,7 +919,7 @@ lesen können.
   außerhalb des Tunnels blockiert auch WSL). Hilft das
   nicht, starten Sie Windows neu und führen Sie den Befehl
   aus Abschnitt 2 erneut aus.
-- **`ssh clawbook` meldet „Connection refused"** — der
+- **`ssh clawbook` meldet „Connection refused“** — der
   Container läuft nicht. Führen Sie den Befehl aus
   Abschnitt 2 aus und drücken Sie Enter. Nach dem
   Abmelden oder einem Neustart von Windows ist das immer
@@ -928,9 +928,9 @@ lesen können.
   Schlüssel unter Windows passt nicht zum Container.
   Wählen Sie im Menü **[5] SSH für VS Code neu
   einrichten**; das schreibt Schlüssel und Config neu.
-- **„Could not resolve hostname clawbook"** — der Eintrag
+- **„Could not resolve hostname clawbook“** — der Eintrag
   in `%USERPROFILE%\.ssh\config` fehlt. Ebenfalls Menü [5].
-- **Warnung „REMOTE HOST IDENTIFICATION HAS CHANGED"** —
+- **Warnung „REMOTE HOST IDENTIFICATION HAS CHANGED“** —
   der Container hat einen anderen Fingerabdruck als beim
   letzten Mal (passiert nur, wenn er außerhalb des Skripts
   neu angelegt wurde). Löschen Sie die Datei
@@ -946,8 +946,8 @@ lesen können.
 ### VS Code und VSCodePack
 
 - **„Ich konnte bei Microsoft nicht nachsehen, welche
-  VS-Code-Version die neueste ist."** oder **„Der Download
-  von VS Code ist fehlgeschlagen."** — prüfen Sie die
+  VS-Code-Version die neueste ist.“** oder **„Der Download
+  von VS Code ist fehlgeschlagen.“** — prüfen Sie die
   Internetverbindung und wählen Sie [9] (oder [10])
   erneut. Klappt es auch an einer stabilen Verbindung
   nicht, sperrt vermutlich die Hochschule die
@@ -956,18 +956,18 @@ lesen können.
   Ausweichweg aus Abschnitt 5.
 - **„Die Kursbeschreibung für ‚clawbook' ließ sich nicht
   laden. Prüfen Sie die Internetverbindung und versuchen
-  Sie es dann erneut."** — das Skript braucht eine kleine
+  Sie es dann erneut.“** — das Skript braucht eine kleine
   Beschreibung (welche Erweiterungen und Einstellungen
   das VSCodePack bekommt). Es holt sie aus dem laufenden
   Container und ersatzweise von GitHub; beides hat nicht
   geklappt. Starten Sie den Container mit [1] und wählen
   Sie [9] oder [10] erneut.
 - **„Die heruntergeladene Datei ist beschädigt (die
-  Prüfsumme stimmt nicht). Sie wurde gelöscht."** —
+  Prüfsumme stimmt nicht). Sie wurde gelöscht.“** —
   der Download ist unterwegs kaputtgegangen. Wählen Sie
   einfach noch einmal [9] oder [10].
 - **„Code.exe trägt keine gültige Signatur von Microsoft.
-  Die entpackten Dateien wurden wieder gelöscht."** —
+  Die entpackten Dateien wurden wieder gelöscht.“** —
   die entpackte Datei stammt nicht nachweislich von
   Microsoft; das Skript installiert sie absichtlich
   nicht. Versuchen Sie es später erneut. Kommt die
@@ -975,49 +975,49 @@ lesen können.
   Virenschutz den Download — fragen Sie die Betreuung und
   nehmen Sie einstweilen den Ausweichweg.
 - **„Zu wenig Platz in …: VS Code braucht etwa 1 GB, frei
-  sind … GB."** — schaffen Sie auf dem Laufwerk mit
+  sind … GB.“** — schaffen Sie auf dem Laufwerk mit
   `%LOCALAPPDATA%` Platz (Papierkorb leeren, Downloads
   aufräumen) und wählen Sie [9] oder [10] erneut.
 - **„VS Code aus dem VSCodePack läuft noch (…). Schließen
   Sie alle VS-Code-Fenster und versuchen Sie es dann
-  erneut."** — beim Aktualisieren muss VS Code
+  erneut.“** — beim Aktualisieren muss VS Code
   geschlossen sein. Schließen Sie alle VS-Code-Fenster
   und wählen Sie dann [10]. Dasselbe gilt für „Ihre
   VS-Code-Daten lassen sich gerade nicht verschieben:
-  Ein Programm greift noch darauf zu." und „Ihre
+  Ein Programm greift noch darauf zu.“ und „Ihre
   VS-Code-Daten liegen unverändert in …, die alte
-  Version bleibt nutzbar.": Ihre Einstellungen sind
+  Version bleibt nutzbar.“: Ihre Einstellungen sind
   unverändert, nur der Umzug in die neue Version wartet.
 - **„Hinweis: VS Code aus dem VSCodePack läuft gerade.
   Neue Einstellungen wirken nach einem Neustart von
-  VS Code."** — kein Fehler: Schließen Sie VS Code einmal
+  VS Code.“** — kein Fehler: Schließen Sie VS Code einmal
   und starten Sie es wieder.
 - **„Nicht alle Erweiterungen ließen sich installieren.
-  Wählen Sie später noch einmal Menüpunkt [10]."** — der
+  Wählen Sie später noch einmal Menüpunkt [10].“** — der
   Marktplatz von VS Code war nicht erreichbar. Wiederholen
   Sie [10] später; ohne Remote - SSH kommt keine
   Verbindung zustande. Bleibt es dabei, ist der
   Marktplatz vermutlich gesperrt — fragen Sie die
   Betreuung.
 - **„Die Verknüpfung im Startmenü ließ sich nicht
-  anlegen."** — kein Problem: Starten Sie VS Code dann
+  anlegen.“** — kein Problem: Starten Sie VS Code dann
   immer über Menüpunkt [9].
 - **VS Code bleibt beim Verbinden hängen** — prüfen Sie
   zuerst, ob `ssh clawbook` in PowerShell geht. Wenn ja:
   Öffnen Sie in VS Code die Befehlspalette (`F1`), führen
   Sie „Remote-SSH: VS Code Server auf Host beenden… (Kill
-  VS Code Server on Host…)" aus und verbinden Sie sich
+  VS Code Server on Host…)“ aus und verbinden Sie sich
   erneut ([9] oder, beim Ausweichweg, „Mit Host
-  verbinden…").
+  verbinden…“).
 - **VS Code öffnet sich, aber unten links steht nicht
-  „SSH: clawbook"** — die Verbindung ist nicht zustande
+  „SSH: clawbook“** — die Verbindung ist nicht zustande
   gekommen. Schließen Sie das Fenster, prüfen Sie, ob
   `ssh clawbook` geht (sonst Menü [5]), und wählen Sie
   dann [9] erneut.
 - **Unten in der Leiste steht „Eingeschränkter Modus
-  (Restricted Mode)"** — die Vertrauensfrage wurde
+  (Restricted Mode)“** — die Vertrauensfrage wurde
   weggeklickt. Klicken Sie darauf und wählen Sie
-  „Vertrauen (Trust)" (Abschnitt 5, Schritt 5).
+  „Vertrauen (Trust)“ (Abschnitt 5, Schritt 5).
 
 ## Anhang: Ohne WSLC — mit podman in einer WSL-Distribution
 
@@ -1044,7 +1044,7 @@ Linux-Benutzers (für `sudo`). Prüfen in PowerShell mit
 `wsl --list --verbose`; eine Zeile mit `VERSION 2` genügt.
 
 **podman installieren** — in der WSL-Distribution (zum
-Beispiel „Debian" im Startmenü):
+Beispiel „Debian“ im Startmenü):
 
 ```bash
 sudo apt update
@@ -1147,9 +1147,9 @@ Das Archiv enthält Ihre Logins und Ihren privaten
 Schlüssel — behandeln Sie es wie ein Passwort.
 
 **Wenn etwas nicht geht (podman-Weg):** „Port 445 nicht
-erlaubt" → die `sysctl`-Einstellung oben fehlt. Explorer
+erlaubt“ → die `sysctl`-Einstellung oben fehlt. Explorer
 findet die Freigabe nicht → IP mit `hostname -I` prüfen,
 läuft der Container (`podman ps`)? Warnung „REMOTE HOST
-IDENTIFICATION HAS CHANGED" → tritt nur nach einem neuen
+IDENTIFICATION HAS CHANGED“ → tritt nur nach einem neuen
 Volume auf; die Datei
 `%USERPROFILE%\.ssh\known_hosts_clawbook` löschen.

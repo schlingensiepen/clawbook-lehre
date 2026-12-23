@@ -15,7 +15,7 @@ Inhalt:
 2. [Anhalten](#2-anhalten)
 3. [Aktualisieren](#3-aktualisieren)
 4. [Wo Ihre Daten liegen](#4-wo-ihre-daten-liegen)
-5. [Sicherung schreiben („mitnehmen")](#5-sicherung-schreiben-mitnehmen)
+5. [Sicherung schreiben („mitnehmen“)](#5-sicherung-schreiben-mitnehmen)
 6. [Auf einen anderen Rechner umziehen](#6-auf-einen-anderen-rechner-umziehen)
 7. [Importieren, wenn schon ein Home da ist](#7-importieren-wenn-schon-ein-home-da-ist)
 8. [Zurücksetzen](#8-zurücksetzen)
@@ -38,8 +38,8 @@ irm https://raw.githubusercontent.com/schlingensiepen/clawbook-lehre/main/get-cl
 ```
 
 Sobald Ihr Home-Volume existiert, sieht das Menü so aus.
-In der Klammer steht der Zustand des Containers: „läuft",
-„angehalten" oder „noch nicht angelegt" — Letzteres ist
+In der Klammer steht der Zustand des Containers: „läuft“,
+„angehalten“ oder „noch nicht angelegt“ — Letzteres ist
 normal nach einem Zurücksetzen und heißt nicht, dass Ihre
 Daten fehlen; die liegen im Volume.
 
@@ -77,14 +77,14 @@ und Technikpakete im Container; das beschreibt
 [12] steht in der [Installation](installation.md),
 Abschnitt 4. Punkt [13] brauchen Sie nur, wenn Sie auf
 einem Rechner mehrere clawbooks nebeneinander führen
-wollen (Abschnitt 11, „Mehrere clawbooks: Bücher").
+wollen (Abschnitt 11, „Mehrere clawbooks: Bücher“).
 
 ## 1. Täglich starten
 
 1. PowerShell öffnen, den Befehl oben einfügen (Rechtsklick)
    und ausführen.
 2. Enter drücken — das wählt **starten und verbinden**.
-3. Warten, bis der grüne Kasten „clawbook läuft." erscheint.
+3. Warten, bis der grüne Kasten „clawbook läuft.“ erscheint.
    Das geht jetzt deutlich schneller als beim ersten Mal,
    meist unter einer Minute.
 4. Verbinden wie gewohnt: in einem neuen PowerShell-Fenster
@@ -96,8 +96,8 @@ Für VS Code geht es noch kürzer: Menüpunkt **[9] VS Code
 starten** startet den Container, falls nötig, und öffnet
 dann VS Code; bei mehreren VSCodePacks fragt er vorher,
 welches. Ohne PowerShell erledigt dasselbe der Eintrag
-**„clawbook VS Code"** im Startmenü (bei Kursen
-„clawbook VS Code – <Titel des Kurses>").
+**„clawbook VS Code“** im Startmenü (bei Kursen
+„clawbook VS Code – <Titel des Kurses>“).
 
 Haben Sie im Container einen Kurs hinzugefügt oder
 entfernt, gleicht **[1]** danach die VSCodePacks ab: Es
@@ -139,8 +139,8 @@ ein neues Image gibt.
    beenden (`/exit`), die SSH-Verbindung mit `exit`
    verlassen. Das Skript erinnert Sie noch einmal daran:
    „Laufende Programme im Container werden beendet.
-   Speichern Sie offene Dateien und beenden Sie Agenten." und
-   fragt „Jetzt aktualisieren? [J/n]" — Enter bestätigt.
+   Speichern Sie offene Dateien und beenden Sie Agenten.“ und
+   fragt „Jetzt aktualisieren? [J/n]“ — Enter bestätigt.
 2. Eine Sicherung schreiben (Menüpunkt [3], Abschnitt 5).
    Beim Aktualisieren bleibt Ihr Home erhalten; eine
    Sicherung ist trotzdem ratsam und kostet nur ein paar
@@ -148,7 +148,7 @@ ein neues Image gibt.
 
 **Dann** Menüpunkt **[2] auf das neueste Image
 aktualisieren**. Das Skript zeigt seine Schritte als
-„[1/4] …" bis „[4/4] …":
+„[1/4] …“ bis „[4/4] …“:
 
 1. Es lädt die neueste Fassung des Images (wieder mehrere
    Gigabyte, mit Fortschrittsanzeige; nur die geänderten
@@ -158,7 +158,7 @@ aktualisieren**. Das Skript zeigt seine Schritte als
    Containers in Ihr Home — welche Image-Version und
    welche Kurse und Technikpakete installiert sind — und
    meldet „Stand gespeichert (~/.clawbook/stand.json im
-   Home)." Dann hält es den Container an und entfernt
+   Home).“ Dann hält es den Container an und entfernt
    ihn.
 3. Es legt den Container mit dem neuen Image neu an.
 4. Es richtet SSH neu ein und zeigt den grünen Kasten.
@@ -179,9 +179,9 @@ noch die Werkzeuge der Kurse.
 höchstens 10 Minuten: „Im Container werden gerade die
 Kurse und Technikpakete wiederhergestellt (nach einer
 Aktualisierung oder einem Import). Ich warte, bis das
-fertig ist – höchstens 10 Minuten." Eine beliebige Taste
+fertig ist – höchstens 10 Minuten.“ Eine beliebige Taste
 bricht das Warten ab. Ist alles da, meldet das Skript
-„Die Kurse und Technikpakete sind wiederhergestellt."
+„Die Kurse und Technikpakete sind wiederhergestellt.“
 Einzelheiten und was bei einem Fehler zu tun ist, stehen
 in [Kurse und Technikpakete](kurse-und-pakete.md),
 Abschnitt 7.
@@ -257,7 +257,7 @@ unter Windows in `%LOCALAPPDATA%\clawbook\vscode\` (je
 VSCodePack ein Unterordner) und gehören deshalb auch
 nicht zur Sicherung.
 
-## 5. Sicherung schreiben („mitnehmen")
+## 5. Sicherung schreiben („mitnehmen“)
 
 Menüpunkt **[3] mitnehmen: Home als Sicherung speichern**:
 
@@ -280,11 +280,11 @@ Menüpunkt **[3] mitnehmen: Home als Sicherung speichern**:
    `E:\clawbook`. Haben Sie den Stick erst jetzt
    eingesteckt, zeigt `r` die Liste neu. Mit `0` brechen
    Sie ab; das Skript meldet „Abgebrochen, keine
-   Sicherung geschrieben." und ändert nichts.
+   Sicherung geschrieben.“ und ändert nichts.
 2. Lief der Container, speichert das Skript den Stand
    des Containers (Image-Version, Kurse und
    Technikpakete) in Ihr Home und meldet „Stand gespeichert
-   (~/.clawbook/stand.json im Home)." So weiß die
+   (~/.clawbook/stand.json im Home).“ So weiß die
    Sicherung später, aus welchem Stand sie stammt
    (Abschnitt 6).
 3. Es hält den Container an, damit die Sicherung in sich
@@ -307,7 +307,7 @@ Menüpunkt **[3] mitnehmen: Home als Sicherung speichern**:
    Solange es schreibt, zeigt es alle fünf Sekunden
    einen Punkt — bei einem Home von einigen Gigabyte
    dauert das ein paar Minuten. Nicht abbrechen. Am Ende
-   steht „Sicherung geschrieben: …". Liegt die Datei in
+   steht „Sicherung geschrieben: …“. Liegt die Datei in
    Ihrem Windows-Profil, erinnert das Skript daran, dass
    viele Poolrechner das Profil beim Abmelden löschen
    (Abschnitt 9).
@@ -318,7 +318,7 @@ Menüpunkt **[3] mitnehmen: Home als Sicherung speichern**:
    ohne weitere Bücher: Ihres clawbooks), nennt das
    Skript die ältesten mit Namen, Datum und Größe und
    fragt „Die … ältesten löschen (die neuesten 3
-   bleiben)? [j/N]". Enter lässt alle liegen. Das gilt
+   bleiben)? [j/N]“. Enter lässt alle liegen. Das gilt
    immer für diesen Ordner, auch wenn die neue Sicherung
    auf den Stick ging; auf dem Stick löscht das Skript
    nichts. Dateien, die Sie umbenannt haben (etwa
@@ -358,7 +358,7 @@ groß und sammeln sich an: Jede Sicherung, jeder Import und
 jedes Zurücksetzen legt eine neue ab. Sie dürfen alle
 löschen, die Sie nicht mehr brauchen; sicher ist es, die
 jeweils neueste zu behalten und eine, die Sie als „guten
-Stand" kennen.
+Stand“ kennen.
 
 ## 6. Auf einen anderen Rechner umziehen
 
@@ -375,7 +375,7 @@ Alternative für später.
 2. Die Datei `home-<datum>.tar` auf einen USB-Stick oder
    einen verschlüsselten Speicher kopieren (siehe Warnung
    in Abschnitt 5). Das Kopieren entfällt, wenn Sie in
-   Schritt 1 bei „Wohin soll die Sicherung?" gleich den
+   Schritt 1 bei „Wohin soll die Sicherung?“ gleich den
    Stick gewählt haben: Die Datei liegt dann dort im
    Ordner `clawbook`. Die Datei ist oft größer als 4 GB:
    Ein Stick im Format **FAT32** kann sie nicht
@@ -387,18 +387,18 @@ Alternative für später.
    (siehe [Installation](installation.md), Abschnitt 1).
 4. Im ersten Menü **[2] aus einer Sicherung importieren**
    wählen. Das Skript fragt „Nummer wählen oder den
-   vollständigen Pfad zu einer Sicherung eingeben". Geben
+   vollständigen Pfad zu einer Sicherung eingeben“. Geben
    Sie den **vollständigen Pfad** der Datei ein, zum
    Beispiel `E:\clawbook\home-2026-10-12-143012.tar`.
    Anführungszeichen (etwa vom Explorer-Befehl „Als Pfad
-   kopieren") stören nicht. Oder: die Datei vorher nach
+   kopieren“) stören nicht. Oder: die Datei vorher nach
    `%USERPROFILE%\clawbook\standard\sicherungen\` legen — den Ordner
    legt das Skript beim ersten Aufruf an, also einmal den
    Befehl ausführen, mit `0` beenden, Datei kopieren,
    Befehl erneut ausführen — dann erscheint sie in der
    Liste, und Sie geben ihre Nummer ein.
 5. Das Skript prüft die Datei („[1/5] Prüfe die Sicherung
-   …") und zeigt, aus welchem Stand sie stammt:
+   …“) und zeigt, aus welchem Stand sie stammt:
 
    ```text
    Stand der Sicherung:
@@ -408,21 +408,21 @@ Alternative für später.
      Pakete:   clawbook-db-sqlite 0.8.0-1, clawbook-java 0.8.0-1, …
    ```
 
-   „Datum" ist der Zeitpunkt der Sicherung, „Build" das
-   Image, mit dem sie entstand, „Kurse" die installierten
-   Kurse, „Pakete" alle Kurse und Technikpakete mit
+   „Datum“ ist der Zeitpunkt der Sicherung, „Build“ das
+   Image, mit dem sie entstand, „Kurse“ die installierten
+   Kurse, „Pakete“ alle Kurse und Technikpakete mit
    Version. So erkennen Sie, ob Sie die richtige Datei
    gewählt haben. Sicherungen aus früheren Versionen
-   zeigen statt „Kurse" die Zeile „Kennung" (`clawbook`
+   zeigen statt „Kurse“ die Zeile „Kennung“ (`clawbook`
    heißt: kein Kurs); noch ältere haben diese Angaben gar
    nicht. Dann fehlt der Block, und der Import läuft
    trotzdem.
 6. Warten. Das Skript lädt das Image, legt ein neues
    Volume an, entpackt die Sicherung hinein (alle fünf
    Sekunden ein Punkt), startet den Container und richtet
-   SSH mit dem Schlüssel aus der Sicherung ein — „[2/5]"
-   bis „[5/5]". Am Ende meldet es „Import geprüft:
-   Schlüssel und ~/source sind da."
+   SSH mit dem Schlüssel aus der Sicherung ein — „[2/5]“
+   bis „[5/5]“. Am Ende meldet es „Import geprüft:
+   Schlüssel und ~/source sind da.“
 
 Danach ist alles wie auf dem alten Rechner: Projekte,
 Anmeldungen (auch bei GitHub), Einstellungen im Container.
@@ -443,10 +443,10 @@ etwa um zu einem früheren Stand zurückzukehren.
 Das Skript prüft die Datei und zeigt ihren Stand wie in
 Abschnitt 6. Dann fragt es: „Ihr jetziges Home wird durch
 die Sicherung ersetzt. Es wird vorher automatisch
-gesichert. Weiter? [j/N]" — nur `j` setzt fort, Enter
+gesichert. Weiter? [j/N]“ — nur `j` setzt fort, Enter
 bricht ab. Es **sichert dann zuerst automatisch das
 vorhandene Home** (bei laufendem Container auch hier mit
-„Stand gespeichert …"), bevor es das Volume ersetzt.
+„Stand gespeichert …“), bevor es das Volume ersetzt.
 Sie verlieren also nichts; der alte Stand liegt danach
 als weitere `home-<datum>.tar` im Sicherungsordner.
 Der Rest läuft wie in Abschnitt 6.
@@ -462,7 +462,7 @@ Weil der importierte Stand seinen eigenen
 Container-Fingerabdruck mitbringt, vergisst das Skript den
 bisher bekannten und lernt ihn beim nächsten Verbinden neu
 — deshalb erscheint nach einem Import einmal die Meldung
-„Permanently added …", keine Warnung.
+„Permanently added …“, keine Warnung.
 
 ## 8. Zurücksetzen
 
@@ -472,7 +472,7 @@ leeres Home, keine Anmeldungen, keine Projekte (nur wieder
 das Beispielprojekt `samples/primer`), ein neuer
 SSH-Schlüssel (das Skript ersetzt den Schlüssel unter
 Windows gleich mit). Es fragt zur Sicherheit „Wirklich
-zurücksetzen? Zum Bestätigen ‚ja' eingeben" und schreibt
+zurücksetzen? Zum Bestätigen ‚ja' eingeben“ und schreibt
 vorher eine Sicherung.
 
 Auch Ihre Kurse sind danach nicht mehr installiert;
@@ -535,7 +535,7 @@ Im Einzelnen:
    (FAT32 nimmt keine Dateien über 4 GB) und genug
    freien Platz haben; ein FAT32-Laufwerk erkennt das
    Skript, bevor es schreibt. So geht es: Menüpunkt
-   **[3]** wählen und bei „Wohin soll die Sicherung?"
+   **[3]** wählen und bei „Wohin soll die Sicherung?“
    die Nummer des Sticks eingeben (Abschnitt 5). Die
    Sicherung liegt danach auf dem Stick im Ordner
    `clawbook`, zum Beispiel
@@ -560,7 +560,7 @@ Im Einzelnen:
    Planen Sie dafür am Ende der Sitzung einige Minuten
    ein: Das Skript hält den Container an und schreibt
    mehrere Gigabyte. Warten Sie die Meldung „Sicherung
-   geschrieben: …" ab und werfen Sie den Stick aus,
+   geschrieben: …“ ab und werfen Sie den Stick aus,
    bevor Sie ihn abziehen.
 3. **Löschen Sie alte Sicherungen** im Profil regelmäßig
    (Abschnitt 5) und bewahren Sie den Stick sicher auf —
@@ -583,27 +583,27 @@ wieder das Menü. Die Zeilen bedeuten:
 
 | Zeile | Bedeutung |
 |---|---|
-| „Buch:" | nur bei mehreren Büchern (Abschnitt 11): Name des aktiven Buchs, sein Container, sein SSH-Host und sein Ordner |
-| „Home-Volume:" | „vorhanden" oder „noch nicht angelegt" |
-| „Container:" | „läuft", „angehalten" oder „noch nicht angelegt" |
-| „SSH-Port:" | „offen (2222)" oder „zu (2222)"; in weiteren Büchern steht dort deren Port |
-| „Gewünschtes Image:" | das Image, das das Skript benutzen soll, normalerweise `…:latest` |
-| „Benutztes Image:" | das Image, mit dem der Container tatsächlich läuft |
-| „Schnittstelle:" | Version der Verbindung zwischen Skript und Container (nur bei laufendem Container) |
-| „Build:" | Kennung und Datum des Images; daran erkennt die Betreuung die Image-Version (nur bei laufendem Container) |
-| „Home belegt:" | wie viel von Ihrem Home-Volume belegt ist, zum Beispiel „3,2 von 91,6 GB" (nur bei laufendem Container); etwa so groß wird eine Sicherung |
-| „Sicherungen:" | Anzahl und Größe Ihrer Sicherungen |
-| „VSCodePacks:" | je VSCodePack eine Zeile mit Kennung, Titel und VS-Code-Version, zum Beispiel `clawbook  clawbook (ohne Kurs) (VS Code …)`; „keine (Menüpunkt [10])", wenn noch keines eingerichtet ist |
-| „Neuestes VS Code:" | neueste Version bei Microsoft, mit „– aktualisieren mit Menüpunkt [10]", wenn eines Ihrer VSCodePacks älter ist |
+| „Buch:“ | nur bei mehreren Büchern (Abschnitt 11): Name des aktiven Buchs, sein Container, sein SSH-Host und sein Ordner |
+| „Home-Volume:“ | „vorhanden“ oder „noch nicht angelegt“ |
+| „Container:“ | „läuft“, „angehalten“ oder „noch nicht angelegt“ |
+| „SSH-Port:“ | „offen (2222)“ oder „zu (2222)“; in weiteren Büchern steht dort deren Port |
+| „Gewünschtes Image:“ | das Image, das das Skript benutzen soll, normalerweise `…:latest` |
+| „Benutztes Image:“ | das Image, mit dem der Container tatsächlich läuft |
+| „Schnittstelle:“ | Version der Verbindung zwischen Skript und Container (nur bei laufendem Container) |
+| „Build:“ | Kennung und Datum des Images; daran erkennt die Betreuung die Image-Version (nur bei laufendem Container) |
+| „Home belegt:“ | wie viel von Ihrem Home-Volume belegt ist, zum Beispiel „3,2 von 91,6 GB“ (nur bei laufendem Container); etwa so groß wird eine Sicherung |
+| „Sicherungen:“ | Anzahl und Größe Ihrer Sicherungen |
+| „VSCodePacks:“ | je VSCodePack eine Zeile mit Kennung, Titel und VS-Code-Version, zum Beispiel `clawbook  clawbook (ohne Kurs) (VS Code …)`; „keine (Menüpunkt [10])“, wenn noch keines eingerichtet ist |
+| „Neuestes VS Code:“ | neueste Version bei Microsoft, mit „– aktualisieren mit Menüpunkt [10]“, wenn eines Ihrer VSCodePacks älter ist |
 
-Steht bei „Schnittstelle:" „keine (älteres Image –
-aktualisieren mit Menüpunkt [2])", ist das Image älter als
+Steht bei „Schnittstelle:“ „keine (älteres Image –
+aktualisieren mit Menüpunkt [2])“, ist das Image älter als
 das Skript. Das Skript arbeitet trotzdem; aktualisieren
 Sie bei Gelegenheit mit [2] (Abschnitt 3). Dasselbe sagt
 die Meldung „Hinweis: Das Image im Container ist älter als
-dieses Skript. Aktualisieren Sie es mit Menüpunkt [2]."
+dieses Skript. Aktualisieren Sie es mit Menüpunkt [2].“
 
-Die Zeile „Neuestes VS Code:" fehlt, wenn Microsoft nicht
+Die Zeile „Neuestes VS Code:“ fehlt, wenn Microsoft nicht
 schnell genug antwortet; das ist kein Fehler.
 
 **Status im Container.** Was im Container selbst los
@@ -613,17 +613,17 @@ Technikpakete sind zwei Zeilen wichtig:
 
 | Zeile | Bedeutung |
 |---|---|
-| „Paket-Cache:" | wie viel Platz die aufbewahrten Pakete im Home belegen und wo (`/home/student/.clawbook/apt/archives`), dazu die Größe der Paketlisten |
-| „Wiederherstellung:" | „nicht nötig", „läuft", „fertig" oder „FEHLER", jeweils mit den Paketnamen; bei „läuft" der Pfad des Protokolls („Fortschritt: …"), bei „FEHLER" der Grund und „erneut versuchen: clawbook wiederherstellen" |
+| „Paket-Cache:“ | wie viel Platz die aufbewahrten Pakete im Home belegen und wo (`/home/student/.clawbook/apt/archives`), dazu die Größe der Paketlisten |
+| „Wiederherstellung:“ | „nicht nötig“, „läuft“, „fertig“ oder „FEHLER“, jeweils mit den Paketnamen; bei „läuft“ der Pfad des Protokolls („Fortschritt: …“), bei „FEHLER“ der Grund und „erneut versuchen: clawbook wiederherstellen“ |
 
-Was bei „FEHLER" zu tun ist, steht in
+Was bei „FEHLER“ zu tun ist, steht in
 [Kurse und Technikpakete](kurse-und-pakete.md), „Wenn
-etwas nicht geht".
+etwas nicht geht“.
 
-Die Zeile „Image-Version:" nennt die Marke des Images,
+Die Zeile „Image-Version:“ nennt die Marke des Images,
 zum Beispiel `0.11.0` (bei einem selbst gebauten Image
-`local`). Bei „Dienst smbd:" steht unter Windows
-„abgeschaltet": Die Dateifreigabe (Samba) gibt es auf
+`local`). Bei „Dienst smbd:“ steht unter Windows
+„abgeschaltet“: Die Dateifreigabe (Samba) gibt es auf
 diesem Weg nicht.
 
 Das Protokoll des Containers (`wslc logs clawbook`) zeigt
@@ -642,7 +642,7 @@ frisch aus dem Container und schreibt
 diesen Dateien etwas verändert haben oder `ssh clawbook`
 plötzlich nach einem Passwort fragt. Läuft der Container
 nicht, sagt das Skript „Der Container läuft nicht – ich
-starte ihn zuerst." und startet ihn.
+starte ihn zuerst.“ und startet ihn.
 
 **Protokolle:** Jeder Lauf des Skripts schreibt in
 `%LOCALAPPDATA%\clawbook\logs\clawbook-JJJJMMTT-HHMMSS.log`
@@ -729,7 +729,7 @@ einen Ordner:
 **Umzug beim ersten Start.** Vor den Büchern lagen
 `austausch` und `sicherungen` direkt in
 `%USERPROFILE%\clawbook\`. Das Skript fragt einmal
-„Jetzt umziehen? [J/n]" und verschiebt beide nach
+„Jetzt umziehen? [J/n]“ und verschiebt beide nach
 `standard\`. Weil der Austauschordner in den Container
 eingebunden ist, legt es den Container danach einmal neu
 an; Ihr Home bleibt, laufende Programme im Container
@@ -742,16 +742,16 @@ Vorgabe, weil eine ältere normale Fassung die Ordner am
 neuen Ort nicht findet.
 
 **[13] Buch wechseln oder neues Buch anlegen** zeigt die
-Bücher und „neues Buch anlegen". Ein Name besteht aus
+Bücher und „neues Buch anlegen“. Ein Name besteht aus
 Kleinbuchstaben, Ziffern und Bindestrichen (höchstens
 24 Zeichen). Das neue Buch ist zunächst leer: Das Menü
-bietet „neu einrichten" oder „aus einer Sicherung
-importieren" an — dort erscheinen auch die Sicherungen
+bietet „neu einrichten“ oder „aus einer Sicherung
+importieren“ an — dort erscheinen auch die Sicherungen
 des Buchs `standard`, so zieht ein Home von Buch zu
 Buch.
 
 Sobald es zwei Bücher gibt, fragt das Skript beim Start
-„Welches Buch möchten Sie öffnen?" (Enter nimmt das
+„Welches Buch möchten Sie öffnen?“ (Enter nimmt das
 zuletzt benutzte) und nennt das aktive Buch in der
 Kopfzeile des Menüs. Mehrere Bücher dürfen gleichzeitig
 laufen. Die VSCodePacks gelten für alle Bücher; [9]
@@ -807,15 +807,15 @@ irm https://raw.githubusercontent.com/schlingensiepen/clawbook-lehre/main/get-cl
 ```
 
 Im Menü heißt Punkt [2] dann nicht mehr „auf das neueste
-Image aktualisieren", sondern **„[2] auf das Image <tag>
-wechseln (Testmodus)"**. Hat der Container noch ein
+Image aktualisieren“, sondern **„[2] auf das Image <tag>
+wechseln (Testmodus)“**. Hat der Container noch ein
 anderes Image, ist dieser Punkt die Vorgabe: Über dem
 Menü steht „Der Container läuft noch mit `<alt>`; mit
-Enter wechseln Sie auf `<tag>`.", und Enter wechselt. Das Skript
+Enter wechseln Sie auf `<tag>`.“, und Enter wechselt. Das Skript
 legt den Container mit dieser Version an, Ihr Home
 bleibt. Läuft schon die gewünschte Version, bleibt [1]
-die Vorgabe. „[6] Status anzeigen" zeigt die Version
-unter „Gewünschtes Image" und „Benutztes Image".
+die Vorgabe. „[6] Status anzeigen“ zeigt die Version
+unter „Gewünschtes Image“ und „Benutztes Image“.
 
 Die Einstellung gilt nur für dieses PowerShell-Fenster
 (oder bis `Remove-Item Env:CLAWBOOK_IMAGE`). Der nächste
@@ -840,10 +840,10 @@ irm https://raw.githubusercontent.com/schlingensiepen/clawbook-lehre/<ref>/get-c
 ```
 
 Das Skript meldet dann „clawbook: Testmodus, lade aus
-<ref>". Ihre normale Installation bleibt dabei, wie sie
+<ref>“. Ihre normale Installation bleibt dabei, wie sie
 ist: Die Testfassung liegt in einer eigenen Datei
 (`%LOCALAPPDATA%\clawbook\clawbook-test.ps1`), und die
-Einträge „clawbook VS Code …" im Startmenü legt sie weder
+Einträge „clawbook VS Code …“ im Startmenü legt sie weder
 an, noch ändert sie sie — sie starten weiter die normale
 Fassung. Einzige Ausnahme: Entfernen Sie im Testmodus ein
 VSCodePack, verschwindet auch dessen Eintrag, weil er
@@ -895,30 +895,30 @@ Zurücksetzen die Synchronisation beenden und neu anlegen.
 
 ## Wenn etwas nicht geht
 
-- **`ssh clawbook`: „Connection refused"** — der Container
+- **`ssh clawbook`: „Connection refused“** — der Container
   läuft nicht (zum Beispiel nach einem Neustart von
   Windows). Den Befehl ausführen, Enter.
-- **Menü zeigt „(Container: noch nicht angelegt)", obwohl
+- **Menü zeigt „(Container: noch nicht angelegt)“, obwohl
   Sie gestern gearbeitet haben** — normal nach einem
   Zurücksetzen oder Import; das Volume mit Ihren Daten ist
-  da. „starten und verbinden" legt den Container neu an.
-- **„Zu wenig Platz in …"** beim Sichern — Platz schaffen
+  da. „starten und verbinden“ legt den Container neu an.
+- **„Zu wenig Platz in …“** beim Sichern — Platz schaffen
   (alte Sicherungen löschen) oder direkt auf einen
   USB-Stick sichern (Abschnitt 9). Der Container läuft
   danach wieder.
 - **„Hinweis: Der Stand (~/.clawbook/stand.json) ließ sich
-  nicht speichern. Es geht trotzdem weiter."** — kein
+  nicht speichern. Es geht trotzdem weiter.“** — kein
   Grund zur Sorge: Die Sicherung oder Aktualisierung läuft
   normal weiter; nur die Angaben unter „Stand der
-  Sicherung" fehlen später.
-- **„Keine gültige Sicherung gewählt."** — beim Import eine
+  Sicherung“ fehlen später.
+- **„Keine gültige Sicherung gewählt.“** — beim Import eine
   Nummer aus der Liste oder einen vollständigen Pfad
   eingeben; die Datei muss existieren.
 - **Import fehlgeschlagen** — Abschnitt 7: mit [4] die
   automatische Sicherung zurückholen, die das Skript
   genannt hat.
 - **„Hinweis: Im importierten Home fehlt ~/source oder der
-  Schlüssel."** — die Sicherung ist unvollständig oder
+  Schlüssel.“** — die Sicherung ist unvollständig oder
   stammt nicht von clawbook. Der Container läuft trotzdem;
   prüfen Sie mit `ssh clawbook`, was da ist. Ihr
   vorheriger Stand liegt als automatische Sicherung im
@@ -932,21 +932,21 @@ Zurücksetzen die Synchronisation beenden und neu anlegen.
   Aktualisierung weg (Abschnitt 3). Fehlt ein Werkzeug
   eines Kurses, läuft vielleicht noch die
   Wiederherstellung: `clawbook status`, Zeile
-  „Wiederherstellung:" (Abschnitt 10).
+  „Wiederherstellung:“ (Abschnitt 10).
 - **„Hinweis: Die Wiederherstellung der Kurse und
   Technikpakete im Container ist fehlgeschlagen. Prüfen
-  Sie sie mit Menüpunkt [11]."** — siehe
+  Sie sie mit Menüpunkt [11].“** — siehe
   [Kurse und Technikpakete](kurse-und-pakete.md), „Wenn
-  etwas nicht geht".
+  etwas nicht geht“.
 - **Die Sicherung ist viel größer als erwartet** — Kurse
   und eine vorgeladene PlatformIO-Plattform liegen mit im
   Home (Abschnitt 5).
-- **„Der Container braucht länger als sonst …"** — eine
+- **„Der Container braucht länger als sonst …“** — eine
   Minute warten, Befehl erneut, Enter. Mehr dazu in der
   [Installation](installation.md), „Wenn etwas nicht
-  geht".
+  geht“.
 - **Probleme mit VS Code oder dem VSCodePack** — siehe
   [Installation](installation.md), „VS Code und
-  VSCodePack".
+  VSCodePack“.
 - **Protokoll gesucht** — `%LOCALAPPDATA%\clawbook\logs\`;
   das Skript nennt den Pfad am Anfang jedes Laufs.

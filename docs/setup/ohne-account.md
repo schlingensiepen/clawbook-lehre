@@ -36,7 +36,7 @@ sparsamere:
 **`playwright-cli`** — ein Kommandozeilen-Werkzeug,
 das der Agent wie jeden anderen Befehl aufruft. Es
 belastet den Kontext des Agenten (seinen
-„Arbeitsspeicher" an Text) deutlich weniger als der
+„Arbeitsspeicher“ an Text) deutlich weniger als der
 MCP-Server, weil keine großen Werkzeugbeschreibungen
 geladen werden. Die Agenten erfahren davon über einen
 **Skill** — eine kurze Anleitung.
@@ -62,7 +62,7 @@ Sie nicht (siehe „Welcher Browser“ unten).
 
 Danach reicht es, den Agenten zu bitten: „Öffne mit
 playwright-cli die Seite … und sag mir, was dort
-steht." Von Hand sieht das so aus:
+steht.“ Von Hand sieht das so aus:
 
 ```bash
 playwright-cli open https://example.org
@@ -257,7 +257,7 @@ UV_TOOL_DIR=~/.local/share/uv/tools UV_TOOL_BIN_DIR=~/.local/bin uv tool install
 
 Die beiden Angaben vor `uv` gehören dazu: Ohne sie will
 `uv tool install` in einen Ordner des Images schreiben
-und bricht mit „Permission denied" ab. Mit ihnen liegt
+und bricht mit „Permission denied“ ab. Mit ihnen liegt
 das Werkzeug in Ihrem Home, übersteht also ein neues
 Image, und `~/.local/bin` steht in jedem Terminal im
 Suchpfad.
@@ -302,10 +302,10 @@ und E-Mail aus `git config` und schreibt sie in
 Ihnen der Container schon beim ersten `ssh clawbook`
 an. Haben Sie sie übersprungen, fragt `wsm` beim
 ersten Start zuerst danach („1 Jetzt bei GitHub
-anmelden (empfohlen)" oder „2 Abbrechen"). Brechen Sie
-ab, warnt `wsm`, dass sonst „student" als GitHub-Name
+anmelden (empfohlen)“ oder „2 Abbrechen“). Brechen Sie
+ab, warnt `wsm`, dass sonst „student“ als GitHub-Name
 eingetragen wird, und fragt „Trotzdem mit wsm
-fortfahren? [j/N]". Enter heißt nein: `wsm` startet
+fortfahren? [j/N]“. Enter heißt nein: `wsm` startet
 nicht, und Sie melden sich mit `clawbook github login`
 an. Mit `j` geht es weiter — dann fragt `wsm` nach dem
 Benutzernamen und trägt ohne Eingabe `student` ein,
@@ -331,7 +331,7 @@ und `~/source/sandbox`.
 im `clawbook`-Menü nach der GitHub-Prüfung oder beim
 nächsten Start von `wsm`: „Ihre
 WorkspaceManager-Konfiguration (~/.workspacemanager.yml)
-ist veraltet … Konfiguration jetzt erneuern? [J/n]".
+ist veraltet … Konfiguration jetzt erneuern? [J/n]“.
 Mit Enter wird die alte Datei als
 `~/.workspacemanager.yml.alt-<Datum>` gesichert, und
 `wsm` schreibt seine neue Standard-Konfiguration mit
@@ -345,7 +345,7 @@ GitHub-Anmeldung. Eine
 tmux-Sitzung, die `wsm` gestartet hat, verlassen Sie mit
 `Strg+B`, dann `D` — sie läuft weiter (siehe
 [Übersicht](README.md), „Wie Sie ein Programm wieder
-verlassen").
+verlassen“).
 
 Hinweis zur Zwischenablage: `wsm` kann unter Windows
 Dateien aus der Zwischenablage nach `raw/` übernehmen.
@@ -381,14 +381,14 @@ In Claude Code zeigt `/mcp` den Playwright-Server und
 ## Typische Fehler
 
 - **`claude mcp list` zeigt `playwright` als „Failed
-  to connect"** → Eintrag prüfen mit
+  to connect“** → Eintrag prüfen mit
   `claude mcp get playwright`: der Befehl muss
   `playwright-mcp` mit `--headless` sein. Sonst
   `clawbook agenten sync` aufrufen; das trägt den
   Server neu ein.
 - **Der Browser startet nicht („Executable doesn't
-  exist", „is not installed" oder „Chromium
-  distribution 'chrome' is not found")** → Bei
+  exist“, „is not installed“ oder „Chromium
+  distribution 'chrome' is not found“)** → Bei
   `playwright-cli` und dem MCP-Server: `env | grep
   PLAYWRIGHT` prüfen. `PLAYWRIGHT_MCP_BROWSER` muss
   `chromium` sein, `PLAYWRIGHT_MCP_EXECUTABLE_PATH` muss
@@ -408,12 +408,12 @@ In Claude Code zeigt `/mcp` den Playwright-Server und
   ein Modell. Nutzen Sie `/graphify .` innerhalb von
   Claude Code (dann nimmt es dessen Modell) statt
   `graphify .` von der Kommandozeile.
-- **`pip install` meldet „externally-managed-environment"**
+- **`pip install` meldet „externally-managed-environment“**
   → Debian schützt das System-Python. Nehmen Sie
   `uv add` im Projekt; für Werkzeuge `uvx` oder
-  `uv tool install` wie unter „uv, Python, Node.js" oben.
+  `uv tool install` wie unter „uv, Python, Node.js“ oben.
 - **`wsm` meldet „Konfigurationsdatei nicht
-  gefunden"** → Die Datei wurde gelöscht. `wsm`
+  gefunden“** → Die Datei wurde gelöscht. `wsm`
   erneut starten; es legt sie neu an. Oder
   `wsm config --init` für die Abfrage aller Werte.
 - **`wsm` kann kein Repository auf GitHub anlegen** →
@@ -424,7 +424,7 @@ In Claude Code zeigt `/mcp` den Playwright-Server und
 
 ## Wenn etwas nicht geht
 
-Erst „Typische Fehler" oben, dann `clawbook check`:
+Erst „Typische Fehler“ oben, dann `clawbook check`:
 Steht dort `FEHLT`, liegt es am Image — melden. Sonst
 `clawbook agenten`, `claude mcp list`,
 `claude mcp get playwright` und

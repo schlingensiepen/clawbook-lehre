@@ -18,8 +18,8 @@ Mit `exit` sind Sie wieder auf dem Mac.
 
 Das Image gibt es **nur für `linux/amd64`**, also für
 Intel/AMD-Prozessoren. Welchen Mac Sie haben, steht unter
-Apple-Menü → „Über diesen Mac": „Chip Apple M…" ist
-**Apple Silicon**, „Prozessor Intel …" ist **Intel**.
+Apple-Menü → „Über diesen Mac“: „Chip Apple M…“ ist
+**Apple Silicon**, „Prozessor Intel …“ ist **Intel**.
 
 - **Intel-Mac:** Das Image läuft nativ. Alles Weitere gilt
   ohne Einschränkung.
@@ -34,7 +34,7 @@ Apple-Menü → „Über diesen Mac": „Chip Apple M…" ist
     brauchen ein Vielfaches.
   - **Es kann einzelne Programme geben, die nicht
     laufen.** Rosetta übersetzt nicht alles; Fehler wie
-    „exec format error" oder abstürzende Prozesse sind
+    „exec format error“ oder abstürzende Prozesse sind
     möglich. Wir haben das **nicht getestet**.
   - **Rosetta einschalten ist Pflicht**, sonst nimmt Ihr
     Werkzeug QEMU. Wie, steht beim jeweiligen Werkzeug.
@@ -53,8 +53,8 @@ es derzeit nicht.
 
 | Werkzeug | Kosten (Stand Oktober 2026, prüfen Sie selbst) | Rosetta für `amd64` | Bemerkung |
 |---|---|---|---|
-| **Docker Desktop** | kostenlos für „personal use, education" (Docker-Bedingungen akzeptieren) | ja, Einstellung setzen | am weitesten verbreitet, viele Anleitungen im Netz |
-| **OrbStack** | kostenlos für „personal, non-commercial use" | ja, automatisch | leichtgewichtig, schnell, nur für Mac |
+| **Docker Desktop** | kostenlos für „personal use, education“ (Docker-Bedingungen akzeptieren) | ja, Einstellung setzen | am weitesten verbreitet, viele Anleitungen im Netz |
+| **OrbStack** | kostenlos für „personal, non-commercial use“ | ja, automatisch | leichtgewichtig, schnell, nur für Mac |
 | **podman** | frei (Apache-Lizenz), kein Konto | ja, beim Anlegen der Maschine einschalten | Befehle wie Docker mit `podman` statt `docker`; am wenigsten erprobt |
 
 Alle drei stellen Ihnen den Befehl `docker` bzw. `podman`
@@ -63,7 +63,7 @@ gleich; nur die Installation (Abschnitt 2) unterscheidet
 sich. Sie brauchen mindestens 20 GB freien Platz und
 macOS in einer aktuellen Version (Docker Desktop
 unterstützt laut Docker „the current and two previous
-major macOS releases"). Lizenzbedingungen ändern sich;
+major macOS releases“). Lizenzbedingungen ändern sich;
 prüfen Sie sie vor der Installation auf der Seite des
 Anbieters.
 
@@ -74,30 +74,30 @@ Anbieters.
 1. Laden von
    <https://docs.docker.com/desktop/setup/install/mac-install/>
    — die Fassung **für Ihren Chip** (Apple Silicon oder
-   Intel). `.dmg` öffnen, Docker in „Programme" ziehen,
+   Intel). `.dmg` öffnen, Docker in „Programme“ ziehen,
    starten, Nutzungsbedingungen akzeptieren; ein Konto
    brauchen Sie nicht.
 2. **Settings → General:**
    - **„Start Docker Desktop when you sign in to your
-     computer"** einschalten — sonst läuft der Container
+     computer“** einschalten — sonst läuft der Container
      nach einem Neustart erst, wenn Sie Docker öffnen.
    - Nur Apple Silicon: bei **„Choose Virtual Machine
-     Manager (VMM)"** das **Apple Virtualization
-     framework** wählen. Dockers eigener „Docker VMM"
+     Manager (VMM)“** das **Apple Virtualization
+     framework** wählen. Dockers eigener „Docker VMM“
      unterstützt laut Docker-Dokumentation kein Rosetta;
      `amd64`-Container wären dann sehr langsam.
    - Nur Apple Silicon: **„Use Rosetta for x86_64/amd64
-     emulation on Apple Silicon"** einschalten.
-   - „Apply & restart".
+     emulation on Apple Silicon“** einschalten.
+   - „Apply & restart“.
 3. **Settings → Resources:** clawbook mindestens 4 CPU-Kerne
    und 6–8 GB Arbeitsspeicher geben; die Vorgaben sind
    knapp.
 4. Prüfen im Terminal: `docker version` zeigt einen
-   „Server"-Abschnitt.
+   „Server“-Abschnitt.
 
 ### OrbStack
 
-1. Laden von <https://orbstack.dev> und in „Programme"
+1. Laden von <https://orbstack.dev> und in „Programme“
    ziehen, oder im Terminal `brew install orbstack`
    (falls Sie Homebrew nutzen). Starten; der Befehl `docker`
    wird mitinstalliert und auf OrbStack eingestellt.
@@ -137,7 +137,7 @@ Anbieters.
    ```
 
    Podman Desktop startet die Maschine mit „Start on
-   login" und „Autostart engine on launch" in seinen
+   login“ und „Autostart engine on launch“ in seinen
    Einstellungen selbst; den Container starten Sie
    trotzdem mit `podman start clawbook`. Lassen Sie bei
    podman die Zeile `--restart unless-stopped` im Befehl
@@ -187,7 +187,7 @@ Was die Teile bedeuten:
   nicht wollen.
 
 Beim ersten Mal lädt Docker das Image (mehrere Gigabyte).
-Der erste Start („Kaltstart") dauert danach bis zu drei
+Der erste Start („Kaltstart“) dauert danach bis zu drei
 Minuten, auf Apple Silicon auch länger; der Container
 erzeugt dabei seine Schlüssel. Prüfen:
 
@@ -236,7 +236,7 @@ Host clawbook
 ```
 
 Prüfen mit `ssh clawbook` — beim ersten Mal „Permanently
-added …". **Ab hier sind Sie im Container**, als `student`;
+added …“. **Ab hier sind Sie im Container**, als `student`;
 die Eingabeaufforderung zeigt `student@…:~$`.
 Vorher fragt der Container beim ersten Mal nach der
 GitHub-Anmeldung (siehe [GitHub](../setup/github.md));
@@ -255,12 +255,12 @@ zurück auf den Mac.
 ## 5. VS Code und Bildschirm
 
 - **VS Code:** wie in der [Installation](../installation.md),
-  Abschnitt 5 — Erweiterung „Remote - SSH", „Connect to
-  Host…" → `clawbook`, Ordner `/home/student/source`.
+  Abschnitt 5 — Erweiterung „Remote - SSH“, „Connect to
+  Host…“ → `clawbook`, Ordner `/home/student/source`.
 - **Bildschirm:** Auf dem Mac brauchen Sie einen
   Remote-Desktop-Client. Microsofts Client heißt im Mac
-  App Store **„Windows App"** (früher „Microsoft Remote
-  Desktop"). Dort einen PC hinzufügen mit Adresse
+  App Store **„Windows App“** (früher „Microsoft Remote
+  Desktop“). Dort einen PC hinzufügen mit Adresse
   `127.0.0.1:3390`, verbinden, die Zertifikatswarnung
   bestätigen; ein Passwort gibt es nicht. Oben in der
   Leiste finden Sie Chromium und ein Terminal, beide als
@@ -371,7 +371,7 @@ docker start clawbook
 SSH-Schlüssel** — behandeln Sie es wie ein Passwort. Legen
 Sie den Ordner **nicht** in einen Cloud-Ordner (iCloud
 Drive, Dropbox, OneDrive); prüfen Sie, dass „Schreibtisch
-& Dokumente" nicht über iCloud synchronisiert werden,
+& Dokumente“ nicht über iCloud synchronisiert werden,
 wenn Sie einen anderen Ordner wählen. Ein Umzug per
 USB-Stick oder verschlüsseltem Speicher ist der richtige
 Weg.
@@ -401,7 +401,7 @@ docker run --rm -v clawbook-home:/h -v "$ziel:/in" \
 
 Dann Abschnitt 3 (`docker run`) und Abschnitt 4 (SSH)
 wiederholen. Meldet SSH danach „REMOTE HOST IDENTIFICATION
-HAS CHANGED", die Zeile für `[127.0.0.1]:2222` aus
+HAS CHANGED“, die Zeile für `[127.0.0.1]:2222` aus
 `~/.ssh/known_hosts` entfernen:
 
 ```bash
@@ -410,7 +410,7 @@ ssh-keygen -R "[127.0.0.1]:2222"
 
 ## Wenn etwas nicht geht
 
-- **„exec format error"** oder der Container stoppt sofort
+- **„exec format error“** oder der Container stoppt sofort
   (Apple Silicon) — Rosetta ist nicht aktiv: Docker
   Desktop auf Apple Virtualization framework + Rosetta
   umstellen (Abschnitt 2); bei podman die Maschine mit
@@ -420,11 +420,11 @@ ssh-keygen -R "[127.0.0.1]:2222"
 - **Kaltstart dauert ewig** (Apple Silicon) — normal
   unter Übersetzung; `docker logs -f clawbook` zeigt, ob
   etwas passiert. Mehr CPU und RAM zuteilen (Abschnitt 2).
-- **„port is already allocated"** — Port belegt; andere
+- **„port is already allocated“** — Port belegt; andere
   Ports nehmen und `-e CLAWBOOK_SSH_PORT=…` bzw.
   `-e CLAWBOOK_RDP_PORT=…` mitgeben, damit der
   Start-Kasten stimmt; SSH-Config anpassen.
-- **`ssh clawbook`: „Connection refused"** — Container
+- **`ssh clawbook`: „Connection refused“** — Container
   läuft nicht oder ist im Kaltstart: `docker ps`.
 - **`ssh clawbook` fragt nach einem Passwort** — Schlüssel
   fehlt oder ist unvollständig (zu früh kopiert, vor dem

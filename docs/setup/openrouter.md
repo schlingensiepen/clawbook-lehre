@@ -14,7 +14,7 @@ Meta, Mistral und andere). Sie brauchen ihn
 vor allem für [OpenCode](opencode.md), das damit
 zwischen Modellen wechseln kann, ohne dass Sie bei
 jedem Anbieter ein Konto haben. Jedes Werkzeug, das
-einen „OpenAI-kompatiblen" Zugang annimmt, kann
+einen „OpenAI-kompatiblen“ Zugang annimmt, kann
 OpenRouter nutzen.
 
 **Kosten:** Abrechnung nach Verbrauch über ein
@@ -42,17 +42,17 @@ automatisieren.
 
 1. Auf <https://openrouter.ai> ein Konto anlegen
    (Google-, GitHub-Konto oder E-Mail).
-2. Optional unter „Credits" Guthaben aufladen. Dort
-   **automatisches Nachladen („auto top-up")
+2. Optional unter „Credits“ Guthaben aufladen. Dort
+   **automatisches Nachladen („auto top-up“)
    ausschalten**, damit nie mehr abgebucht wird, als
    Sie bewusst eingezahlt haben.
-3. Unter „Keys" (<https://openrouter.ai/keys>) einen
+3. Unter „Keys“ (<https://openrouter.ai/keys>) einen
    Schlüssel erzeugen: Namen vergeben (zum Beispiel
    `clawbook`) und ein **Ausgabenlimit** setzen —
    OpenRouter empfiehlt das für jeden Schlüssel, damit
    ein verlorener Schlüssel nicht Ihr ganzes Guthaben
    aufbrauchen kann. Den Schlüssel sofort kopieren.
-4. Unter „Settings → Privacy" festlegen, ob Anbieter
+4. Unter „Settings → Privacy“ festlegen, ob Anbieter
    Ihre Eingaben zu Trainingszwecken verwenden dürfen;
    manche Modelle (vor allem kostenlose) stehen nur zur
    Verfügung, wenn Sie das erlauben. Für Kursprojekte
@@ -105,19 +105,19 @@ Verbrauch und Guthaben sehen Sie jederzeit auf
 
 ## Typische Fehler
 
-- **Fehler `401` oder „No auth credentials found"** →
+- **Fehler `401` oder „No auth credentials found“** →
   Der Schlüssel ist falsch kopiert (Leerzeichen,
   fehlendes `sk-or-`) oder gelöscht. Auf der
   Keys-Seite prüfen, notfalls neu erzeugen und im
   Werkzeug ersetzen.
 - **Fehler `402`** → Guthaben verbraucht oder
   negativ; dann scheitern auch kostenlose Modelle.
-  Unter „Credits" aufladen.
+  Unter „Credits“ aufladen.
 - **Fehler `429` bei einem `:free`-Modell** → Das
   Tageslimit ist erreicht. Bis zum nächsten Tag warten,
   ein bezahltes Modell nehmen oder einmalig
   10 US-Dollar Guthaben kaufen für das höhere Limit.
-- **Ein Modell antwortet „not available" oder fehlt in
+- **Ein Modell antwortet „not available“ oder fehlt in
   der Liste** → Entweder wegen Ihrer
   Privacy-Einstellung ausgeschlossen (siehe oben)
   oder der Anbieter hat es zurückgezogen. Anderes
@@ -130,8 +130,8 @@ Verbrauch und Guthaben sehen Sie jederzeit auf
 
 ## Wenn etwas nicht geht
 
-Erst „Typische Fehler" oben, dann den Schlüssel mit
-dem Test unter „Prüfen" abfragen und auf
+Erst „Typische Fehler“ oben, dann den Schlüssel mit
+dem Test unter „Prüfen“ abfragen und auf
 <https://openrouter.ai/activity> nachsehen, ob
 Anfragen ankommen. Bleibt es beim Fehler: Wenden Sie
 sich an die Betreuung Ihrer Lehrveranstaltung, mit

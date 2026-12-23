@@ -21,8 +21,8 @@ irm https://raw.githubusercontent.com/schlingensiepen/clawbook-lehre/main/get-cl
 ```
 
 Der Befehl lädt das aktuelle Verwaltungs-Skript und zeigt
-ein Menü: beim ersten Mal „neu einrichten", danach
-„starten", „aktualisieren", „mitnehmen" und mehr.
+ein Menü: beim ersten Mal „neu einrichten“, danach
+„starten“, „aktualisieren“, „mitnehmen“ und mehr.
 Voraussetzung ist WSL ab Version 3.0.1 (`wsl --version`
 zeigt sie, `wsl --update` aktualisiert ohne
 Administrator-Rechte). Was dann passiert und wie Sie sich
@@ -64,7 +64,7 @@ verbinden, steht in der [Installation](docs/installation.md).
   dauerhaft mit Docker oder podman unter Windows, macOS
   oder Linux (vom Projekt nicht getestet)
 
-Bei Problemen hilft der Abschnitt „Wenn etwas nicht geht"
+Bei Problemen hilft der Abschnitt „Wenn etwas nicht geht“
 am Ende jeder Anleitung — und sonst die Betreuung Ihrer
 Lehrveranstaltung.
 
@@ -196,4 +196,4 @@ podman build -f deploy/Containerfile \
   International (CC BY 4.0)](LICENSE-docs)
 
 Namensnennung bei Weiterverwendung der Dokumentation:
-„Jörn Schlingensiepen, clawbook-lehre, CC BY 4.0".
+„Jörn Schlingensiepen, clawbook-lehre, CC BY 4.0“.

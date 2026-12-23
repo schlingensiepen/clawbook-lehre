@@ -21,7 +21,7 @@ Claude-Plan enthält Claude Code **nicht**. Preise laut
 Pro 20 US-Dollar im Monat (17 US-Dollar bei
 Jahreszahlung), Max ab 100 US-Dollar im Monat.
 Einen Rabatt für einzelne Studierende gibt es nach
-unserer Recherche nicht; „Claude for Education" ist
+unserer Recherche nicht; „Claude for Education“ ist
 ein Vertrag mit der ganzen Hochschule
 (<https://claude.com/solutions/education>). Fragen Sie
 die Betreuung Ihrer Lehrveranstaltung, ob Ihre
@@ -66,9 +66,9 @@ automatisieren.
 
 1. Auf <https://platform.claude.com> ein Konto
    anlegen.
-2. Unter „Billing" Guthaben aufladen, zum Beispiel
+2. Unter „Billing“ Guthaben aufladen, zum Beispiel
    10 US-Dollar. Dort **automatisches Nachladen
-   („auto-reload") ausschalten** und ein
+   („auto-reload“) ausschalten** und ein
    monatliches Ausgabenlimit setzen — dann ist der
    höchste mögliche Schaden das, was Sie eingezahlt
    haben.
@@ -76,7 +76,7 @@ automatisieren.
    **nicht**: Es meldet sich mit Ihrem Console-Konto
    im Browser an. Erzeugen Sie einen Schlüssel nur,
    wenn ein anderes Werkzeug ihn braucht (zum Beispiel
-   [OpenCode](opencode.md)) — unter „API Keys", mit
+   [OpenCode](opencode.md)) — unter „API Keys“, mit
    Namen (etwa `opencode`) und, wenn angeboten, mit
    Ablaufdatum; sofort kopieren, er wird nur einmal
    angezeigt.
@@ -107,22 +107,22 @@ Farbschema und dann nach der Anmeldung:
 
 - **Claude account with subscription** — für Weg 1.
 - **Anthropic Console account** — für Weg 2; dann
-  „Sign in with your Console account" wählen, nicht
-  „Create an API key".
+  „Sign in with your Console account“ wählen, nicht
+  „Create an API key“.
 
 Claude Code versucht, einen Browser zu öffnen. Im
 Container geht das nicht; drücken Sie `c`, um die
 Anmelde-Adresse in die Zwischenablage zu kopieren,
 oder kopieren Sie den angezeigten Link (siehe
 [Übersicht](README.md), „So klappt die Anmeldung im
-Browser"). Öffnen Sie ihn im Browser unter Windows,
+Browser“). Öffnen Sie ihn im Browser unter Windows,
 melden Sie sich an und erlauben Sie den Zugriff. Der
 Browser zeigt dann einen Code; den fügen Sie im
-Terminal bei „Paste code here if prompted" ein. Claude
-Code meldet „Login successful".
+Terminal bei „Paste code here if prompted“ ein. Claude
+Code meldet „Login successful“.
 
 Danach fragt es, ob Sie dem Ordner vertrauen („Trust
-this folder?"). Das heißt: Darf der Agent hier
+this folder?“). Das heißt: Darf der Agent hier
 Dateien lesen und ändern? Für Ihren eigenen
 Projektordner: ja. Verlassen mit `/exit`.
 
@@ -137,7 +137,7 @@ ist. Wenn ja, bietet es an, den Schlüssel zu benutzen
 — und rechnet dann **pro Token über das Guthaben**
 ab, auch wenn Sie ein Abo haben (Quelle:
 <https://code.claude.com/docs/en/authentication>,
-Abschnitt „Authentication precedence"). Setzen Sie die
+Abschnitt „Authentication precedence“). Setzen Sie die
 Variable deshalb nicht in `~/.bashrc`. Wenn ein
 anderes Werkzeug einen Anthropic-Schlüssel braucht,
 tragen Sie ihn in dessen eigener Konfiguration ein
@@ -151,7 +151,7 @@ In einer laufenden Claude-Code-Sitzung:
 /status
 ```
 
-zeigt die Anmeldemethode („Login method"), die
+zeigt die Anmeldemethode („Login method“), die
 E-Mail-Adresse und den Plan. Bei Weg 1 steht dort Ihr
 Claude-Konto; bei Weg 2 der Console-Zugang. Steht dort
 ein API-Schlüssel, obwohl Sie ein Abo haben, lesen Sie
@@ -169,12 +169,12 @@ ohne eine Sitzung zu starten.
 
 ## Typische Fehler
 
-- **„Login expired · Please run /login"** → Die
+- **„Login expired · Please run /login“** → Die
   Anmeldung ist abgelaufen. In der Sitzung `/login`
   eingeben und den Ablauf wiederholen. Claude Code
   warnt drei Tage vorher beim Start.
 - **Der Browser unter Windows zeigt nach der Anmeldung
-  nur einen Code statt „Login successful"** → Das ist
+  nur einen Code statt „Login successful“** → Das ist
   im Container der Normalfall: Code kopieren und im
   Terminal einfügen.
 - **Claude Code rechnet über Guthaben ab, obwohl Sie
@@ -185,7 +185,7 @@ ohne eine Sitzung zu starten.
   `ssh clawbook`) und in Claude Code `/status`
   prüfen.
 - **„Claude Code requires a Pro, Max, Team, Enterprise,
-  or Console account"** → Sie haben sich mit dem
+  or Console account“** → Sie haben sich mit dem
   kostenlosen Claude-Plan angemeldet. Abo abschließen
   oder Weg 2 wählen, dann `/logout` und `/login`.
 - **Mit falschem Konto angemeldet** → `/logout` in der
@@ -199,7 +199,7 @@ ohne eine Sitzung zu starten.
 
 ## Wenn etwas nicht geht
 
-Erst „Typische Fehler" oben, dann `claude doctor` und
+Erst „Typische Fehler“ oben, dann `claude doctor` und
 in der Sitzung `/status`. Bleibt es beim Fehler:
 Wenden Sie sich an die Betreuung Ihrer
 Lehrveranstaltung, mit der Ausgabe von `claude doctor`

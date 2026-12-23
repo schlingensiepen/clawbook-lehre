@@ -33,7 +33,7 @@ auf dieser Seite stehen nur Platzhalter.
 ## Beim Anbieter
 
 **Das tun Sie selbst** — das lässt sich nicht
-automatisieren. Hier ist der „Anbieter" der Kurs. Sie
+automatisieren. Hier ist der „Anbieter“ der Kurs. Sie
 bekommen von der Kursleitung:
 
 - für Wiki.js die **Adresse** (im Folgenden
@@ -170,12 +170,12 @@ claude mcp list
 
 Der erste Befehl zeigt in der Zeile `wikijs` bei jedem
 Agenten `ja` (bei `SCHLÜSSEL` fehlt noch ein Wert), der
-zweite `wikijs` mit „Connected". In einer
+zweite `wikijs` mit „Connected“. In einer
 Claude-Code-Sitzung `/mcp` eingeben: Der Server listet
 Werkzeuge wie `search_pages` und `get_page` — und nur
 mit `WIKIJS_ENABLE_EDIT=true` auch `create_page` und
 `update_page`. Dann den Agenten bitten: „Suche im Wiki
-nach …".
+nach …“.
 
 Docling:
 
@@ -194,7 +194,7 @@ eine Testdatei (ein kleines PDF, das Ihnen gehört) in
   `SCHLÜSSEL`** → `WIKIJS_URL` oder `WIKIJS_API_KEY`
   fehlt noch (siehe oben).
 - **`claude mcp list` zeigt `wikijs` als „Failed to
-  connect"** → Adresse oder Schlüssel falsch, das Wiki
+  connect“** → Adresse oder Schlüssel falsch, das Wiki
   gerade nicht erreichbar, oder das Terminal ist älter
   als der Schlüssel (neues Terminal öffnen, Agent neu
   starten). Adresse im Browser unter Windows öffnen;
@@ -202,33 +202,33 @@ eine Testdatei (ein kleines PDF, das Ihnen gehört) in
   schluessel WIKIJS_URL` bzw. `WIKIJS_API_KEY` neu
   setzen. Die Adresse ohne Pfad angeben, also ohne
   `/graphql` am Ende.
-- **Der Agent kann lesen, aber „create_page" gibt es
+- **Der Agent kann lesen, aber „create_page“ gibt es
   nicht** → Das ist Absicht, solange
   `WIKIJS_ENABLE_EDIT` nicht auf `true` steht.
 - **Nach einigen Wochen schlagen Wiki-Zugriffe mit
-  „401" oder „unauthorized" fehl** → Der Schlüssel ist
+  „401“ oder „unauthorized“ fehl** → Der Schlüssel ist
   abgelaufen. Neuen Schlüssel bei der Kursleitung
   holen und mit `clawbook agenten schluessel
   WIKIJS_API_KEY` setzen.
 - **`wsm update` meldet „Keine Docling-Server
-  konfiguriert … nur .md-Dateien werden kopiert"** →
+  konfiguriert … nur .md-Dateien werden kopiert“** →
   `docling_servers` ist noch leer. Adresse eintragen
   (siehe oben).
 - **`wsm update` meldet „Docling-Server nicht
-  erreichbar"** → Adresse vertippt, Server gerade aus,
+  erreichbar“** → Adresse vertippt, Server gerade aus,
   oder Sie sind nicht im Netz des Kurses. Die Adresse
   im Browser unter Windows prüfen; wenn der Kurs ein
   VPN vorgibt, muss es unter Windows verbunden sein.
 - **`wsm config --validate` meldet einen YAML-Fehler**
   → Einrückung prüfen: zwei Leerzeichen vor dem
   Bindestrich, keine Tabulatoren.
-- **`code` meldet „command not found"** → Sie sind
+- **`code` meldet „command not found“** → Sie sind
   per `ssh clawbook` verbunden, nicht im Terminal von
   VS Code. Dort gibt es `code` nicht; nehmen Sie `nano`.
 
 ## Wenn etwas nicht geht
 
-Erst „Typische Fehler" oben, dann prüfen, ob die
+Erst „Typische Fehler“ oben, dann prüfen, ob die
 Adresse im Browser unter Windows erreichbar ist — wenn
 nicht, liegt es am Netz (VPN) oder am Server, und die
 Kursleitung weiß Bescheid. Sonst `clawbook agenten`,
