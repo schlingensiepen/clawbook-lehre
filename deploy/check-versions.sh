@@ -38,7 +38,7 @@ uv_sha() {
 }
 gh_sha() {
   curl -fsSL "https://github.com/cli/cli/releases/download/v$1/gh_$1_checksums.txt" \
-    | awk -v f="gh_$1_linux_amd64.tar.gz" '$2 == f {print $1; exit}'
+    | awk -v f="gh_$1_linux_amd64.tar.gz" '{ sub(/^\*/, "", $2) } $2 == f {print $1; exit}'
 }
 
 echo "| Werkzeug | festgelegt | neueste | Hinweis |"
@@ -56,6 +56,9 @@ row() {
         UV_SHA256) sum=$(uv_sha "${latest}" 2>/dev/null || true) ;;
         GH_SHA256) sum=$(gh_sha "${latest}" 2>/dev/null || true) ;;
       esac
+      # Only a SHA-256 goes into the report (not, say, the first word of an
+      # error page).
+      [[ "${sum}" =~ ^[0-9a-fA-F]{64}$ ]] || sum=""
       note="${note}; dazu \`$4=${sum:-nicht ermittelbar}\`"
     fi
   fi

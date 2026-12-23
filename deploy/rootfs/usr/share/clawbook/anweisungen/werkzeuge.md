@@ -24,9 +24,12 @@ sofern nicht anders gewünscht.
   dem Remotedesktop; nicht `notebooklm login`).
 - graphify: Wissensgraph aus Code und Dokumenten (Skill `graphify`,
   Ausgabe in `graphify-out/`).
-- `uv` für Python-Projekte (`uv add`, `uv run`) und Python-Werkzeuge
-  (`uv tool install`), Python 3, Node.js mit npm, `gh` (GitHub CLI), git,
-  tmux.
+- `uv` für Python-Projekte (`uv add`, `uv run`), Python 3, Node.js mit
+  npm, `gh` (GitHub CLI), git, tmux. Ein Python-Werkzeug einmal ausführen:
+  `uvx <paket>`. Für alle Projekte installieren (ohne die beiden Angaben
+  zielt `uv tool install` auf einen Ordner des Images und scheitert mit
+  „Permission denied“):
+  `UV_TOOL_DIR=~/.local/share/uv/tools UV_TOOL_BIN_DIR=~/.local/bin uv tool install <paket>`
 - Systemweite Installationen (`apt`, `pip install` ins System,
   `npm install -g`) gehen bei einem neuen Image verloren. Abhängigkeiten
   gehören ins Projekt. Ein Node-Werkzeug für alle Projekte kommt ins Home:
@@ -34,7 +37,8 @@ sofern nicht anders gewünscht.
   Terminal im Suchpfad.
 - Weitere Werkzeuge (Java, .NET, Datenbanken, PlatformIO …) kommen als
   Technikpaket: `clawbook pakete add <name> --yes` (nur nach Rückfrage bei
-  der Nutzerin oder dem Nutzer). `clawbook pakete aktualisieren` bringt
-  Technikpakete, die sich selbst aktuell halten, auf die neueste Version.
+  der Nutzerin oder dem Nutzer). `clawbook pakete aktualisieren --yes`
+  (ebenfalls nur nach Rückfrage) bringt Technikpakete, die sich selbst
+  aktuell halten, auf die neueste Version.
   Installierte Technikpakete können eigene Hinweise mitbringen; sie stehen
   gegebenenfalls unter diesem Abschnitt.

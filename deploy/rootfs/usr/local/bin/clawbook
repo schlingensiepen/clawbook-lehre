@@ -1591,7 +1591,9 @@ def cmd_pakete_aktualisieren(opts):
     if entries:
         say(opts, "Suche nach neuen Versionen ...")
         check = update_check(force=True)
-        if check["geprueft"] and not check["erfolg"]:
+        # Also when the check was skipped (the restore of the packages
+        # still runs): the answer below then rests on older lists.
+        if not check["erfolg"] and check["meldung"]:
             result["warnung"] = check["meldung"]
             say(opts, f"Warnung: {check['meldung']}")
     pending = update_pending(entries)
@@ -1615,7 +1617,8 @@ def cmd_pakete_aktualisieren(opts):
             return 1
     result["aktualisiert"] = update_install(opts, pending)
     result["agenten"] = sync_after_change(opts)
-    complete = len(result["aktualisiert"]) == len(result["pakete"])
+    # By name: two entries may name the same package.
+    complete = all(p["name"] in result["aktualisiert"] for p in result["pakete"])
     if opts["json"]:
         sys.stdout.write(dump_json(result))
     elif complete:
@@ -1735,7 +1738,9 @@ def restore_check():
 def restore_running(state):
     """True when another clawbook is restoring right now."""
     pid = state.get("pid")
-    if state["zustand"] != "laeuft" or not isinstance(pid, int):
+    if (state["zustand"] != "laeuft" or not isinstance(pid, int) or isinstance(pid, bool)
+            or pid <= 0 or pid == os.getpid()):
+        # (our own number: left behind by a restore that was killed)
         return False
     try:
         os.kill(pid, 0)
@@ -1749,6 +1754,9 @@ def restore_running(state):
     try:
         with open(f"/proc/{pid}/cmdline", "rb") as f:
             words = f.read().split(b"\0")
+    except FileNotFoundError:
+        # ended between the two checks
+        return False
     except OSError:
         return True
     return (any(os.path.basename(w) == b"clawbook" for w in words)

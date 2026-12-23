@@ -78,7 +78,10 @@ wait_healthy() {
     [ "${status}" = healthy ] && return 0
     sleep 2
   done
-  fail "container ${name} did not become healthy (status: ${status})"
+  # (not fail: that prints the log of the main container)
+  echo "::error::container ${name} did not become healthy (status: ${status})"
+  docker logs "${name}" 2>&1 | tail -n 80 || true
+  exit 1
 }
 
 svc_down() {
