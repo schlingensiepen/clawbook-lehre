@@ -181,7 +181,7 @@ jobs:
         env:
           CLAWBOOK_VERSION: ${{ steps.version.outputs.version }}
         run: |
-          sudo apt-get install -y -qq smbclient >/dev/null
+          sudo apt-get update -qq >/dev/null && sudo apt-get install -y -qq smbclient >/dev/null
           deploy/smoke-test.sh clawbook-lehre:smoke "${GITHUB_SHA}" "${CLAWBOOK_VERSION}"
 
       - name: Log in to ghcr.io
