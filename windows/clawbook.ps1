@@ -1769,9 +1769,10 @@ function Export-Home($Target, [switch]$NoRestart) {
     Restart-AfterFailure $wasRunning
     Fail ("Zu wenig Platz in {0}: nötig sind etwa {1:N1} GB, frei sind {2:N1} GB. Schaffen Sie Platz und versuchen Sie es dann erneut." -f $dir, ($need / 1GB), ($free / 1GB))
   }
-  if ($need -ge 4GB -and (Get-DriveFormat $dir) -eq 'FAT32') {
+  # Same margin as above: the archive is larger than the files in it.
+  if ($need * 1.1 -ge 4GB -and (Get-DriveFormat $dir) -eq 'FAT32') {
     Restart-AfterFailure $wasRunning
-    Fail ("Das Laufwerk von {0} ist mit FAT32 formatiert und fasst keine Datei über 4 GB; die Sicherung braucht etwa {1:N1} GB. Nehmen Sie ein Laufwerk mit exFAT oder NTFS." -f $dir, ($need / 1GB))
+    Fail ("Das Laufwerk von {0} ist mit FAT32 formatiert und fasst keine Datei ab 4 GB; die Sicherung kann bis zu {1:N1} GB groß werden. Nehmen Sie ein Laufwerk mit exFAT oder NTFS." -f $dir, ($need * 1.1 / 1GB))
   }
   Say ("Sichere das Home (etwa {0:N1} GB) nach {1}." -f ($need / 1GB), $Target) 'Cyan'
   Say $LongWaitHint 'Cyan'
@@ -2819,6 +2820,19 @@ function Sync-Packs([switch]$StartFollows) {
   Remove-OrphanPacks $info.Courses
 }
 
+function Test-SameWindowsExtensions([string]$OldText, [string[]]$Windows) {
+  # True if the course description kept next to the pack ($OldText, JSON)
+  # names the same Windows-side extensions as $Windows (order and case do
+  # not matter). False without a readable copy.
+  if (-not $OldText) { return $false }
+  try { $d = $OldText.TrimStart([char]0xFEFF) | ConvertFrom-Json } catch { return $false }
+  if (-not $d) { return $false }
+  $old = @()
+  if ($d.windows) { $old = @($d.windows.erweiterungen | Where-Object { $_ } | ForEach-Object { "$_".ToLowerInvariant() } | Sort-Object -Unique) }
+  $new = @($Windows | Where-Object { $_ } | ForEach-Object { "$_".ToLowerInvariant() } | Sort-Object -Unique)
+  return (($old -join '|') -eq ($new -join '|'))
+}
+
 function Sync-PackContents([string[]]$Ids) {
   # Existing packs follow a changed course description (new extensions of
   # the base pack or of a technology package, settings) without a full
@@ -2836,6 +2850,16 @@ function Sync-PackContents([string[]]$Ids) {
     if (-not $text -or $text -eq $old) { continue }
     $course = ConvertFrom-CourseJson $text $p.Id
     if (-not $course) { continue }
+    # The base pack serves all books: its description differs from book to
+    # book by the extensions for the container (they go into the settings).
+    # The Windows-side extensions are installed again only if their list
+    # changed, not on every change of the book.
+    if (Test-SameWindowsExtensions $old $course.Windows) {
+      Set-PackSettings $p.Path $course
+      [IO.File]::WriteAllText($cache, $text, $Utf8NoBom)
+      Log ("VSCodePack {0}: Beschreibung geändert, Windows-Erweiterungen gleich; nur Einstellungen abgeglichen." -f $p.Id)
+      continue
+    }
     Say ('Die Beschreibung des VSCodePacks „{0}“ hat sich geändert; ich gleiche Erweiterungen und Einstellungen ab.' -f $p.Title) 'Cyan'
     if (Test-PackRunning $p.Id) {
       Say 'Hinweis: VS Code aus dem VSCodePack läuft gerade. Neue Einstellungen wirken nach einem Neustart von VS Code.' 'Yellow'

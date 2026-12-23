@@ -450,3 +450,25 @@ Describe 'ConvertFrom-CourseJson' {
     (ConvertFrom-CourseJson '{"format":1,"kennung":"kurs-inf","ordner":"C:\\x"}' 'kurs-inf').Folder | Should -Be '/home/student/source'
   }
 }
+
+Describe 'Test-SameWindowsExtensions' {
+  It 'is true when only the extensions for the container differ' {
+    $old = '{"format":1,"kennung":"clawbook","windows":{"erweiterungen":["ms-vscode-remote.remote-ssh","a.b"]},"container":{"erweiterungen":["ms-python.python"]}}'
+    Test-SameWindowsExtensions $old @('A.b', 'ms-vscode-remote.remote-ssh') | Should -BeTrue
+  }
+
+  It 'is false when a Windows-side extension was added or removed' {
+    $old = '{"format":1,"kennung":"clawbook","windows":{"erweiterungen":["a.b"]}}'
+    Test-SameWindowsExtensions $old @('a.b', 'c.d') | Should -BeFalse
+    Test-SameWindowsExtensions $old @() | Should -BeFalse
+  }
+
+  It 'is false without a readable copy' {
+    Test-SameWindowsExtensions '' @('a.b') | Should -BeFalse
+    Test-SameWindowsExtensions 'no json' @('a.b') | Should -BeFalse
+  }
+
+  It 'is true when neither side names an extension' {
+    Test-SameWindowsExtensions '{"format":1,"kennung":"clawbook"}' @() | Should -BeTrue
+  }
+}

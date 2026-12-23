@@ -49,8 +49,10 @@
     $text = [IO.File]::ReadAllText($tmp)
     $tokens = $null; $errors = $null
     [void][Management.Automation.Language.Parser]::ParseInput($text, [ref]$tokens, [ref]$errors)
-    if ($text.Trim().Length -lt 10000) { $why = 'die Datei ist leer oder zu kurz' }
+    # The web page first: error pages of a proxy are short as well.
+    if ($text.Trim().Length -eq 0) { $why = 'die Datei ist leer' }
     elseif ($text -match '(?i)^\W*<(!doctype|html)') { $why = 'statt des Skripts kam eine Webseite (Proxy oder Anmeldeseite?)' }
+    elseif ($text.Trim().Length -lt 10000) { $why = 'die Datei ist zu kurz' }
     elseif ($text -notmatch 'clawbook-lehre' -or $text -notmatch '(?m)^param\(') { $why = 'die Datei ist nicht das Skript' }
     elseif ($text -notmatch 'Unerwarteter Fehler[^\r\n]*\r?\n\}\s*\z') { $why = "die Datei ist unvollst$([char]0xE4)ndig" }
     elseif ($errors -and $errors.Count -gt 0) { $why = "die Datei ist unvollst$([char]0xE4)ndig" }
