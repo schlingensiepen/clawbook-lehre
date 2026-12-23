@@ -1754,7 +1754,7 @@ def restore_running(state):
     try:
         with open(f"/proc/{pid}/cmdline", "rb") as f:
             words = f.read().split(b"\0")
-    except FileNotFoundError:
+    except (FileNotFoundError, ProcessLookupError):
         # ended between the two checks
         return False
     except OSError:

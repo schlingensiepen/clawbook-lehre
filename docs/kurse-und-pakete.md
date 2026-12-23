@@ -397,10 +397,11 @@ ein Kurs steht.
 Ein einzelnes Technikpaket bekommt kein eigenes
 VSCodePack. Seine Erweiterungen kommen in alle
 VSCodePacks: Beim nächsten **[9]** oder **[1]** gleicht
-das Skript die vorhandenen VSCodePacks ab („Die
-Beschreibung des VSCodePacks … hat sich geändert; ich
-gleiche Erweiterungen und Einstellungen ab.“); dasselbe
-tut **[10]**, dann **[1]**.
+das Skript die Einstellungen der vorhandenen VSCodePacks
+still ab; die Erweiterungen holt VS Code beim nächsten
+Verbinden in den Container. Läuft VS Code gerade, wirkt
+das erst nach einem Neustart von VS Code (das Skript
+weist darauf hin). Dasselbe tut **[10]**, dann **[1]**.
 
 Dasselbe geht ohne Menü:
 

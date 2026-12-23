@@ -1767,7 +1767,7 @@ function Export-Home($Target, [switch]$NoRestart) {
   $free = Get-FreeBytes $dir
   if ($need -gt 0 -and $free -ge 0 -and $need * 1.1 -gt $free) {
     Restart-AfterFailure $wasRunning
-    Fail ("Zu wenig Platz in {0}: nötig sind etwa {1:N1} GB, frei sind {2:N1} GB. Schaffen Sie Platz und versuchen Sie es dann erneut." -f $dir, ($need / 1GB), ($free / 1GB))
+    Fail ("Zu wenig Platz in {0}: nötig sind etwa {1:N1} GB, frei sind {2:N1} GB. Schaffen Sie Platz und versuchen Sie es dann erneut." -f $dir, ($need * 1.1 / 1GB), ($free / 1GB))
   }
   # Same margin as above: the archive is larger than the files in it.
   if ($need * 1.1 -ge 4GB -and (Get-DriveFormat $dir) -eq 'FAT32') {
@@ -2858,6 +2858,9 @@ function Sync-PackContents([string[]]$Ids) {
       Set-PackSettings $p.Path $course
       [IO.File]::WriteAllText($cache, $text, $Utf8NoBom)
       Log ("VSCodePack {0}: Beschreibung geändert, Windows-Erweiterungen gleich; nur Einstellungen abgeglichen." -f $p.Id)
+      if (Test-PackRunning $p.Id) {
+        Say 'Hinweis: VS Code aus dem VSCodePack läuft gerade. Neue Einstellungen wirken nach einem Neustart von VS Code.' 'Yellow'
+      }
       continue
     }
     Say ('Die Beschreibung des VSCodePacks „{0}“ hat sich geändert; ich gleiche Erweiterungen und Einstellungen ab.' -f $p.Title) 'Cyan'
